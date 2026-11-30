@@ -40,6 +40,7 @@ const { startOfficialMarketplaceFulfillment } = require('./services/officialMark
 const { startDiscordAutomation } = require('./services/discordAutomationService');
 const { startScheduler } = require('./services/schedulerService');
 const { startSafeLogRestartWarnings } = require('./services/safeLogRestartWarningService');
+const { startRestartCountdown } = require('./services/restartCountdownService');
 const { startServerMonitor } = require('./services/serverMonitorService');
 const playerPresence = require('./services/playerPresenceService');
 const serverHealthHistory = require('./services/serverHealthHistoryService');
@@ -299,6 +300,7 @@ if (require.main === module) {
   backgroundTimers.push(startDiscordAutomation());
   backgroundTimers.push(startScheduler());
   backgroundTimers.push(startSafeLogRestartWarnings());
+  backgroundTimers.push(startRestartCountdown());
   backgroundTimers.push(startServerMonitor());
   backgroundTimers.push(playerPresence.startPlayerPresence());
   backgroundTimers.push(serverHealthHistory.startServerHealthHistory());

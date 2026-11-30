@@ -10,11 +10,15 @@ param(
     [string]$RconPasswordFile = 'C:\HollowValley\Secrets\rcon-password.txt',
     [string]$ProcessName = 'TheIsleServer-Win64-Shipping',
     [string]$TelemetryUrl = 'https://hollow-valley-automation.onrender.com/api/command-bridge/restart-event',
-    [string]$LogPath = 'C:\HollowValley\Logs\scheduled-restart.log'
+    [string]$LogPath = 'C:\HollowValley\Logs\scheduled-restart.log',
+    # Off unless the scheduled task passes -Countdown or the machine env is exactly true.
+    # The 10-minute warning always runs. This only adds the 5- and 1-minute warnings.
+    [switch]$Countdown
 )
 
 $ErrorActionPreference = 'Stop'
 $script:FailureTelemetrySent = $false
+$script:RestartCountdownEnabled = $Countdown.IsPresent -or ($env:HOLLOW_VALLEY_RESTART_COUNTDOWN -eq 'true')
 $script:RestartId = 'restart-{0}-{1}' -f (Get-Date -Format 'yyyyMMddTHHmmss'), ([guid]::NewGuid().ToString('N').Substring(0, 8))
 
 function Write-Log {
@@ -177,20 +181,50 @@ function Send-Failure {
     Send-RestartTelemetry -Event 'failure' -Message $Message -Details $Details | Out-Null
 }
 
+function Send-CountdownAnnouncement {
+    param(
+        [Parameter(Mandatory = $true)][int]$Minutes,
+        [Parameter(Mandatory = $true)][string]$Text,
+        [Parameter(Mandatory = $true)][string]$TelemetryEvent
+    )
+    # A failed announcement is logged only. It must not skip the save or the
+    # existing watchdog handoff.
+    try {
+        Send-RconCommand -Code ([byte]0x10) -Arguments $Text | Out-Null
+        Write-Log "RCON restart warning sent ($Minutes)."
+        $details = @{ text = $Text; minutes = $Minutes }
+        if ($TelemetryEvent -eq 'warning_sent' -and $script:RestartCountdownEnabled) {
+            $details.countdownFollows = $true
+        }
+        Send-RestartTelemetry -Event $TelemetryEvent -Details $details | Out-Null
+    } catch {
+        Write-Log "RCON restart warning failed (${Minutes}): $($_.Exception.Message)"
+    }
+}
+
 try {
     Write-Log 'Scheduled restart run started.'
+    if ($script:RestartCountdownEnabled) {
+        Write-Log '5-minute and 1-minute restart warnings are enabled for this run.'
+    }
 
     # 11:51 / 23:51 - warn exactly once. A warning failure is recorded but does
     # not itself make a safe save/restart impossible.
-    try {
-        Send-RconCommand -Code ([byte]0x10) -Arguments 'Server is restarting in 10 minutes, please find a safe place whilst the restart takes place.' | Out-Null
-        Write-Log 'RCON restart warning sent.'
-        Send-RestartTelemetry -Event 'warning_sent' -Details @{ text = 'Server is restarting in 10 minutes, please find a safe place whilst the restart takes place.' } | Out-Null
-    } catch {
-        Write-Log "RCON restart warning failed: $($_.Exception.Message)"
-    }
+    Send-CountdownAnnouncement -Minutes 10 -TelemetryEvent 'warning_sent' -Text 'Server is restarting in 10 minutes, please find a safe place whilst the restart takes place.'
 
-    Start-Sleep -Seconds 590
+    # Same 590-second gap as before, so the save still lands about 10 seconds
+    # before the process stop. With the countdown flag on, that gap is split
+    # into the 5-minute and 1-minute warnings. With the flag off, this is the
+    # original single wait.
+    if ($script:RestartCountdownEnabled) {
+        Start-Sleep -Seconds 300
+        Send-CountdownAnnouncement -Minutes 5 -TelemetryEvent 'countdown_sent' -Text 'Server is restarting in 5 minutes, please find a safe place whilst the restart takes place.'
+        Start-Sleep -Seconds 240
+        Send-CountdownAnnouncement -Minutes 1 -TelemetryEvent 'countdown_sent' -Text 'Server is restarting in 1 minute, please find a safe place whilst the restart takes place.'
+        Start-Sleep -Seconds 50
+    } else {
+        Start-Sleep -Seconds 590
+    }
 
     # ~12:00:50 - save first. Never stop the game process if save cannot be sent
     # over an authenticated RCON session.
