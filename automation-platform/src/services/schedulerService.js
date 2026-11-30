@@ -115,6 +115,11 @@ async function runDueJobs() {
     } catch (error) {
       console.warn('[species-event-announcement]', error.message);
     }
+    try {
+      require('./killFeedService').flushDue();
+    } catch (error) {
+      console.warn('[kill-feed]', error.message);
+    }
     return { skipped: false, checked: jobs.length, completed, failed };
   } finally {
     cycleRunning = false;

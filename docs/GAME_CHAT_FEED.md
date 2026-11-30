@@ -16,3 +16,5 @@ Start with `node scripts/game-chat-forwarder.js`. Keep its process supervised on
 For a one-time check on the game host, run `Select-String -Path 'C:\HollowValley\TheIsleServer\TheIsle\Saved\Logs\TheIsle.log' -Pattern 'LogTheIsleChatData' | Select-Object -Last 3` in PowerShell. This confirms the log is still receiving chat before starting the forwarder.
 
 Game chat is stored for the website Admin Hub only. The automation feed does not enqueue chat for Discord. If an older automation build already queued chat messages, the updated HerbyBot bridge consumes those old entries without sending them. Existing announcement and alert delivery to Discord remains active.
+
+Player-versus-player lines in the same log can feed the separate kill-feed cards described in `docs/KILL_FEED.md`. That feed is off unless `KILL_FEED_ENABLED` is set, and it does not post chat.
