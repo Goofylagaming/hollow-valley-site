@@ -177,6 +177,7 @@ router.post('/progression/link', (req, res) => {
     const link = progression.linkDiscordIdentity({
       steamId,
       discordId: req.body?.discordId,
+      discordName: req.body?.discordName,
     });
     res.json({ ok: true, link, profile: progression.getProfile(steamId) });
   } catch (error) {

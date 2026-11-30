@@ -4,6 +4,7 @@ const bridge = require('../services/commandBridgeHttpService');
 const dinoStorage = require('../services/dinoStorageService');
 const deathSuppression = require('../services/combatDeathSuppressionService');
 const restartTelemetry = require('../services/restartTelemetryService');
+const restartCountdown = require('../services/restartCountdownService');
 const skinWear = require('../services/skinWearService');
 
 const router = express.Router();
@@ -44,7 +45,13 @@ router.get('/poll', (_req, res) => {
 router.post('/restart-event', (req, res) => {
   try {
     const outcome = restartTelemetry.ingest(req.body || {});
-    return res.status(outcome.duplicate ? 200 : 201).json({ ok: true, ...outcome });
+    let countdown = null;
+    try {
+      countdown = restartCountdown.onTelemetry(req.body || {});
+    } catch (countdownError) {
+      console.warn('[restart-countdown]', countdownError.message);
+    }
+    return res.status(outcome.duplicate ? 200 : 201).json({ ok: true, ...outcome, countdown });
   } catch (error) {
     return res.status(400).json({
       error: error.message || 'Restart telemetry ingestion failed.',

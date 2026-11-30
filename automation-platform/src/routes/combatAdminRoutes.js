@@ -2,9 +2,18 @@ const express = require('express');
 const { requireAdminToken } = require('../middleware/adminAuth');
 const audit = require('../services/auditService');
 const combatEvents = require('../services/combatEventService');
+const killFeed = require('../services/killFeedService');
 
 const router = express.Router();
 router.use(requireAdminToken);
+
+router.get('/kills', (req, res) => {
+  try {
+    res.json(killFeed.staffList({ limit: req.query.limit }));
+  } catch (error) {
+    res.status(400).json({ error: 'Unable to read kill feed details.' });
+  }
+});
 
 router.post('/reset-stats', async (req, res) => {
   if (String(req.body?.confirm || '') !== 'RESET COMBAT') {
