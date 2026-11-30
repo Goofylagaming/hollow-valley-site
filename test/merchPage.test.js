@@ -62,7 +62,7 @@ test("merch stays in the nav and homepage hub, and Chromie has no shop link or p
   const community = home.slice(home.indexOf('class="home-hub-community"'), home.indexOf('class="home-hub-updates"'));
   assert.match(community, /href="\/merch"/);
   assert.match(community, /<b>Merch<\/b>/);
-  assert.match(common, /\/partials\/nav\.html\?v=merch1/);
+  assert.match(common, /\/partials\/nav\.html\?v=liveplayers1/);
 
   const chromie = page.slice(page.indexOf('id="merch-chromie"'), page.indexOf('id="merch-browse"'));
   assert.match(chromie, /Hollow Valley Death Squad Tee, Chromie/);

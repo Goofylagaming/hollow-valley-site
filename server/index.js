@@ -372,6 +372,7 @@ function createApp() {
 
   const ADMIN_PAGE_ROUTES = {
     admin: "admin.html",
+    adminlive: "adminlive.html",
     adminoperations: "adminoperations.html",
     adminincidents: "adminincidents.html",
     adminreports: "adminreports.html",
