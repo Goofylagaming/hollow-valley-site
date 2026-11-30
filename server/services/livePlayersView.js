@@ -146,6 +146,7 @@ function buildLivePlayersView({
   sessions = [],
   accounts = [],
   presenceAvailable = true,
+  presenceEnabled = true,
   accountsAvailable = true,
 } = {}) {
   const sessionBySteam = presenceAvailable ? indexSessions(sessions) : new Map();
@@ -183,11 +184,14 @@ function buildLivePlayersView({
       configured: snapshot?.configured !== false,
       checkedAt: isoOrNull(snapshot?.checkedAt || snapshot?.lastChecked),
       source: SOURCES.has(snapshot?.source) ? snapshot.source : null,
-      delayed: snapshot?.cached === true || snapshot?.source === "rcon-fallback",
+      delayed: snapshot?.stale === true || snapshot?.source === "rcon-fallback",
       playerCount: players.length,
       maxPlayers: maxPlayers === null ? null : Math.max(0, Math.round(maxPlayers)),
     },
-    presence: { available: presenceAvailable === true },
+    presence: {
+      available: presenceAvailable === true,
+      enabled: presenceAvailable === true && presenceEnabled !== false,
+    },
     accounts: { available: accountsAvailable === true },
     players,
   });

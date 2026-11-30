@@ -56,6 +56,8 @@ router.get('/server-snapshot', async (_req, res) => {
       maxPlayers: snapshot.maxPlayers ?? null,
       checkedAt: snapshot.checkedAt || null,
       cached: Boolean(snapshot.cached),
+      stale: snapshot.stale === true,
+      source: typeof snapshot.source === "string" ? snapshot.source : null,
       error: snapshot.error || null,
     });
   } catch (error) {

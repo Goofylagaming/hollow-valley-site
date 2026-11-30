@@ -52,6 +52,10 @@ function seedGroup(steamIds, name, tag) {
   }
 }
 
+function backdateLineup(at) {
+  db.prepare("UPDATE territory_holding_lineups SET active_from = ?").run(new Date(at).toISOString());
+}
+
 function armCapture(at) {
   db.prepare(`
     UPDATE territory_holding_attacks
@@ -67,6 +71,7 @@ test("South Plains can be captured and an archived zone cannot be challenged", (
   seedGroup([[ownerA, "Alpha"], [mateA, "Ally"]], "Alpha Pack", "ALP");
   seedGroup([[ownerB, "Bravo"], [mateB, "Backup"]], "Bravo Pack", "BRV");
   redesign.setLineup(ownerA, "south-plains", [ownerA, mateA]);
+  backdateLineup(when - 60 * 60 * 1000);
   assert.throws(() => redesign.setLineup(ownerB, "swamp", [ownerB, mateB]), /Unknown territory/);
   redesign.declareAttack(ownerA, "south-plains", when - 6 * 60 * 1000);
   assert.throws(() => redesign.declareAttack(ownerB, "swamp", when - 6 * 60 * 1000), /Unknown territory/);
@@ -90,6 +95,7 @@ test("South Plains can be captured and an archived zone cannot be challenged", (
 test("default protection blocks a re-challenge for 30 minutes, then allows one in the same window", () => {
   delete process.env.TERRITORY_WARS_PROTECTION_MINUTES;
   redesign.setLineup(ownerB, "south-plains", [ownerB, mateB]);
+  backdateLineup(when - 60 * 60 * 1000);
   assert.throws(
     () => redesign.declareAttack(ownerB, "south-plains", when + 29 * 60 * 1000),
     /protected until/i
@@ -221,6 +227,7 @@ test("a successful defence protects the zone for the configured minutes", () => 
     WHERE territory_key = 'south-plains'
   `).run(alpha.id);
   redesign.setLineup(ownerB, "south-plains", [ownerB, mateB]);
+  backdateLineup(when - 60 * 60 * 1000);
   redesign.declareAttack(ownerB, "south-plains", when);
   db.prepare("UPDATE territory_redesign_runtime SET open_window_key = ? WHERE id = 1").run("2026-11-28T09:00:00.000Z");
   redesign.tick(closed);
@@ -243,6 +250,7 @@ test("zero protection minutes locks a capture until the next window", () => {
     redesign.resetHoldings(when);
     clearOpenAttacks(when);
     redesign.setLineup(ownerA, "south-plains", [ownerA, mateA]);
+    backdateLineup(when - 60 * 60 * 1000);
     redesign.declareAttack(ownerA, "south-plains", when - 6 * 60 * 1000);
     armCapture(when);
     const plains = db.prepare("SELECT protection_until FROM territory_holdings WHERE territory_key = 'south-plains'").get();

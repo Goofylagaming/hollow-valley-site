@@ -1,6 +1,7 @@
 const { api } = window.HDS;
 
 let liveView = null;
+let liveError = "";
 let refreshTimer = 0;
 
 function text(id, value) {
@@ -95,6 +96,14 @@ function renderSession(cell, player) {
     cell.append(note);
     return;
   }
+  if (liveView.presence.enabled === false) {
+    cell.append(badge("Tracking off", "warn"));
+    const note = document.createElement("span");
+    note.className = "live-sub";
+    note.textContent = "Session tracking is turned off.";
+    cell.append(note);
+    return;
+  }
   if (!player.session) {
     cell.textContent = "No open session recorded";
     return;
@@ -115,6 +124,10 @@ function renderPlayers() {
   const body = document.getElementById("live-players");
   if (!body) return;
   body.replaceChildren();
+  if (liveError) {
+    body.append(emptyRow(liveError));
+    return;
+  }
   const players = (liveView?.players || []).filter(matchesFilter);
   if (!liveView?.server?.online) {
     body.append(emptyRow("The Isle server is not reporting as online."));
@@ -166,7 +179,9 @@ function renderSummary() {
     : sourceLabel(server.source));
   const count = server.online ? `${players.length}` : "0";
   text("live-count", server.maxPlayers ? `${count}/${server.maxPlayers}` : count);
-  text("live-count-detail", server.delayed ? "Snapshot may be a few minutes old" : "Current snapshot");
+  text("live-count-detail", server.source === "rcon-fallback"
+    ? "Presence feed delayed, using RCON read"
+    : server.delayed ? "Snapshot is older than usual" : "Current snapshot");
 
   if (!liveView?.accounts?.available) {
     text("live-website", "Unavailable");
@@ -185,6 +200,9 @@ function renderSummary() {
   if (!liveView?.presence?.available) {
     text("live-sessions", "Unavailable");
     text("live-sessions-detail", "Presence history was not loaded");
+  } else if (liveView.presence.enabled === false) {
+    text("live-sessions", "Off");
+    text("live-sessions-detail", "Session tracking is turned off");
   } else {
     const open = players.filter((player) => player.session).length;
     text("live-sessions", String(open));
@@ -194,7 +212,9 @@ function renderSummary() {
   const notes = [];
   if (!liveView?.accounts?.available) notes.push("Account links could not be checked, so nobody is marked unlinked.");
   if (!liveView?.presence?.available) notes.push("Session times could not be loaded. The dinosaur list is still current.");
-  if (server.delayed) notes.push("The latest presence feed was delayed, so this list came from the RCON read.");
+  else if (liveView.presence.enabled === false) notes.push("Session tracking is turned off, so visit times are not shown.");
+  if (server.source === "rcon-fallback") notes.push("The presence feed was delayed, so this list came from the RCON read.");
+  else if (server.delayed) notes.push("This snapshot is older than the usual presence update.");
   notes.push("Steam IDs stay on this admin page.");
   text("live-message", notes.join(" "));
   text("live-updated", `Updated ${new Date().toLocaleTimeString()}`);
@@ -205,20 +225,26 @@ async function loadLivePlayers() {
   if (button) button.disabled = true;
   text("live-updated", "Refreshing…");
   try {
+    liveError = "";
     liveView = await api("/api/admin-operations/live-players");
     renderSummary();
     renderPlayers();
   } catch (error) {
     liveView = null;
-    const body = document.getElementById("live-players");
-    if (body) body.replaceChildren(emptyRow(error.message || "Could not load live players."));
-    text("live-updated", error.message || "Could not load live players.");
+    liveError = error.message || "Could not load live players.";
+    text("live-updated", liveError);
     text("live-server", "Unavailable");
+    text("live-server-detail", "—");
     text("live-count", "—");
+    text("live-count-detail", "—");
     text("live-website", "—");
+    text("live-website-detail", "—");
     text("live-discord", "—");
+    text("live-discord-detail", "—");
     text("live-sessions", "—");
+    text("live-sessions-detail", "—");
     text("live-message", "");
+    renderPlayers();
   } finally {
     if (button) button.disabled = false;
   }

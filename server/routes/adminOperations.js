@@ -150,11 +150,17 @@ router.get("/live-players", async (_req, res) => {
 
   let sessions = [];
   let presenceAvailable = true;
+  let presenceEnabled = true;
   try {
     const presence = await automation.getAdminPresence({ limit: 200, activeOnly: true });
-    sessions = Array.isArray(presence?.sessions) ? presence.sessions : [];
+    if (presence?.summary && presence.summary.enabled === false) {
+      presenceEnabled = false;
+    } else {
+      sessions = Array.isArray(presence?.sessions) ? presence.sessions : [];
+    }
   } catch {
     presenceAvailable = false;
+    presenceEnabled = false;
   }
 
   const steamIds = [];
@@ -182,6 +188,7 @@ router.get("/live-players", async (_req, res) => {
     sessions,
     accounts,
     presenceAvailable,
+    presenceEnabled,
     accountsAvailable,
   }));
 });

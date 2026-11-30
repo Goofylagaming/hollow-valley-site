@@ -147,6 +147,19 @@ test("live roster keeps staff fields and drops coordinates, vitals and Discord i
   assert.equal(view.players[2].attention, "Discord not linked");
   assert.equal(view.server.playerCount, 3);
   assert.equal(view.server.maxPlayers, 100);
+  assert.equal(view.server.delayed, false);
+  assert.equal(view.presence.enabled, true);
+
+  const cachedPresence = buildLivePlayersView({
+    snapshot: { online: true, cached: true, stale: false, source: "external-presence", players: [], characters: [] },
+  });
+  assert.equal(cachedPresence.server.delayed, false);
+  assert.equal(cachedPresence.server.source, "external-presence");
+  const fallback = buildLivePlayersView({
+    snapshot: { online: true, cached: true, source: "rcon-fallback", players: [], characters: [] },
+  });
+  assert.equal(fallback.server.delayed, true);
+  assert.equal(fallback.server.source, "rcon-fallback");
 
   const encoded = JSON.stringify(view);
   assert.equal(encoded.includes(String(SECRET_X)), false);
@@ -229,6 +242,7 @@ test("admins receive the read-only roster and a failed session feed stays explic
   assert.equal(body.readOnly, true);
   assert.equal(body.commandsEnabled, false);
   assert.equal(body.presence.available, false);
+  assert.equal(body.presence.enabled, false);
   assert.equal(body.accounts.available, true);
   const bravo = body.players.find((player) => player.steamId === BRAVO);
   assert.equal(bravo.account.website, true);
@@ -308,6 +322,33 @@ test("the live players page and API deny anonymous visitors and signed-in non-st
   assert.deepEqual(calls.filter((call) => call.startsWith("POST")), []);
 });
 
+test("disabled presence tracking does not surface leftover sessions", async (t) => {
+  const originalSnapshot = automation.getServerSnapshot;
+  const originalPresence = automation.getAdminPresence;
+  t.after(() => {
+    automation.getServerSnapshot = originalSnapshot;
+    automation.getAdminPresence = originalPresence;
+  });
+  automation.getServerSnapshot = async () => snapshot();
+  automation.getAdminPresence = async () => ({
+    summary: { enabled: false, active: 1 },
+    sessions: [{
+      steam_id: ALPHA,
+      started_at: "2026-11-01T00:00:00.000Z",
+      last_seen_at: "2026-11-01T01:00:00.000Z",
+      ended_at: null,
+    }],
+  });
+  const server = await listen(appFor({ id: 2, is_admin: 1 }));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/admin-operations/live-players`);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.presence.available, true);
+  assert.equal(body.presence.enabled, false);
+  assert.equal(body.players.find((player) => player.steamId === ALPHA).session, null);
+});
+
 test("the staff page does not add game commands or publish the roster", () => {
   const root = path.join(__dirname, "..");
   const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -321,6 +362,10 @@ test("the staff page does not add game commands or publish the roster", () => {
 
   assert.match(page, /\/assets\/admin-live-players\.js\?v=1/);
   assert.match(client, /\/api\/admin-operations\/live-players/);
+  assert.match(client, /if \(liveError\)/);
+  assert.match(client, /Session tracking is turned off/);
+  const renderPlayers = client.slice(client.indexOf("function renderPlayers"), client.indexOf("function renderSummary"));
+  assert.ok(renderPlayers.indexOf("liveError") < renderPlayers.indexOf("not reporting as online"));
   assert.doesNotMatch(client, /method:\s*["']POST["']|\/slay|\/kick|\/announce|\/save|wipeCorpses|prime-grant/);
   assert.match(route, /router\.get\("\/live-players"/);
   assert.match(nav, /href="\/adminlive"/);
