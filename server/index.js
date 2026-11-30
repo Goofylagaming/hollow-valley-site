@@ -154,7 +154,7 @@ function createApp() {
 
   app.use((req, res, next) => {
     if (req.session.userId) {
-      req.user = db.prepare("SELECT id, discord_id, steam_id, username, avatar, is_admin FROM users WHERE id = ?").get(req.session.userId) || null;
+      req.user = db.prepare("SELECT id, discord_id, steam_id, username, discord_username, avatar, is_admin FROM users WHERE id = ?").get(req.session.userId) || null;
       if (req.session.ownerEmailAuth) {
         const steamId = String(process.env.OWNER_STEAM_ID || "").trim();
         const login = db.prepare("SELECT session_version FROM owner_logins WHERE steam_id = ?").get(steamId);
@@ -235,6 +235,7 @@ function createApp() {
       automationWebsiteClient.linkProgressionIdentity({
         steamId: String(req.user.steam_id),
         discordId: String(req.user.discord_id),
+        discordName: req.user.discord_username,
       }).catch((error) => {
         console.warn("[progression] automatic Discord link sync failed:", error.message);
       });

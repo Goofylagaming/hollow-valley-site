@@ -178,6 +178,13 @@ db.exec(`
   }
 })();
 
+(function ensureDiscordUsername() {
+  const columns = db.prepare("PRAGMA table_info(users)").all();
+  if (!columns.some((column) => column.name === "discord_username")) {
+    db.exec("ALTER TABLE users ADD COLUMN discord_username TEXT;");
+  }
+})();
+
 (function ensurePlayerStatsSchema() {
   const columns = db.prepare("PRAGMA table_info(player_stats)").all();
   if (!columns.some((column) => column.name === "playtime_seconds")) {
@@ -254,17 +261,17 @@ function findOrCreateUser({ currentUserId, discordId, username, avatar }) {
         error.code = "ACCOUNT_LINK_CONFLICT";
         throw error;
       }
-      db.prepare("UPDATE users SET discord_id = ?, username = ?, avatar = ? WHERE id = ?").run(discordId, username, avatar, currentUser.id);
+      db.prepare("UPDATE users SET discord_id = ?, username = ?, discord_username = ?, avatar = ? WHERE id = ?").run(discordId, username, username, avatar, currentUser.id);
       return db.prepare("SELECT * FROM users WHERE id = ?").get(currentUser.id);
     }
   }
 
   if (existingDiscordUser) {
-    db.prepare("UPDATE users SET username = ?, avatar = ? WHERE id = ?").run(username, avatar, existingDiscordUser.id);
+    db.prepare("UPDATE users SET username = ?, discord_username = ?, avatar = ? WHERE id = ?").run(username, username, avatar, existingDiscordUser.id);
     return db.prepare("SELECT * FROM users WHERE id = ?").get(existingDiscordUser.id);
   }
 
-  const info = db.prepare("INSERT INTO users (discord_id, username, avatar) VALUES (?, ?, ?)").run(discordId, username, avatar);
+  const info = db.prepare("INSERT INTO users (discord_id, username, discord_username, avatar) VALUES (?, ?, ?, ?)").run(discordId, username, username, avatar);
   const userId = Number(info.lastInsertRowid);
   db.prepare("INSERT INTO wallets (user_id, balance) VALUES (?, 0)").run(userId);
   db.prepare("INSERT INTO player_stats (user_id) VALUES (?)").run(userId);

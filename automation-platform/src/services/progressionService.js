@@ -103,6 +103,10 @@ store.db.exec(`
   );
 `);
 
+if (!store.db.prepare('PRAGMA table_info(progression_discord_links)').all().some((column) => column.name === 'discord_name')) {
+  store.db.exec('ALTER TABLE progression_discord_links ADD COLUMN discord_name TEXT');
+}
+
 function parseJson(value) {
   try { return JSON.parse(value || '{}'); } catch { return {}; }
 }
@@ -622,27 +626,46 @@ function getProfile(steamId, { sync = true } = {}) {
   return readProfile(steam);
 }
 
-function linkDiscordIdentity({ steamId, discordId }) {
+function cleanDiscordName(value) {
+  const name = String(value || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/\s+/g, ' ');
+  if (!name || name.length > 32 || /\d{15,}/.test(name) || /[<>@#]/.test(name)) return null;
+  return name;
+}
+
+function linkDiscordIdentity({ steamId, discordId, discordName = null }) {
   const steam = store.validateSteamId(steamId);
   const discord = validateDiscordId(discordId);
+  const name = cleanDiscordName(discordName);
   ensurePlayer(steam);
   store.db.exec('BEGIN IMMEDIATE');
   try {
     store.db.prepare('DELETE FROM progression_discord_links WHERE steam_id = ? AND discord_id <> ?')
       .run(steam, discord);
     store.db.prepare(`
-      INSERT INTO progression_discord_links (discord_id, steam_id)
-      VALUES (?, ?)
+      INSERT INTO progression_discord_links (discord_id, steam_id, discord_name)
+      VALUES (?, ?, ?)
       ON CONFLICT(discord_id) DO UPDATE SET
         steam_id = excluded.steam_id,
+        discord_name = COALESCE(excluded.discord_name, progression_discord_links.discord_name),
         updated_at = datetime('now')
-    `).run(discord, steam);
+    `).run(discord, steam, name);
     store.db.exec('COMMIT');
   } catch (error) {
     try { store.db.exec('ROLLBACK'); } catch {}
     throw error;
   }
-  return { steamId: steam, discordId: discord };
+  return { steamId: steam, discordId: discord, discordName: discordNameForSteam(steam) };
+}
+
+function discordNameForSteam(steamId) {
+  try {
+    const steam = store.validateSteamId(steamId);
+    return cleanDiscordName(store.db.prepare(
+      'SELECT discord_name FROM progression_discord_links WHERE steam_id = ?'
+    ).get(steam)?.discord_name);
+  } catch {
+    return null;
+  }
 }
 
 function steamIdForDiscord(discordId) {
@@ -718,6 +741,7 @@ module.exports = {
   getProfile,
   getProfileByDiscord,
   linkDiscordIdentity,
+  discordNameForSteam,
   steamIdForDiscord,
   getLeaderboard,
   achievementDefinitions,

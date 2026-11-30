@@ -51,6 +51,7 @@ router.get("/", requireAuth, async (req, res) => {
         await automation.linkProgressionIdentity({
           steamId: String(req.user.steam_id),
           discordId: String(req.user.discord_id),
+          discordName: req.user.discord_username,
         });
       } catch (error) {
         console.warn("[progression] Discord identity sync failed:", error.message);

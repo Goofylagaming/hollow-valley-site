@@ -1,9 +1,18 @@
 const express = require('express');
 const { requireWebsiteToken } = require('../middleware/websiteAuth');
 const combatEvents = require('../services/combatEventService');
+const killFeed = require('../services/killFeedService');
 
 const router = express.Router();
 router.use(requireWebsiteToken);
+
+router.get('/kill-feed', (req, res) => {
+  try {
+    res.json(killFeed.publicList({ limit: req.query.limit }));
+  } catch (error) {
+    res.status(400).json({ error: 'Unable to read the kill feed.' });
+  }
+});
 
 router.get('/leaderboards/combat', (req, res) => {
   try {
