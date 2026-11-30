@@ -83,13 +83,21 @@ function summaryText(killer, victim) {
   return 'A player was killed.';
 }
 
+function finiteCoord(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
 function loggedPosition(row) {
-  const x = Number(row?.victim_x ?? row?.killer_x);
-  const y = Number(row?.victim_y ?? row?.killer_y);
-  const z = Number(row?.victim_z ?? row?.killer_z);
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  // Null coordinates must stay absent. Number(null) is 0, which would invent
+  // a position at the map origin.
+  const x = finiteCoord(row?.victim_x ?? row?.killer_x);
+  const y = finiteCoord(row?.victim_y ?? row?.killer_y);
+  const z = finiteCoord(row?.victim_z ?? row?.killer_z);
+  if (x === null || y === null) return null;
   const position = { x, y };
-  if (Number.isFinite(z)) position.z = z;
+  if (z !== null) position.z = z;
   return position;
 }
 

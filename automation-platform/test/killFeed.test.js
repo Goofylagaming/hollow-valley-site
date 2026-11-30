@@ -187,6 +187,28 @@ test('natural deaths and disabled Discord do not post, and old cards are not flu
   assert.equal(killFeedEvents(outbox).length, 0);
 });
 
+test('a kill with no logged position is not shown at the map origin', (t) => {
+  const { killFeed } = load(t, { KILL_FEED_ENABLED: 'true' });
+  const saved = killFeed.recordCombatRow({
+    id: 'kill-feed-no-position-01',
+    occurred_at: '2026-10-02T20:45:11.960Z',
+    killer_steam_id: '76561198000001001',
+    killer_name: 'Goofy',
+    victim_steam_id: '76561198000001002',
+    victim_name: 'Heart',
+    killer_x: null,
+    killer_y: null,
+    killer_z: null,
+    victim_x: null,
+    victim_y: null,
+    victim_z: null,
+  });
+  assert.equal(saved.skipped, false);
+  const staff = killFeed.staffList().cards[0];
+  assert.equal(staff.loggedPosition, undefined);
+  assert.equal(JSON.stringify(staff).includes('"x"'), false);
+});
+
 test('Discord posts are deduped and rate limited', (t) => {
   const { killFeed, outbox } = load(t, {
     KILL_FEED_ENABLED: 'true',
