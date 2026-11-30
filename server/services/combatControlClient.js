@@ -55,6 +55,12 @@ function getLeaderboard(period) {
   return request(`/api/website/leaderboards/combat?period=${encodeURIComponent(normalized)}`, websiteToken);
 }
 
+function getStaffKills({ limit = 20 } = {}) {
+  const safeLimit = Math.max(1, Math.min(20, Number(limit) || 20));
+  const { adminToken } = config();
+  return request(`/api/admin/combat/kills?limit=${safeLimit}`, adminToken);
+}
+
 function resetPlayerStats(steamId) {
   const id = String(steamId || '').trim();
   if (!/^\d{17}$/.test(id)) throw new Error('A valid 17-digit Steam ID is required');
@@ -65,4 +71,4 @@ function resetPlayerStats(steamId) {
   });
 }
 
-module.exports = { getLeaderboard, resetPlayerStats };
+module.exports = { getLeaderboard, getStaffKills, resetPlayerStats };

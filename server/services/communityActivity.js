@@ -103,6 +103,36 @@ function sanitizeEvents(raw,nowMs=Date.now()){
     .sort((a,b)=>a.startTime.localeCompare(b.startTime)).slice(0,8);
   return {available:true,stale:false,syncedAt,upcoming:rows};
 }
+function sanitizeFighter(value){
+  if(!value||typeof value!=="object"||Array.isArray(value))return {};
+  const fighter={};
+  const name=safeText(value.name,80);
+  const species=safeText(value.species,40);
+  const discordName=safeText(value.discordName,32);
+  const growth=Number(value.growthPercent);
+  if(name && !/\d{15,}/.test(name))fighter.name=name;
+  if(species && /^[A-Za-z][A-Za-z0-9' _-]{0,39}$/.test(species))fighter.species=species;
+  if(discordName && !/\d{15,}/.test(discordName))fighter.discordName=discordName;
+  if(Number.isInteger(growth) && growth>=0 && growth<=150)fighter.growthPercent=growth;
+  return fighter;
+}
+function sanitizeKillFeed(raw){
+  if(!raw || raw.enabled!==true)return {enabled:false,cards:[]};
+  const cards=(Array.isArray(raw.cards)?raw.cards:[]).slice(0,12).map(card=>{
+    if(!card || card.type!=="hollow-valley-kill-feed" || card.version!==1)return null;
+    const rawText=JSON.stringify(card);
+    if(/\d{15,}/.test(rawText) || /steamId|loggedPosition/i.test(rawText))return null;
+    const occurredAt=iso(card.occurredAt);
+    const summary=safeText(card.summary,180);
+    if(!occurredAt || !summary || /\d{15,}/.test(summary))return null;
+    const killer=sanitizeFighter(card.killer);
+    const victim=sanitizeFighter(card.victim);
+    const safe={type:"hollow-valley-kill-feed",version:1,occurredAt,summary,killer,victim};
+    if(/\d{15,}/.test(JSON.stringify(safe)) || /steamId|loggedPosition/i.test(JSON.stringify(safe)))return null;
+    return safe;
+  }).filter(Boolean);
+  return {enabled:true,cards};
+}
 function publicResults(limit=12){
   const cap=Number.isSafeInteger(Number(limit))?Math.max(1,Math.min(25,Number(limit))):12;
   return db.prepare("SELECT event_key,title,event_at,summary,winners_json,published_at FROM hv_event_results_public ORDER BY event_at DESC,published_at DESC LIMIT ?")
@@ -115,9 +145,13 @@ function publicResults(limit=12){
 }
 async function overview({hours=24,nowMs=Date.now()}={}){
   const requested=Number(hours),windowHours=[24,72,168].includes(requested)?requested:24;
-  const [activity,events]=await Promise.allSettled([
+  const killRequest=typeof automation.getPublicKillFeed==="function"
+    ? automation.getPublicKillFeed({limit:12})
+    : Promise.resolve(null);
+  const [activity,events,kills]=await Promise.allSettled([
     automation.getMapActivity({hours:windowHours}),
     automation.getDiscordScheduledEvents(),
+    killRequest,
   ]);
   return {
     checkedAt:new Date(nowMs).toISOString(),
@@ -125,6 +159,9 @@ async function overview({hours=24,nowMs=Date.now()}={}){
     server:verifiedServer(nowMs),
     activity:sanitizeActivity(activity.status==="fulfilled"?activity.value:null,nowMs,windowHours),
     events:sanitizeEvents(events.status==="fulfilled"?events.value:null,nowMs),
+    killFeed:kills.status==="fulfilled"
+      ? sanitizeKillFeed(kills.value)
+      : {enabled:false,unavailable:true,cards:[]},
     // No verified in-game party/pack feed is currently integrated.
     inGamePartyVerificationAvailable:false,
     eventResults:publicResults(8),
@@ -189,6 +226,6 @@ function publishResult(user,value){
   return publicResults(25).find(item=>item.eventKey===event.key)||null;
 }
 module.exports={
-  verifiedServer,sanitizeActivity,sanitizeEvents,overview,packContext,
+  verifiedServer,sanitizeActivity,sanitizeEvents,sanitizeKillFeed,overview,packContext,
   publicResults,validateEventResult,publishResult,
 };

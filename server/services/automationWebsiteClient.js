@@ -189,12 +189,14 @@ function getProgression(steamId) {
   return call(`/progression/${encodeURIComponent(validateSteamId(steamId))}`);
 }
 
-function linkProgressionIdentity({ steamId, discordId }) {
+function linkProgressionIdentity({ steamId, discordId, discordName = null }) {
   const discord = String(discordId || '').trim();
   if (!/^\d{15,22}$/.test(discord)) throw new Error('A valid Discord user ID is required');
+  const name = String(discordName || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/\s+/g, ' ');
+  const safeName = name && name.length <= 32 && !/\d{15,}/.test(name) && !/[<>@#]/.test(name) ? name : null;
   return call('/progression/link', {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId), discordId: discord },
+    body: { steamId: validateSteamId(steamId), discordId: discord, discordName: safeName },
   });
 }
 
@@ -258,6 +260,16 @@ function getMapActivity({ hours = 24 } = {}) {
 function getPlaytimeLeaderboard({ hours = 24 * 31 } = {}) {
   const safeHours = Math.max(1, Math.min(24 * 31, Number(hours) || 24 * 31));
   return call(`/leaderboards/playtime?hours=${safeHours}`);
+}
+
+function getPublicKillFeed({ limit = 12 } = {}) {
+  const safeLimit = Math.max(1, Math.min(20, Number(limit) || 12));
+  return call(`/kill-feed?limit=${safeLimit}`);
+}
+
+function getStaffKillFeed({ limit = 20 } = {}) {
+  const safeLimit = Math.max(1, Math.min(20, Number(limit) || 20));
+  return callAdmin(`/combat/kills?limit=${safeLimit}`);
 }
 
 function getCombatLeaderboard({ hours = 24 * 31 } = {}) {
@@ -863,6 +875,8 @@ module.exports = {
   getMapActivity,
   getPlaytimeLeaderboard,
   getCombatLeaderboard,
+  getPublicKillFeed,
+  getStaffKillFeed,
   listMarketplaceCatalog,
   updateMarketplaceCatalogItem,
   listMarketplaceOrders,

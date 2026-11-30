@@ -9,6 +9,11 @@ test('combat parser uses outer Unreal UTC timestamp before daylight saving', () 
   assert.equal(event.killerSteamId, '76561198038977506');
   assert.equal(event.victimSteamId, '76561197998095210');
   assert.equal(event.victimSpecies, 'Diabloceratops');
+  assert.equal(event.killerSpecies, 'Tyrannosaurus');
+  assert.equal(event.killerGrowth, 0.776618);
+  assert.equal(event.victimGrowth, 0.256452);
+  assert.equal(event.killerGender, 'Female');
+  assert.equal(event.victimGender, 'Female');
   assert.deepEqual(event.victimLocation, { x: 75005.663, y: -61468.513, z: 37199.856 });
   assert.deepEqual(event.killerLocation, event.victimLocation);
 });
@@ -28,6 +33,22 @@ test('natural deaths also use outer UTC timestamp', () => {
   assert.equal(event.occurredAt, '2026-10-04T03:27:10.456Z');
   assert.equal(event.killerSteamId, null);
   assert.equal(event.victimName, 'DreamWolfer12');
+  assert.equal(event.victimSpecies, 'Gallimimus');
+  assert.equal(event.victimGrowth, 0.5);
+  assert.equal(event.killerSpecies, null);
+});
+
+test('a kill line without growth or species detail omits those fields', () => {
+  const line = '[2026.10.04-03.28.00:000][103]LogTheIsleKillData: [2026.10.04-14.28.00] Hunter [76561198000000009] Dino: UnknownBeast - Killed the following player: Grazer, [76561198000000008], Dino: Mystery';
+  const event = parseCombatLine(line);
+  assert.equal(event.killerName, 'Hunter');
+  assert.equal(event.victimName, 'Grazer');
+  assert.equal(event.killerSpecies, null);
+  assert.equal(event.killerGrowth, null);
+  assert.equal(event.victimGrowth, null);
+  assert.equal(event.victimSpecies, 'Mystery');
+  assert.equal(event.killerLocation, null);
+  assert.equal(event.victimLocation, null);
 });
 
 test('outer Unreal timestamp parser accepts millisecond precision', () => {

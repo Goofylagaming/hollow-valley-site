@@ -23,7 +23,15 @@ const ownerA = "76561198000000801";
 const mateA = "76561198000000802";
 const ownerB = "76561198000000803";
 const mateB = "76561198000000804";
-const when = Date.parse("2026-11-28T09:30:00.000Z");
+function nextContestInstant(nowMs = Date.now()) {
+  // Saturday 19:30 Australia/Brisbane. The lineup is saved at the real current
+  // time, so the contest instant has to stay ahead of that clock.
+  const week = 7 * 24 * 60 * 60 * 1000;
+  let instant = Date.parse("2026-11-28T09:30:00.000Z");
+  while (instant < nowMs + 60 * 60 * 1000) instant += week;
+  return instant;
+}
+const when = nextContestInstant();
 const center = { x: -302000, y: 250000, z: 0 };
 
 test.after(() => {
@@ -217,7 +225,7 @@ test("redesign admin preview lists the active zone catalog only", () => {
 
 test("a successful defence protects the zone for the configured minutes", () => {
   delete process.env.TERRITORY_WARS_PROTECTION_MINUTES;
-  const closed = Date.parse("2026-11-28T11:00:00.000Z");
+  const closed = when + 90 * 60 * 1000;
   redesign.resetHoldings(when);
   clearOpenAttacks(when);
   const alpha = db.prepare("SELECT id FROM hv_groups WHERE name = 'Alpha Pack'").get();
@@ -229,7 +237,7 @@ test("a successful defence protects the zone for the configured minutes", () => 
   redesign.setLineup(ownerB, "south-plains", [ownerB, mateB]);
   backdateLineup(when - 60 * 60 * 1000);
   redesign.declareAttack(ownerB, "south-plains", when);
-  db.prepare("UPDATE territory_redesign_runtime SET open_window_key = ? WHERE id = 1").run("2026-11-28T09:00:00.000Z");
+  db.prepare("UPDATE territory_redesign_runtime SET open_window_key = ? WHERE id = 1").run(new Date(when - 30 * 60 * 1000).toISOString());
   redesign.tick(closed);
   const row = db.prepare("SELECT owner_hv_group_id, protection_until FROM territory_holdings WHERE territory_key = 'south-plains'").get();
   assert.equal(row.owner_hv_group_id, alpha.id);
@@ -254,7 +262,8 @@ test("zero protection minutes locks a capture until the next window", () => {
     redesign.declareAttack(ownerA, "south-plains", when - 6 * 60 * 1000);
     armCapture(when);
     const plains = db.prepare("SELECT protection_until FROM territory_holdings WHERE territory_key = 'south-plains'").get();
-    assert.equal(plains.protection_until, "2026-12-05T09:00:00.000Z");
+    const nextWindow = new Date(when - 30 * 60 * 1000 + 7 * 24 * 60 * 60 * 1000).toISOString();
+    assert.equal(plains.protection_until, nextWindow);
     assert.throws(
       () => redesign.declareAttack(ownerB, "south-plains", when + 60 * 60 * 1000),
       /protected until/i

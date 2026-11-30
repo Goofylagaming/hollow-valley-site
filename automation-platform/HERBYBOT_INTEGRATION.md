@@ -117,6 +117,7 @@ The existing HerbyBot bridge now has these dedicated logical destinations:
 - `announcement` → `DISCORD_ANNOUNCEMENT_CHANNEL_ID`
 - `alert` → `DISCORD_ALERT_CHANNEL_ID`
 - `progress` → `DISCORD_PROGRESS_CHANNEL_ID` (Hollow Valley server-progress-and-updates)
+- `kill-feed` → `DISCORD_KILL_FEED_CHANNEL_ID` (no default; see `docs/KILL_FEED.md`)
 
 The automation service does not know or store those Discord channel IDs. A separate
 release-progress API (`POST /api/progress-updates`) accepts narrowly validated,

@@ -1,4 +1,5 @@
 const automation = require('./herbyBotAutomationClient');
+const { buildDiscordEmbed, isPublicSafe } = require('../src/services/killFeedCard');
 
 function destinationChannelId(destination) {
   if (destination === 'announcement') {
@@ -10,7 +11,23 @@ function destinationChannelId(destination) {
   if (destination === 'progress') {
     return String(process.env.DISCORD_PROGRESS_CHANNEL_ID || '').trim();
   }
+  if (destination === 'kill-feed') {
+    return String(process.env.DISCORD_KILL_FEED_CHANNEL_ID || '').trim();
+  }
   return '';
+}
+
+function killFeedPayload(event) {
+  const raw = String(event?.message || '');
+  if (/\d{15,}/.test(raw) || /steamId|loggedPosition/i.test(raw)) {
+    throw new Error('Kill feed card is not safe to post');
+  }
+  let card = null;
+  try { card = JSON.parse(raw); } catch { card = null; }
+  if (!card || !isPublicSafe(card)) throw new Error('Kill feed card is not safe to post');
+  const embed = buildDiscordEmbed(card);
+  if (!embed) throw new Error('Kill feed card is not safe to post');
+  return embed;
 }
 
 async function deliverEvent(client, event) {
@@ -21,12 +38,20 @@ async function deliverEvent(client, event) {
   const channel = await client.channels.fetch(channelId);
   if (!channel?.isTextBased?.()) throw new Error('Configured HerbyBot destination is not a text channel');
 
-  const message = await channel.send({
-    content: String(event.message || ''),
-    allowedMentions: { parse: [] },
-    nonce: String(event.nonce || event.id),
-    enforceNonce: true,
-  });
+  const nonce = String(event.nonce || event.id);
+  const message = event.destination === 'kill-feed'
+    ? await channel.send({
+      embeds: [killFeedPayload(event)],
+      allowedMentions: { parse: [] },
+      nonce,
+      enforceNonce: true,
+    })
+    : await channel.send({
+      content: String(event.message || ''),
+      allowedMentions: { parse: [] },
+      nonce,
+      enforceNonce: true,
+    });
   return { discordMessageId: message?.id || null, channelId };
 }
 
