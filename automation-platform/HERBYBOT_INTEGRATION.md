@@ -134,7 +134,8 @@ The following automation features now enqueue through HerbyBot:
 - manual operator announcement;
 - scheduled one-time/daily/weekly announcement;
 - confirmed server outage alert;
-- server recovery alert.
+- server recovery alert;
+- restart countdown posts at 10, 5 and 1 minutes, plus one correction if that countdown is cleared (`RESTART_COUNTDOWN_ENABLED`, default off; destination `announcement`).
 
 Server status/presence naming remains owned directly by HerbyBot.
 

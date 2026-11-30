@@ -13,7 +13,7 @@ Install the file as:
 The script:
 
 1. sends the RCON announcement `Server is restarting in 10 minutes, please find a safe place whilst the restart takes place.`;
-2. waits 590 seconds;
+2. waits 590 seconds (see the optional 5- and 1-minute warnings below);
 3. sends the authenticated RCON save command;
 4. aborts the restart if the save command cannot be sent;
 5. waits 10 seconds and stops only `TheIsleServer-Win64-Shipping`;
@@ -43,6 +43,30 @@ If telemetry credentials are unavailable, the restart still proceeds safely and 
 `C:\HollowValley\Logs\scheduled-restart.log`
 
 The Admin Hub only shows remote restart evidence after the telemetry event reaches the automation service.
+
+### Optional 5-minute and 1-minute warnings
+
+The 10-minute warning always runs. The 5-minute and 1-minute warnings stay off until one of these is set for the existing restart task:
+
+- pass `-Countdown` in that task's PowerShell arguments, or
+- set the machine environment variable `HOLLOW_VALLEY_RESTART_COUNTDOWN=true`. The restart task reads it the next time it starts. A user-only variable is not visible to a task that runs as SYSTEM.
+
+Any other value, including an unset variable, keeps today's single 590-second wait. When the flag is on, that same 590 seconds is split into 300 + 240 + 50, and the script sends:
+
+- `Server is restarting in 5 minutes, please find a safe place whilst the restart takes place.`
+- `Server is restarting in 1 minute, please find a safe place whilst the restart takes place.`
+
+Both use the existing official Evrima announcement opcode (`0x10`) on localhost. A failed warning is logged and does not skip the save or the watchdog handoff. The script still does not launch `StartHollowValley.bat`.
+
+Deploy the automation service that accepts the `countdown_sent` telemetry event before enabling the flag. Until that service is live, a 5- or 1-minute warning still appears in game, but its Discord post is not recorded. Copy this file to `C:\HollowValley\Scripts\HollowValley-AutoRestart.ps1` between restarts. Do not replace it while a restart run is already in progress, and do not run the script by hand on the live server to test it.
+
+### Discord countdown
+
+Discord posts are not sent by this script. The automation service queues them when restart telemetry arrives, and only when `RESTART_COUNTDOWN_ENABLED=true` on that service. The default is off. Posts use the existing HerbyBot `announcement` outbox (three separate messages, at 10, 5 and 1 minutes). HerbyBot delivers `announcement` to the channel in `DISCORD_ANNOUNCEMENT_CHANNEL_ID` on the HerbyBot host. `HERBYBOT_AUTOMATION_TOKEN` must already be set on both sides.
+
+If the save aborts, the countdown is suppressed, or a countdown that promised further warnings goes quiet for 12 minutes, pending countdown posts are withdrawn. If Discord already accepted one, one correction message is queued. Set `RESTART_COUNTDOWN_SUPPRESS=true` to clear the in-flight countdown immediately. Turn that variable off again before the next real restart. Set `RESTART_COUNTDOWN_ENABLED=false` to stop later countdowns. Neither variable changes the BinaryLane task or the watchdog.
+
+The automation service does not send these in-game announcements itself, so enabling Discord cannot double-announce over the script.
 
 
 ## Informational RCON announcements
