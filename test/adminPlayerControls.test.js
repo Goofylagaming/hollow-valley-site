@@ -35,15 +35,17 @@ test("CommandBridge v006.6 routes admin_slay only to AdminActions", () => {
   assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"slay"\}\)/);
 });
 
-test("AdminActions v001 resolves Steam target and applies zero health", () => {
+test("AdminActions v005 resolves Steam target and applies zero health", () => {
   const lua = read("server-mods/AdminActions/Scripts/main.lua");
-  assert.match(lua, /AdminActions v001/);
-  assert.match(lua, /MOD_VERSION = "v001"/);
+  assert.match(lua, /AdminActions v005/);
+  assert.match(lua, /MOD_VERSION = "v005"/);
   assert.match(lua, /GetControllerBySteamId\(steam\)/);
   assert.match(lua, /K2_GetPawn\(\)/);
+  assert.match(lua, /SetSmited\(\)/);
   assert.match(lua, /SetHealth\(0\)/);
   assert.match(lua, /ForceNetUpdate\(\)/);
   assert.match(lua, /"source":"AdminActions"/);
+  // v005 probes lightning-related names but does not call these unverified helpers.
   assert.doesNotMatch(lua, /SpawnLightning|TriggerLightning|LightningStrike/);
 });
 

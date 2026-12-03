@@ -2,17 +2,26 @@
 
 Hollow Valley administrator-only live player actions for The Isle: Evrima.
 
-## v001
+## v005 (live on the game server)
+
+This folder matches the AdminActions script that was running on the BinaryLane VPS on 3 December 2026. It is a record of production, not a behaviour change.
 
 - accepts audited `admin_slay` commands from CommandBridge
 - resolves the target by 17-digit Steam ID
 - requires the player to be connected with a live dinosaur
-- sets the current dinosaur's health to zero and forces a network update
+- tries `SetSmited()` first (a lightning / smite effect; a failure is ignored), then sets the current dinosaur's health to zero and forces a network update
 - writes a confirmed `AdminActions` result back to CommandBridge
-- does not include the lightning effect yet; that will be added only after the relevant Evrima function/effect is verified
+
+Live file recorded from the VPS (read-only copy):
+
+- path: `ue4ss/Mods/AdminActions/Scripts/main.lua`
+- size: 17,450 bytes
+- SHA-256: `4AB1099E6967B5B3D9BA5B1758FFF0C21F58D66C7A765D57E6C72BEFD89B34D9`
+
+The previous copy in this repository was v001 (9,575 bytes, SHA-256 `369E2849A6906385CF3EC1E521F6AB3943A07CBE082276BB3F22E908A82DC360`), which still exists on the VPS as `main.lua.backup-v001-20260926-075016`.
 
 Install at:
 
 `ue4ss/Mods/AdminActions/Scripts/main.lua`
 
-Because this is a new UE4SS mod, first installation requires enabling the mod and restarting the game server. Later updates can use `Saved/reload.flag`.
+Because this is an existing UE4SS mod, later updates can use `Saved/reload.flag`. A first installation of a brand-new mod still requires enabling the mod and restarting the game server.
