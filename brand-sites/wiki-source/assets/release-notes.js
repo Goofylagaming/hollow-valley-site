@@ -4,12 +4,9 @@
   const lists=[...document.querySelectorAll("[data-release-list]")];
   if(!lists.length)return;
   const WEB_FEED="https://primalbound-web-preview.onrender.com/release-info.json";
-  const WORLD_FEED="https://api.github.com/repos/Goofylagaming/primalbound-downloads/releases?per_page=75";
   const rank=value=>{const match=String(value).match(/^[WM](\d+)(?:\.(\d+))?$/i);return match?Number(match[1])*1000+Number(match[2]||0):-1;};
   const key=value=>String(value).toLowerCase().replace(/[^a-z0-9]+/g,"-");
-  const allowedUrl=url=>typeof url==="string"&&(
-    url.startsWith("https://github.com/Goofylagaming/primalbound-downloads/releases/tag/")||
-    url==="https://primalbound-web-preview.onrender.com/release-info.json");
+  const allowedUrl=url=>typeof url==="string"&&url==="https://primalbound-web-preview.onrender.com/release-info.json";
   const sectionFor=list=>list.closest("[data-release-area]")||list.parentElement;
   function showStatus(mode,message){
     for(const list of lists.filter(el=>el.dataset.releaseList===mode)){
@@ -78,11 +75,12 @@
         const version="M"+match[1]+(match[2]?"."+match[2]:"");
         const notes=String(x.body||"").split("\n").filter(line=>/^\s*[-*]\s+\S/.test(line))
           .map(line=>line.replace(/^\s*[-*]\s+/,"").trim()).filter(Boolean).slice(0,20);
-        return {version,title:String(x.name||"Primalbound World "+version).slice(0,150),notes,published:String(x.published_at||"").slice(0,10),source:typeof x.html_url==="string"?x.html_url:""};
+        return {version,title:String(x.name||"Primalbound World "+version).slice(0,150),notes,published:String(x.published_at||"").slice(0,10),source:""};
       }).filter(Boolean);
   };
   async function fetchFeed(mode){
-    const url=mode==="web"?WEB_FEED:WORLD_FEED;
+    if(mode!=="web")return;
+    const url=WEB_FEED;
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),8000);
     try{
@@ -107,5 +105,6 @@
       }
     }
   });}
-  [...new Set(lists.map(x=>x.dataset.releaseList))].filter(x=>x==="web"||x==="world").forEach(fetchFeed);
+  if(lists.some(x=>x.dataset.releaseList==="world"))showStatus("world","Showing archived World notes. Public downloads are paused.");
+  [...new Set(lists.map(x=>x.dataset.releaseList))].filter(x=>x==="web").forEach(fetchFeed);
 })();
