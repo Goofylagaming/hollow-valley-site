@@ -156,7 +156,23 @@ assert.ok(approvedGameLinks.some(url=>intro.includes('href="'+url+'"')),'Unrecog
 if(production) assert.ok(intro.includes('href="https://primalbound-cloud-preview.onrender.com/"')&&intro.includes('Open hosted game fallback'),'Static fallback must be explicit and must not loop');
 assert.ok(!intro.includes('href="https://primalboundgame.com/web/"'),'Web gateway must not redirect its Play button to itself');
 const worldIntro=await readFile(join(base,'world/index.html'),'utf8');
-assert.match(worldIntro,/primalbound-downloads\/releases\/latest/);
+assert.match(worldIntro,/public downloads(?:<br>|\s)+are paused/i);
+assert.doesNotMatch(worldIntro,/primalbound-downloads|PrimalboundWorld-Windows\.zip|github\.com\/Goofylagaming\/primalbound-downloads/);
+async function assertNoWorldDownloadLinks(dir, label) {
+  async function walk(current) {
+    for (const name of await readdir(current)) {
+      const file=join(current,name), info=await stat(file);
+      if (info.isDirectory()) { await walk(file); continue; }
+      if (!/\.(html|js|css|xml|txt|json)$/i.test(file)) continue;
+      const body=await readFile(file,'utf8');
+      assert.doesNotMatch(body, /primalbound-downloads/, 'Downloads repo leaked in '+label+': '+file);
+      assert.doesNotMatch(body, /PrimalboundWorld-Windows\.zip/, 'Zip download leaked in '+label+': '+file);
+    }
+  }
+  await walk(dir);
+}
+await assertNoWorldDownloadLinks(base, 'primalbound');
+await assertNoWorldDownloadLinks(join(root,'hollow-valley'), 'hollow-valley');
 const notesHome=await readFile(join(base,'patch-notes/index.html'),'utf8');
 const webNotes=await readFile(join(base,'web/patch-notes/index.html'),'utf8');
 const worldNotes=await readFile(join(base,'world/patch-notes/index.html'),'utf8');
