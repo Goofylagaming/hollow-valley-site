@@ -1,4 +1,4 @@
--- DinoStorage v008
+-- DinoStorage v009 (v008 + SetEligiblePrimeElderData two-argument fix)
 -- Store/retrieve dino state across respawns.
 -- All commands are Discord-only via IPC (cmd.flag).
 -- IPC verbs: store, retrieve, delete, list, grant, edit, prime
@@ -6,7 +6,7 @@
 -- Website-backed multi-slot storage with exact state round-tripping.
 
 local MOD_NAME    = "DinoStorage"
-local MOD_VERSION = "v008"
+local MOD_VERSION = "v009"
 
 local function resolveModRoot()
     local source = ""
@@ -188,6 +188,53 @@ local function findGameMode()
         if gm ~= nil then return gm end
     end
     return nil
+end
+
+-- v009: The Isle build 26990202 (server updated 28 Nov 2026) gave
+-- SetEligiblePrimeElderData a second parameter, bLogChanges. Calling it with one
+-- argument now throws "UFunction expected 2 parameters, received 1". This helper
+-- tries the new two-argument shape first (bLogChanges=false, so no extra
+-- "Prime Elder: [Condition met ...]" log lines for the prime tracker), then
+-- bLogChanges=true, then the old one-argument shape for older builds. An
+-- argument-count error is thrown before anything is written, so trying the
+-- next shape is safe. When expectEligible is true/false it reads the data back
+-- and only reports success if the game now shows that value.
+local primeSetShape = nil
+local PRIME_SET_SHAPES = {
+    two_false = function(pawn, pe) pawn:SetEligiblePrimeElderData(pe, false) end,
+    two_true  = function(pawn, pe) pawn:SetEligiblePrimeElderData(pe, true) end,
+    one_arg   = function(pawn, pe) pawn:SetEligiblePrimeElderData(pe) end,
+}
+local PRIME_SET_ORDER = { "two_false", "two_true", "one_arg" }
+
+local function setEligiblePrimeElderData(pawn, pe, expectEligible)
+    local order = {}
+    if primeSetShape ~= nil then order[#order + 1] = primeSetShape end
+    for _, name in ipairs(PRIME_SET_ORDER) do
+        if name ~= primeSetShape then order[#order + 1] = name end
+    end
+
+    local lastErr = "no call shape worked"
+    for _, name in ipairs(order) do
+        local ok, err = pcall(PRIME_SET_SHAPES[name], pawn, pe)
+        if ok then
+            if expectEligible == nil then
+                primeSetShape = name
+                return true, name
+            end
+            local live; pcall(function() live = pawn:GetEligiblePrimeElderData() end)
+            local seen = nil
+            if live ~= nil then pcall(function() seen = (live.bIsEligiblePrime == true) end) end
+            if seen == expectEligible then
+                primeSetShape = name
+                return true, name
+            end
+            lastErr = string.format("write accepted (%s) but read-back shows bIsEligiblePrime=%s", name, tostring(seen))
+        else
+            lastErr = tostring(err)
+        end
+    end
+    return false, lastErr
 end
 
 local function livePawnFromCtrl(ctrl)
@@ -917,7 +964,8 @@ local function applyState(pawn, steam, state, slot)
         if pe ~= nil then
             for i = 1, 10 do pe["bPrimeCondition"..i] = true end
             pe.bIsEligiblePrime = true
-            pcall(function() pawn:SetEligiblePrimeElderData(pe) end)
+            local primeOk, primeInfo = setEligiblePrimeElderData(pawn, pe, true)
+            if not primeOk then log("Retrieve fill FAILED (prime data): " .. tostring(primeInfo)) end
         end
     elseif state.primeData ~= nil then
         local pd = state.primeData
@@ -925,7 +973,8 @@ local function applyState(pawn, steam, state, slot)
         if pe ~= nil then
             for i = 1, 10 do pe["bPrimeCondition"..i] = pd["cond"..i] == true end
             pe.bIsEligiblePrime = pd.eligible == true
-            pcall(function() pawn:SetEligiblePrimeElderData(pe) end)
+            local primeOk, primeInfo = setEligiblePrimeElderData(pawn, pe, nil)
+            if not primeOk then log("Retrieve fill FAILED (prime progress): " .. tostring(primeInfo)) end
         end
     end
 
@@ -1320,11 +1369,9 @@ local function cmdGrantPrime(steam)
     end
     pe.bIsEligiblePrime = true
 
-    local applied, applyErr = pcall(function()
-        pawn:SetEligiblePrimeElderData(pe)
-    end)
+    local applied, applyInfo = setEligiblePrimeElderData(pawn, pe, true)
     if not applied then
-        return false, "Prime Elder write failed: " .. tostring(applyErr)
+        return false, "Prime Elder write failed: " .. tostring(applyInfo)
     end
 
     pcall(function() pawn:ForceNetUpdate() end)

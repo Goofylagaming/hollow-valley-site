@@ -1,4 +1,4 @@
--- PrimePersistence v001
+-- PrimePersistence v002 (v001 + SetEligiblePrimeElderData two-argument fix)
 -- Hollow Valley / The Isle EVRIMA
 --
 -- Persists completed Prime condition flags across server restarts without
@@ -13,7 +13,7 @@
 --   * A new/different dino overwrites the old snapshot instead of inheriting it.
 
 local MOD_NAME = "PrimePersistence"
-local MOD_VERSION = "v001"
+local MOD_VERSION = "v002"
 local BOOT_STARTED_AT = os.time()
 local POLL_INTERVAL_MS = 15000
 local SNAPSHOT_INTERVAL_SEC = 60
@@ -22,6 +22,53 @@ local RESTORE_GROWTH_TOLERANCE = 0.04
 
 local function log(msg)
     print(string.format("[%s] %s\n", MOD_NAME, tostring(msg)))
+end
+
+-- v009: The Isle build 26990202 (server updated 28 Nov 2026) gave
+-- SetEligiblePrimeElderData a second parameter, bLogChanges. Calling it with one
+-- argument now throws "UFunction expected 2 parameters, received 1". This helper
+-- tries the new two-argument shape first (bLogChanges=false, so no extra
+-- "Prime Elder: [Condition met ...]" log lines for the prime tracker), then
+-- bLogChanges=true, then the old one-argument shape for older builds. An
+-- argument-count error is thrown before anything is written, so trying the
+-- next shape is safe. When expectEligible is true/false it reads the data back
+-- and only reports success if the game now shows that value.
+local primeSetShape = nil
+local PRIME_SET_SHAPES = {
+    two_false = function(pawn, pe) pawn:SetEligiblePrimeElderData(pe, false) end,
+    two_true  = function(pawn, pe) pawn:SetEligiblePrimeElderData(pe, true) end,
+    one_arg   = function(pawn, pe) pawn:SetEligiblePrimeElderData(pe) end,
+}
+local PRIME_SET_ORDER = { "two_false", "two_true", "one_arg" }
+
+local function setEligiblePrimeElderData(pawn, pe, expectEligible)
+    local order = {}
+    if primeSetShape ~= nil then order[#order + 1] = primeSetShape end
+    for _, name in ipairs(PRIME_SET_ORDER) do
+        if name ~= primeSetShape then order[#order + 1] = name end
+    end
+
+    local lastErr = "no call shape worked"
+    for _, name in ipairs(order) do
+        local ok, err = pcall(PRIME_SET_SHAPES[name], pawn, pe)
+        if ok then
+            if expectEligible == nil then
+                primeSetShape = name
+                return true, name
+            end
+            local live; pcall(function() live = pawn:GetEligiblePrimeElderData() end)
+            local seen = nil
+            if live ~= nil then pcall(function() seen = (live.bIsEligiblePrime == true) end) end
+            if seen == expectEligible then
+                primeSetShape = name
+                return true, name
+            end
+            lastErr = string.format("write accepted (%s) but read-back shows bIsEligiblePrime=%s", name, tostring(seen))
+        else
+            lastErr = tostring(err)
+        end
+    end
+    return false, lastErr
 end
 
 local function resolveModRoot()
@@ -214,11 +261,11 @@ local function mergeSavedProgress(pawn, pe, saved, current)
 
     if not changed then return false, "already-current" end
 
-    local ok, err = pcall(function()
-        pawn:SetEligiblePrimeElderData(pe)
-        pcall(function() pawn:ForceNetUpdate() end)
-    end)
+    local expectEligible = nil
+    if saved.eligible == true then expectEligible = true end
+    local ok, err = setEligiblePrimeElderData(pawn, pe, expectEligible)
     if not ok then return false, "apply-failed: " .. tostring(err) end
+    pcall(function() pawn:ForceNetUpdate() end)
     return true, "restored"
 end
 
