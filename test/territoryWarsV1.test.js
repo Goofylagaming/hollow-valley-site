@@ -136,3 +136,41 @@ test("season length and prize settings", () => {
   );
   assert.equal(redesign.seasonEndAfter(T0, {}).toISOString(), "2026-12-12T08:00:00.000Z");
 });
+
+test("the prize goes to the most hours across all zones, skipping a disbanded group", () => {
+  const bravoOwner = "76561198000000903";
+  const charlieOwner = "76561198000000904";
+  for (const [steamId, username] of [[bravoOwner, "Bravo"], [charlieOwner, "Charlie"]]) {
+    db.prepare("INSERT INTO users (steam_id, username) VALUES (?, ?)").run(steamId, username);
+  }
+  groups.createGroup(bravoOwner, "Bravo Pack");
+  groups.createGroup(charlieOwner, "Charlie Pack");
+  const id = (name) => db.prepare("SELECT id FROM hv_groups WHERE name = ?").get(name).id;
+  const alpha = id("Alpha Pack");
+  const bravo = id("Bravo Pack");
+  const charlie = id("Charlie Pack");
+  db.prepare("UPDATE hv_groups SET status = 'disbanded' WHERE id = ?").run(charlie);
+
+  const clock = db.prepare("SELECT * FROM territory_season_clock WHERE id = 1").get();
+  assert.equal(clock.season_index, 2);
+  db.prepare("DELETE FROM territory_season_hold WHERE season_index = 2").run();
+  const hold = db.prepare("INSERT INTO territory_season_hold (season_index, territory_key, hv_group_id, held_seconds) VALUES (2, ?, ?, ?)");
+  hold.run("south-plains", alpha, 1000);
+  hold.run("swamp", alpha, 1000);
+  hold.run("south-plains", bravo, 1500);
+  hold.run("swamp", charlie, 5000);
+  // Stop Alpha accruing more South Plains time during the closing ticks.
+  db.prepare("UPDATE territory_holdings SET owner_hv_group_id = NULL WHERE territory_key = 'south-plains'").run();
+
+  const end = Date.parse(clock.ends_at);
+  redesign.tick(end - MINUTE);
+  redesign.tick(end + 1000);
+
+  const prize = outbox("territory-season:2:");
+  assert.deepEqual(prize.map((row) => [row.steamId, row.amount]).sort(), [[ownerA, 10000], [mateA, 10000]].sort());
+  const archive = JSON.parse(db.prepare("SELECT payload_json FROM territory_season_archives WHERE season_index = 2").get().payload_json);
+  assert.equal(archive.standings.filter((row) => row.groupId === alpha).length, 1);
+  assert.equal(archive.standings.find((row) => row.groupId === alpha).heldSeconds, 2000);
+  const log = db.prepare("SELECT message FROM territory_holding_log WHERE message LIKE '%won Territory Wars season 2%'").get();
+  assert.match(log.message, /Alpha Pack won Territory Wars season 2 with 0\.6 hours held/);
+});

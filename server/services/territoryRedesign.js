@@ -611,11 +611,12 @@ function ensureSeason(nowMs) {
 
 function seasonStandings(index) {
   return db.prepare(`
-    SELECT h.hv_group_id AS groupId, h.held_seconds AS heldSeconds, g.name, g.tag
+    SELECT h.hv_group_id AS groupId, SUM(h.held_seconds) AS heldSeconds, g.name, g.tag
     FROM territory_season_hold h
     LEFT JOIN hv_groups g ON g.id = h.hv_group_id
     WHERE h.season_index = ?
-    ORDER BY h.held_seconds DESC, h.hv_group_id ASC
+    GROUP BY h.hv_group_id
+    ORDER BY heldSeconds DESC, h.hv_group_id ASC
   `).all(Number(index)).map((row) => ({
     groupId: row.groupId,
     name: row.name || "Retired group",
@@ -625,13 +626,17 @@ function seasonStandings(index) {
   }));
 }
 
+// Standings hold one row per group, summed across every zone it held. A group
+// disbanded before the season closed can't be paid, so the best active group
+// wins instead.
 function seasonWinners(standings) {
-  const top = standings[0]?.heldSeconds || 0;
-  if (top <= 0) return [];
-  return standings
-    .filter((row) => row.heldSeconds === top)
-    .map((row) => groupById(row.groupId))
-    .filter(Boolean);
+  const eligible = standings
+    .filter((row) => row.heldSeconds > 0)
+    .map((row) => ({ row, group: groupById(row.groupId) }))
+    .filter((entry) => entry.group);
+  if (!eligible.length) return [];
+  const top = eligible[0].row.heldSeconds;
+  return eligible.filter((entry) => entry.row.heldSeconds === top);
 }
 
 function queueSeasonPrize(seasonIndex, winners) {
@@ -639,7 +644,7 @@ function queueSeasonPrize(seasonIndex, winners) {
   if (!rewardsEnabled() || prize <= 0 || !winners.length) return 0;
   const perGroup = Math.floor(prize / winners.length);
   let queued = 0;
-  for (const group of winners) {
+  for (const { group } of winners) {
     for (const share of splitCoins(perGroup, group.members, group.ownerSteamId)) {
       const key = `territory-season:${seasonIndex}:${share.steamId}`;
       const result = db.prepare(`
@@ -667,8 +672,8 @@ function announceSeason(seasonIndex, standings, winners) {
     addLog(key, "status", `Territory Wars season ${seasonIndex} ended with no territory held.`);
     return;
   }
-  const hours = Math.round((standings[0].heldSeconds / 3600) * 10) / 10;
-  const names = winners.map(tagName).join(" and ");
+  const hours = Math.round((winners[0].row.heldSeconds / 3600) * 10) / 10;
+  const names = winners.map((entry) => tagName(entry.group)).join(" and ");
   const prize = seasonPrizeCoins();
   const prizeText = rewardsEnabled() && prize > 0
     ? ` ${prize.toLocaleString("en-AU")} Valley Coin goes to ${winners.length > 1 ? "their members" : "its members"}.`
