@@ -26,6 +26,9 @@
   const GATE_RMS = 0.02;
   const GATE_HOLD_MS = 300;
   const GAIN_POLL_MS = 1000;
+  // Browsers leave audio unlock promises pending (not rejected) until the
+  // user clicks, so an auto-start without a click must give up and ask.
+  const UNLOCK_TIMEOUT_MS = 3000;
 
   let room = null;
   let audioContext = null;
@@ -44,6 +47,66 @@
   let latest = new Map();
   let session = null;
   let connectChain = Promise.resolve();
+  const remoteAudio = new Set();
+  let audioHolder = null;
+
+  function withTimeout(promise, ms) {
+    let timer = 0;
+    const timeout = new Promise((resolve, reject) => {
+      timer = setTimeout(() => {
+        const error = new Error("Audio needs a click to start");
+        error.name = "NotAllowedError";
+        reject(error);
+      }, ms);
+    });
+    return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+  }
+
+  function audioContainer() {
+    if (audioHolder && audioHolder.isConnected) return audioHolder;
+    audioHolder = document.createElement("div");
+    audioHolder.id = "voice-remote-audio";
+    audioHolder.hidden = true;
+    audioHolder.setAttribute("aria-hidden", "true");
+    document.body.append(audioHolder);
+    return audioHolder;
+  }
+
+  function attachRemoteAudio(track, participant) {
+    if (!track || track.kind !== "audio" || typeof track.attach !== "function") return;
+    // Start silent: only the proximity gain poll may raise the volume.
+    try { if (typeof track.setVolume === "function") track.setVolume(0); } catch { /* ignore */ }
+    const element = track.attach();
+    element.volume = 0;
+    element.autoplay = true;
+    if (participant && participant.identity) element.dataset.player = participant.identity;
+    audioContainer().append(element);
+    remoteAudio.add(element);
+  }
+
+  function detachRemoteAudio(track) {
+    if (!track || typeof track.detach !== "function") return;
+    for (const element of track.detach()) {
+      remoteAudio.delete(element);
+      element.remove();
+    }
+  }
+
+  function removeAllRemoteAudio() {
+    if (room && room.remoteParticipants) {
+      for (const participant of room.remoteParticipants.values()) {
+        if (!participant.audioTrackPublications) continue;
+        for (const publication of participant.audioTrackPublications.values()) {
+          try { detachRemoteAudio(publication.track); } catch { /* already detached */ }
+        }
+      }
+    }
+    for (const element of remoteAudio) {
+      try { element.pause(); element.srcObject = null; } catch { /* ignore */ }
+      element.remove();
+    }
+    remoteAudio.clear();
+  }
 
   function setSlowNotice(on) {
     if (slowNotice) slowNotice.hidden = !on;
@@ -211,6 +274,7 @@
     clearTimers();
     releaseMic();
     silenceAll();
+    removeAllRemoteAudio();
     if (!room) return;
     refreshing = true;
     try { await room.disconnect(); } catch { /* already closed */ }
@@ -290,7 +354,7 @@
       });
     }
     ensureGate();
-    if (audioContext.state === "suspended") await audioContext.resume();
+    if (audioContext.state === "suspended") await withTimeout(audioContext.resume(), UNLOCK_TIMEOUT_MS);
     if (audioContext.state !== "running") {
       const error = new Error("Microphone audio is suspended");
       error.name = "NotAllowedError";
@@ -349,11 +413,16 @@
     nextRoom.on(events.ParticipantConnected, (participant) => {
       try { if (typeof participant.setVolume === "function") participant.setVolume(0); } catch { /* ignore */ }
     });
-    nextRoom.on(events.TrackSubscribed, (track) => {
+    nextRoom.on(events.TrackSubscribed, (track, publication, participant) => {
       try { if (typeof track.setVolume === "function") track.setVolume(0); } catch { /* ignore */ }
+      try { attachRemoteAudio(track, participant); } catch { /* a failed attach must not stop the room */ }
       applyVolumes();
     });
+    nextRoom.on(events.TrackUnsubscribed, (track) => {
+      try { detachRemoteAudio(track); } catch { /* already detached */ }
+    });
     nextRoom.on(events.Disconnected, () => {
+      removeAllRemoteAudio();
       if (leaving || refreshing || connectFailed) return;
       clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(() => { enqueue(() => refreshSession()); }, 2000);
@@ -362,6 +431,8 @@
       if (!nextRoom.canPlaybackAudio && !leaving) {
         enableButton.hidden = false;
         enableButton.textContent = "Enable sound";
+      } else if (nextRoom.canPlaybackAudio && (label.dataset.state === "on" || label.dataset.state === "muted")) {
+        setState(label.dataset.state);
       }
     });
   }
@@ -377,7 +448,7 @@
     }
     connectFailed = false;
     if (room.state !== "connected") await room.connect(session.url, session.token);
-    try { await room.startAudio(); } catch { /* a later click calls startAudio */ }
+    try { await withTimeout(room.startAudio(), UNLOCK_TIMEOUT_MS); } catch { /* a later click calls startAudio */ }
     await publishMic();
     micAttempts = 0;
     if (!muted) setState("on");
@@ -451,9 +522,11 @@
   async function startVoice() {
     if (leaving) return;
     if (room && room.canPlaybackAudio === false && typeof room.startAudio === "function") {
-      try { await room.startAudio(); } catch { /* the button can be pressed again */ }
+      try { await withTimeout(room.startAudio(), UNLOCK_TIMEOUT_MS); } catch { /* the button can be pressed again */ }
     }
-    if (session && room && room.state === "connected" && gatedTrack && gatedTrack.readyState === "live") {
+    // Only a fully started session (mic published, gains polling) can skip
+    // the connect path; an auto-start that stalled on audio unlock cannot.
+    if (session && room && room.state === "connected" && pollTimer && gatedTrack && gatedTrack.readyState === "live") {
       if (audioContext && audioContext.state === "suspended") await audioContext.resume();
       if (!muted) setState("on");
       return;
@@ -486,6 +559,7 @@
     leaving = true;
     clearTimers();
     releaseMic();
+    removeAllRemoteAudio();
     if (room) room.disconnect();
   });
 
