@@ -21,6 +21,7 @@
   const muteButton = document.getElementById("voice-mute");
   const nearby = document.getElementById("voice-nearby");
   const slowNotice = document.getElementById("voice-slow-notice");
+  const talking = document.getElementById("voice-talking");
   if (!label || !detail || !enableButton || !muteButton || !nearby) return;
 
   const GATE_RMS = 0.02;
@@ -207,15 +208,25 @@
       const gain = Number(entry.gain);
       if (!Number.isFinite(gain) || gain < 0 || gain > 1) continue;
       const audible = entry.audible === true && gain > 0;
-      const displayName = String(entry.displayName || "Survivor").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 80) || "Survivor";
-      next.set(identity, { gain: audible ? gain : 0, audible, displayName });
+      next.set(identity, { gain: audible ? gain : 0, audible });
     }
     return next;
   }
 
+  // Anonymous indicator: a count of nearby voice players and whether one of
+  // them is talking. Names are never shown.
+  function showNearby(count, someoneTalking) {
+    if (!room) nearby.textContent = "Nobody yet.";
+    else if (count === 0) nearby.textContent = "Nobody close enough to hear you.";
+    else if (count === 1) nearby.textContent = "1 player nearby can hear you.";
+    else nearby.textContent = `${count} players nearby can hear you.`;
+    nearby.dataset.count = String(count);
+    if (talking) talking.hidden = !(count > 0 && someoneTalking);
+  }
+
   function applyVolumes() {
-    nearby.replaceChildren();
-    const heard = [];
+    let heard = 0;
+    let someoneTalking = false;
     if (room && room.remoteParticipants) {
       for (const participant of room.remoteParticipants.values()) {
         const row = latest.get(participant.identity);
@@ -228,20 +239,13 @@
             }
           }
         } catch { /* missing audio output must not stop the poll */ }
-        if (volume > 0 && row) heard.push(row.displayName);
+        if (volume > 0) {
+          heard += 1;
+          if (participant.isSpeaking) someoneTalking = true;
+        }
       }
     }
-    if (!heard.length) {
-      const empty = document.createElement("li");
-      empty.textContent = room ? "Nobody close enough to hear." : "Nobody yet.";
-      nearby.append(empty);
-      return;
-    }
-    for (const name of heard) {
-      const item = document.createElement("li");
-      item.textContent = name;
-      nearby.append(item);
-    }
+    showNearby(heard, someoneTalking);
   }
 
   function silenceAll() {
@@ -418,6 +422,7 @@
       try { attachRemoteAudio(track, participant); } catch { /* a failed attach must not stop the room */ }
       applyVolumes();
     });
+    if (events.ActiveSpeakersChanged) nextRoom.on(events.ActiveSpeakersChanged, () => { applyVolumes(); });
     nextRoom.on(events.TrackUnsubscribed, (track) => {
       try { detachRemoteAudio(track); } catch { /* already detached */ }
     });

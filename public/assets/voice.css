@@ -50,3 +50,7 @@
   .hv-voice-main { padding: 105px 16px 48px; }
   .hv-voice-panel { flex-direction: column; align-items: stretch; }
 }
+.hv-voice-nearby .hv-voice-count { margin: 0 0 8px; color: #f3ebd4; font-size: 1.05rem; }
+.hv-voice-nearby .hv-voice-talking { margin: 0 0 8px; color: #9fd49a; font-weight: 600; animation: hv-voice-pulse 1.2s ease-in-out infinite; }
+@keyframes hv-voice-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .hv-voice-nearby .hv-voice-talking { animation: none; } }

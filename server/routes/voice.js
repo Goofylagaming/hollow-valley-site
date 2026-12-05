@@ -83,7 +83,8 @@ function createVoiceRouter({ getState, mintToken, env, now, probe } = {}) {
     try {
       const issued = await mint({
         identity: allowed.steamId,
-        name: allowed.assessment.displayName,
+        // Voice is anonymous: other players never see a character name.
+        name: 'Survivor',
         env: allowed.currentEnv,
         nowMs: nowMs(),
       });
@@ -161,7 +162,6 @@ function createVoiceRouter({ getState, mintToken, env, now, probe } = {}) {
         identity: entry.identity,
         gain: entry.gain,
         audible: entry.audible,
-        displayName: entry.displayName,
       })),
     });
   });

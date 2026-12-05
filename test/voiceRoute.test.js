@@ -163,11 +163,11 @@ test('gains payload has no coordinates and an eligible token uses only the Steam
     const gains = await gainsResponse.json();
     assert.equal(gainsResponse.status, 200);
     assert.match(gainsResponse.headers.get('cache-control'), /no-store/);
-    assert.deepEqual(keysDeep(gains), ['positionsSlow', 'gains', 'identity', 'gain', 'audible', 'displayName']);
+    assert.deepEqual(keysDeep(gains), ['positionsSlow', 'gains', 'identity', 'gain', 'audible']);
     assert.equal(gains.positionsSlow, false);
     assert.equal(gains.gains.length, 1);
     assert.equal(gains.gains[0].identity, other);
-    assert.equal(gains.gains[0].displayName, 'Fern');
+    assert.equal(JSON.stringify(gains).includes('Fern'), false);
     assert.equal(gains.gains[0].audible, true);
     assert.equal(gains.gains[0].gain, 1);
     const encoded = JSON.stringify(gains);
@@ -184,7 +184,7 @@ test('gains payload has no coordinates and an eligible token uses only the Steam
     assert.equal(token.room, 'hollow-valley');
     assert.equal(JSON.stringify(token).includes('super-secret-value'), false);
     assert.equal(minted().identity, self);
-    assert.equal(minted().name, 'Moss');
+    assert.equal(minted().name, 'Survivor');
     assert.equal(Object.hasOwn(minted(), 'location'), false);
   });
 });
