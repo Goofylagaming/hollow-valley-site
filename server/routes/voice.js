@@ -4,6 +4,8 @@ const express = require('express');
 const { requireAdmin } = require('../middleware/requireAuth');
 const { assessVoice, explainVoice, maxSnapshotAgeMs, unitsPerMeter, voiceEnabled } = require('../services/voiceProximity');
 const { mintLiveKitToken, probeLiveKit } = require('../services/voiceToken');
+const crypto = require('node:crypto');
+const defaultFeed = require('../services/voicePositionFeed');
 
 const STEAM_ID = /^\d{17}$/;
 
@@ -23,9 +25,22 @@ const GATE_HTTP = {
   invalid_scale: [503, 'VOICE_SCALE', 'Voice is offline.'],
 };
 
-function createVoiceRouter({ getState, mintToken, env, now, probe } = {}) {
+function feedTokenMatches(header, expected) {
+  if (typeof expected !== 'string' || expected.length < 32) return false;
+  const match = /^Bearer (.+)$/.exec(String(header || ''));
+  if (!match) return false;
+  const left = crypto.createHash('sha256').update(match[1]).digest();
+  const right = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(left, right);
+}
+
+function createVoiceRouter({ getState, mintToken, env, now, probe, feed } = {}) {
   const router = express.Router();
-  const readState = getState || (() => require('../services/serverStatus').getState());
+  const positionFeed = feed || defaultFeed;
+  const slowState = getState || (() => require('../services/serverStatus').getState());
+  // Prefer the 1-second VPS feed while it is fresh; otherwise use the slower
+  // automation snapshot exactly as before.
+  const readState = () => positionFeed.freshState({ nowMs: nowMs(), maxAgeMs: positionFeed.feedMaxAgeMs(environment()) }) || slowState();
   const mint = mintToken || mintLiveKitToken;
   const probeLive = probe || probeLiveKit;
   const environment = () => env || process.env;
@@ -150,6 +165,22 @@ function createVoiceRouter({ getState, mintToken, env, now, probe } = {}) {
         secretPresent: secretPresent === true,
       },
     });
+  });
+
+  // Machine-to-machine: the VPS position feeder posts here about once a second.
+  // Disabled (404) unless VOICE_FEED_TOKEN is a random secret of 32+ characters.
+  router.post('/positions', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const currentEnv = environment();
+    if (!voiceEnabled(currentEnv) || String(currentEnv.VOICE_FEED_TOKEN || '').length < 32) {
+      return fail(res, 404, 'VOICE_DISABLED', 'Voice is not enabled.');
+    }
+    if (!feedTokenMatches(req.get('Authorization'), String(currentEnv.VOICE_FEED_TOKEN || ''))) {
+      return fail(res, 401, 'BAD_FEED_TOKEN', 'Not authorised.');
+    }
+    const problem = positionFeed.ingest(req.body, { nowMs: nowMs() });
+    if (problem) return fail(res, 400, problem, 'Invalid position sample.');
+    return res.status(204).end();
   });
 
   router.get('/gains', (req, res) => {
