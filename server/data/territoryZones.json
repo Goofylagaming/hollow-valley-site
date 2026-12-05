@@ -39,8 +39,7 @@
     {
       "key": "swamp",
       "name": "Swamp",
-      "active": false,
-      "note": "Archived for a later season.",
+      "active": true,
       "seededFrom": "Swamps anchor in server/evrimaMap.js REGIONS (lat 273, long 74)",
       "centerLat": 273,
       "centerLong": 74,
