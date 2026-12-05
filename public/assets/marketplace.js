@@ -1,5 +1,21 @@
 const { api, escapeHtml } = window.HDS;
 
+// One key per purchase attempt. It is kept when the request fails without a
+// clear answer (network error, timeout, 5xx) so a retry cannot buy twice, and
+// dropped after success or a definite rejection so the next click is new.
+const purchaseKeys = new Map();
+function purchaseKey(op) {
+  if (!purchaseKeys.has(op)) {
+    const random = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    purchaseKeys.set(op, random.replace(/[^A-Za-z0-9_-]/g, ""));
+  }
+  return purchaseKeys.get(op);
+}
+function settlePurchaseKey(op, err) {
+  const status = Number(err?.status);
+  if (!err || (status >= 400 && status < 500)) purchaseKeys.delete(op);
+}
+
 let speciesById = {};
 let catalog = [];
 let activeFilter = "all";
@@ -123,7 +139,18 @@ function renderCatalog() {
     btn.disabled = true;
     btn.textContent = "Purchasing...";
     try {
-      const result = await api(`/api/marketplace/catalog/${btn.dataset.id}/buy`, { method: "POST" });
+      const op = `catalog:${btn.dataset.id}`;
+      let result;
+      try {
+        result = await api(`/api/marketplace/catalog/${btn.dataset.id}/buy`, {
+          method: "POST",
+          body: JSON.stringify({ idempotencyKey: purchaseKey(op) }),
+        });
+      } catch (err) {
+        settlePurchaseKey(op, err);
+        throw err;
+      }
+      settlePurchaseKey(op);
       if (result.fulfilled || result.order?.status === "fulfilled") {
         alert("Purchased! The dino is now available in My Dinos.");
         window.location.href = "/mydinos";
@@ -212,7 +239,17 @@ async function loadListings() {
         btn.disabled = true;
         btn.textContent = "Purchasing...";
         try {
-          await api(`/api/marketplace/listings/${btn.dataset.id}/buy`, { method: "POST" });
+          const op = `listing:${btn.dataset.id}`;
+          try {
+            await api(`/api/marketplace/listings/${btn.dataset.id}/buy`, {
+              method: "POST",
+              body: JSON.stringify({ idempotencyKey: purchaseKey(op) }),
+            });
+          } catch (err) {
+            settlePurchaseKey(op, err);
+            throw err;
+          }
+          settlePurchaseKey(op);
           alert("Purchased! The dino has been transferred straight to your 'My Dinos' storage and can be redeemed in-game at any time.");
           window.location.href = "/mydinos";
         } catch (err) {

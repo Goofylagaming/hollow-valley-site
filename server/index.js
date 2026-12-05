@@ -117,6 +117,18 @@ function legacyDirectGameApiRetired(_req, res) {
   });
 }
 
+// Baseline browser protections for every Hollow Valley page and API response.
+// Only frame-ancestors is set in the CSP so existing inline scripts keep working;
+// it stops other sites embedding wallet or marketplace pages to trick clicks.
+function securityHeaders(_req, res, next) {
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("X-Frame-Options", "SAMEORIGIN");
+  res.set("Content-Security-Policy", "frame-ancestors 'self'");
+  res.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  if (IS_PRODUCTION) res.set("Strict-Transport-Security", "max-age=15552000");
+  next();
+}
+
 function createApp() {
   const app = express();
   app.locals.readiness = require('./services/readiness').installReadiness(
@@ -126,6 +138,7 @@ function createApp() {
   // Hollow Valley JSON parsing/session middleware. Never forward Steam cookies.
   app.use("/primalbound", createPrimalboundRouter());
   app.use("/api/stripe/webhook", stripeWebhookRouter);
+  app.use(securityHeaders);
   app.use(express.json());
 
   app.use(
