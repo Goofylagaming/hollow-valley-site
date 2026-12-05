@@ -18,6 +18,7 @@ $logFile = Join-Path $FeederDir 'voice-position-feeder.log'
 if (-not (Test-Path $feeder)) { throw "Feeder not found: $feeder (copy scripts\voice-position-feeder.js there first)" }
 if (-not (Test-Path $ConfigFile)) { throw "Config not found: $ConfigFile" }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js is not on PATH.' }
+if ("$feeder$ConfigFile$FeederDir" -match '\s') { throw 'Feeder, config and folder paths must not contain spaces.' }
 
 $launcherContent = @"
 `$ErrorActionPreference = 'Stop'
@@ -31,7 +32,12 @@ if (`$alreadyRunning) {
 if ((Test-Path `$logFile) -and (Get-Item `$logFile).Length -gt 5MB) { Move-Item -Force `$logFile "`$logFile.old" }
 Set-Location '$FeederDir'
 Add-Content -Path `$logFile -Value "`$(Get-Date -Format o) Starting Hollow Valley voice position feeder."
-& node '$feeder' --config '$ConfigFile' *>> `$logFile
+# Run node through cmd so its stderr warnings go straight to the log. In
+# Windows PowerShell 5.1 a native stderr line under ErrorActionPreference
+# 'Stop' becomes a terminating error that kills the feeder, and *>> writes UTF-16.
+`$ErrorActionPreference = 'Continue'
+# Paths must not contain spaces (the defaults do not).
+cmd.exe /c "node $feeder --config $ConfigFile >> `$logFile 2>&1"
 exit `$LASTEXITCODE
 "@
 
