@@ -5,6 +5,16 @@ const automation = require("../services/automationWebsiteClient");
 
 const router = express.Router();
 
+// A browser retry of the same purchase click must reuse its key so the
+// automation service can recognise the duplicate. Keys are scoped to the
+// signed-in player, so one player's key can never match another's order.
+const CLIENT_KEY_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+function purchaseIdempotencyKey(req, prefix) {
+  const clientKey = String(req.body?.idempotencyKey || "").trim();
+  const suffix = CLIENT_KEY_PATTERN.test(clientKey) ? clientKey : randomUUID();
+  return `${prefix}:${String(req.user.steam_id)}:${suffix}`;
+}
+
 function mapAutomationError(error, fallback) {
   if (Number.isInteger(error?.status)) {
     return { status: error.status, body: { error: error.message || fallback } };
@@ -88,7 +98,7 @@ router.post("/catalog/:id/buy", requireAuth, async (req, res) => {
     const result = await automation.purchaseMarketplaceItem({
       steamId: String(req.user.steam_id),
       catalogId: req.params.id,
-      idempotencyKey: `website-marketplace:${randomUUID()}`,
+      idempotencyKey: purchaseIdempotencyKey(req, "website-marketplace"),
     });
     return res.status(result.duplicate ? 200 : 202).json({
       ok: true,
@@ -198,7 +208,7 @@ router.post("/listings/:id/buy", requireAuth, async (req, res) => {
     const result = await automation.buyDinoMarketplaceListing({
       steamId: String(req.user.steam_id),
       listingId: req.params.id,
-      idempotencyKey: `website-p2p-buy:${randomUUID()}`,
+      idempotencyKey: purchaseIdempotencyKey(req, "website-p2p-buy"),
     });
     return res.status(result.duplicate ? 200 : 201).json({
       ok: true,
