@@ -14,7 +14,8 @@ const ATTACK_WARNING_MS = 5 * 60 * 1000;
 const CONTEST_ARM_MS = 2 * 60 * 1000;
 const MIN_ATTACKERS_TO_CONTEST = 2;
 const REPEAT_KILL_COOLDOWN_MS = 10 * 60 * 1000;
-const SEASON_MS = 28 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 const REWARD_CATCHUP_HOURS = 48;
 
 function enabled(env = process.env) {
@@ -27,6 +28,38 @@ function rewardsEnabled(env = process.env) {
 
 function seasonsEnabled(env = process.env) {
   return env.TERRITORY_WARS_SEASONS_ENABLED === "1";
+}
+
+// Weekly by default: a season ends when the week's last war window closes
+// (territoryWindow.nextSeasonEnd). TERRITORY_WARS_SEASON_DAYS set to a whole
+// number of days from 1 to 90 switches to a fixed-length season instead.
+function seasonDays(env = process.env) {
+  const raw = String(env.TERRITORY_WARS_SEASON_DAYS ?? "").trim();
+  if (!raw) return null;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 1 && value <= 90 ? value : null;
+}
+
+function seasonEndAfter(nowMs, env = process.env) {
+  const days = seasonDays(env);
+  if (days) return new Date(nowMs + days * DAY_MS);
+  return warWindow.nextSeasonEnd(nowMs, env);
+}
+
+// Valley Coin for the group with the most hold time when a season closes,
+// split across its members like holder coins. Paid only while holder rewards
+// are switched on. 0 turns the prize off.
+function seasonPrizeCoins(env = process.env) {
+  const raw = String(env.TERRITORY_WARS_SEASON_PRIZE_COINS ?? "").trim();
+  if (!raw) return 20000;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) ? Math.max(0, Math.min(1000000, value)) : 20000;
+}
+
+// Holder coins pay only for time a holding group member is online, unless
+// TERRITORY_WARS_HOLDER_REWARDS_ONLINE_ONLY is "0".
+function onlineOnlyRewards(env = process.env) {
+  return String(env.TERRITORY_WARS_HOLDER_REWARDS_ONLINE_ONLY ?? "").trim() !== "0";
 }
 
 function coinsPerHour(env = process.env) {
@@ -143,6 +176,13 @@ function ensureSchema() {
       payload_json TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'pending',
       attempts INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS territory_holder_online (
+      territory_key TEXT NOT NULL,
+      hv_group_id INTEGER NOT NULL,
+      hour_start TEXT NOT NULL,
+      online_seconds INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (territory_key, hv_group_id, hour_start)
     );
     CREATE TABLE IF NOT EXISTS territory_redesign_runtime (
       id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -555,7 +595,7 @@ function ensureSeason(nowMs) {
   if (!clock) {
     db.prepare(`
       INSERT INTO territory_season_clock (id, season_index, started_at, ends_at) VALUES (1, 1, ?, ?)
-    `).run(iso(nowMs), iso(nowMs + SEASON_MS));
+    `).run(iso(nowMs), seasonEndAfter(nowMs).toISOString());
     clock = db.prepare("SELECT * FROM territory_season_clock WHERE id = 1").get();
   }
   const ends = parseDate(clock.ends_at);
@@ -563,7 +603,7 @@ function ensureSeason(nowMs) {
     archiveSeason(clock, nowMs);
     const next = Number(clock.season_index) + 1;
     db.prepare("UPDATE territory_season_clock SET season_index = ?, started_at = ?, ends_at = ? WHERE id = 1")
-      .run(next, iso(nowMs), iso(nowMs + SEASON_MS));
+      .run(next, iso(nowMs), seasonEndAfter(nowMs).toISOString());
     clock = db.prepare("SELECT * FROM territory_season_clock WHERE id = 1").get();
   }
   return clock;
@@ -585,18 +625,73 @@ function seasonStandings(index) {
   }));
 }
 
+function seasonWinners(standings) {
+  const top = standings[0]?.heldSeconds || 0;
+  if (top <= 0) return [];
+  return standings
+    .filter((row) => row.heldSeconds === top)
+    .map((row) => groupById(row.groupId))
+    .filter(Boolean);
+}
+
+function queueSeasonPrize(seasonIndex, winners) {
+  const prize = seasonPrizeCoins();
+  if (!rewardsEnabled() || prize <= 0 || !winners.length) return 0;
+  const perGroup = Math.floor(prize / winners.length);
+  let queued = 0;
+  for (const group of winners) {
+    for (const share of splitCoins(perGroup, group.members, group.ownerSteamId)) {
+      const key = `territory-season:${seasonIndex}:${share.steamId}`;
+      const result = db.prepare(`
+        INSERT OR IGNORE INTO territory_holder_reward_outbox (idempotency_key, steam_id, amount, payload_json)
+        VALUES (?, ?, ?, ?)
+      `).run(key, share.steamId, share.amount, JSON.stringify({
+        kind: "season_prize",
+        steamId: share.steamId,
+        amount: share.amount,
+        idempotencyKey: key,
+        seasonIndex,
+        territoryName: `Season ${seasonIndex} winner`,
+        groupId: group.id,
+        rule: "territory-season-prize",
+      }));
+      queued += result.changes;
+    }
+  }
+  return queued;
+}
+
+function announceSeason(seasonIndex, standings, winners) {
+  const key = zones.catalog()[0]?.key || "south-plains";
+  if (!winners.length) {
+    addLog(key, "status", `Territory Wars season ${seasonIndex} ended with no territory held.`);
+    return;
+  }
+  const hours = Math.round((standings[0].heldSeconds / 3600) * 10) / 10;
+  const names = winners.map(tagName).join(" and ");
+  const prize = seasonPrizeCoins();
+  const prizeText = rewardsEnabled() && prize > 0
+    ? ` ${prize.toLocaleString("en-AU")} Valley Coin goes to ${winners.length > 1 ? "their members" : "its members"}.`
+    : "";
+  addLog(key, "status", `${names} won Territory Wars season ${seasonIndex} with ${hours} hours held.${prizeText}`);
+}
+
 function archiveSeason(clock, nowMs) {
+  const standings = seasonStandings(clock.season_index);
+  const winners = seasonWinners(standings);
   const payload = {
     version: 1,
     seasonIndex: Number(clock.season_index),
     startedAt: clock.started_at,
     endedAt: iso(nowMs),
-    standings: seasonStandings(clock.season_index),
+    standings,
   };
   db.prepare(`
     INSERT OR REPLACE INTO territory_season_archives (season_index, started_at, ended_at, payload_json, legacy_status)
     VALUES (?, ?, ?, ?, 'pending')
   `).run(payload.seasonIndex, payload.startedAt, payload.endedAt, JSON.stringify(payload));
+  queueSeasonPrize(payload.seasonIndex, winners);
+  announceSeason(payload.seasonIndex, standings, winners);
 }
 
 async function flushSeasonArchives() {
@@ -613,20 +708,61 @@ async function flushSeasonArchives() {
   }
 }
 
+function rewardCursor(row) {
+  return parseDate(row.rewarded_until) || parseDate(row.held_since);
+}
+
+function ownerOnline(owner) {
+  const live = characters();
+  if (!live.online) return false;
+  const members = new Set(owner.members.map((member) => String(member.steamId)));
+  return live.rows.some((character) => members.has(String(character.steamId || character.steam_id || "")));
+}
+
+// Credits online time to the reward hour it falls in. Hours are counted from
+// the reward cursor, so they line up with the hours queueRewards pays.
+function accrueOnline(zone, row, nowMs, elapsedSeconds) {
+  if (!rewardsEnabled() || !onlineOnlyRewards() || !row.owner_hv_group_id || elapsedSeconds <= 0) return;
+  const cursor = rewardCursor(row);
+  if (!cursor || nowMs <= cursor.getTime()) return;
+  const owner = groupById(row.owner_hv_group_id);
+  if (!owner || !ownerOnline(owner)) return;
+  const hourIndex = Math.floor((nowMs - cursor.getTime()) / HOUR_MS);
+  const hourStart = iso(cursor.getTime() + hourIndex * HOUR_MS);
+  db.prepare(`
+    INSERT INTO territory_holder_online (territory_key, hv_group_id, hour_start, online_seconds)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(territory_key, hv_group_id, hour_start)
+    DO UPDATE SET online_seconds = MIN(3600, online_seconds + excluded.online_seconds)
+  `).run(zone.key, owner.id, hourStart, Math.min(3600, Math.round(elapsedSeconds)));
+}
+
+function onlineSecondsFor(zoneKey, groupId, hourStart) {
+  const row = db.prepare(`
+    SELECT online_seconds AS seconds FROM territory_holder_online
+    WHERE territory_key = ? AND hv_group_id = ? AND hour_start = ?
+  `).get(String(zoneKey), Number(groupId), hourStart);
+  return Math.max(0, Math.min(3600, Number(row?.seconds) || 0));
+}
+
 function queueRewards(zone, row, nowMs) {
   if (!rewardsEnabled() || !row.owner_hv_group_id || !row.held_since) return;
   const owner = groupById(row.owner_hv_group_id);
   if (!owner) return;
   const perHour = coinsPerHour();
   if (perHour <= 0) return;
-  let cursor = parseDate(row.rewarded_until) || parseDate(row.held_since);
+  let cursor = rewardCursor(row);
   if (!cursor) return;
+  const onlineOnly = onlineOnlyRewards();
   let hours = 0;
   while (cursor.getTime() + 60 * 60 * 1000 <= nowMs && hours < REWARD_CATCHUP_HOURS) {
     const hourStart = new Date(cursor.getTime());
     cursor = new Date(cursor.getTime() + 60 * 60 * 1000);
     hours += 1;
-    const shares = splitCoins(perHour, owner.members, owner.ownerSteamId);
+    const earned = onlineOnly
+      ? Math.round(perHour * onlineSecondsFor(zone.key, owner.id, hourStart.toISOString()) / 3600)
+      : perHour;
+    const shares = splitCoins(earned, owner.members, owner.ownerSteamId);
     for (const share of shares) {
       const key = `territory-hold:${zone.key}:${hourStart.toISOString()}:${share.steamId}`;
       db.prepare(`
@@ -640,6 +776,7 @@ function queueRewards(zone, row, nowMs) {
         territoryName: zone.name,
         hourStart: hourStart.toISOString(),
         groupId: owner.id,
+        onlineOnly,
         rule: "valley-arcade-option-a",
       }));
     }
@@ -702,6 +839,7 @@ function tick(nowMs = Date.now()) {
   for (const zone of zones.catalog()) {
     const row = holding(zone.key);
     accrueSeason(zone, row, nowMs, elapsed);
+    accrueOnline(zone, row, nowMs, elapsed);
     queueRewards(zone, row, nowMs);
     tickHolding(zone, nowMs, open);
   }
@@ -761,6 +899,8 @@ function publicState(nowMs = Date.now(), { tickAlready = false } = {}) {
     rewards: {
       enabled: rewardsEnabled(),
       coinsPerHour: coinsPerHour(),
+      onlineOnly: onlineOnlyRewards(),
+      seasonPrizeCoins: seasonPrizeCoins(),
       split: "evenly across current members, remainder coins to the owner first",
       rule: "valley-arcade-option-a",
     },
@@ -1037,6 +1177,9 @@ module.exports = {
   overlayHoldings,
   splitCoins,
   coinsPerHour,
+  seasonPrizeCoins,
+  onlineOnlyRewards,
+  seasonEndAfter,
   protectionMinutes,
   LINEUP_CAP,
 };
