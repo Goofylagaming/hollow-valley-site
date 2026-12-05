@@ -26,6 +26,9 @@
   const GATE_RMS = 0.02;
   const GATE_HOLD_MS = 300;
   const GAIN_POLL_MS = 1000;
+  // Browsers leave audio unlock promises pending (not rejected) until the
+  // user clicks, so an auto-start without a click must give up and ask.
+  const UNLOCK_TIMEOUT_MS = 3000;
 
   let room = null;
   let audioContext = null;
@@ -44,6 +47,66 @@
   let latest = new Map();
   let session = null;
   let connectChain = Promise.resolve();
+  const remoteAudio = new Set();
+  let audioHolder = null;
+
+  function withTimeout(promise, ms) {
+    let timer = 0;
+    const timeout = new Promise((resolve, reject) => {
+      timer = setTimeout(() => {
+        const error = new Error("Audio needs a click to start");
+        error.name = "AudioLockedError";
+        reject(error);
+      }, ms);
+    });
+    return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+  }
+
+  function audioContainer() {
+    if (audioHolder && audioHolder.isConnected) return audioHolder;
+    audioHolder = document.createElement("div");
+    audioHolder.id = "voice-remote-audio";
+    audioHolder.hidden = true;
+    audioHolder.setAttribute("aria-hidden", "true");
+    document.body.append(audioHolder);
+    return audioHolder;
+  }
+
+  function attachRemoteAudio(track, participant) {
+    if (!track || track.kind !== "audio" || typeof track.attach !== "function") return;
+    // Start silent: only the proximity gain poll may raise the volume.
+    try { if (typeof track.setVolume === "function") track.setVolume(0); } catch { /* ignore */ }
+    const element = track.attach();
+    element.volume = 0;
+    element.autoplay = true;
+    if (participant && participant.identity) element.dataset.player = participant.identity;
+    audioContainer().append(element);
+    remoteAudio.add(element);
+  }
+
+  function detachRemoteAudio(track) {
+    if (!track || typeof track.detach !== "function") return;
+    for (const element of track.detach()) {
+      remoteAudio.delete(element);
+      element.remove();
+    }
+  }
+
+  function removeAllRemoteAudio() {
+    if (room && room.remoteParticipants) {
+      for (const participant of room.remoteParticipants.values()) {
+        if (!participant.audioTrackPublications) continue;
+        for (const publication of participant.audioTrackPublications.values()) {
+          try { detachRemoteAudio(publication.track); } catch { /* already detached */ }
+        }
+      }
+    }
+    for (const element of remoteAudio) {
+      try { element.pause(); element.srcObject = null; } catch { /* ignore */ }
+      element.remove();
+    }
+    remoteAudio.clear();
+  }
 
   function setSlowNotice(on) {
     if (slowNotice) slowNotice.hidden = !on;
@@ -211,6 +274,7 @@
     clearTimers();
     releaseMic();
     silenceAll();
+    removeAllRemoteAudio();
     if (!room) return;
     refreshing = true;
     try { await room.disconnect(); } catch { /* already closed */ }
@@ -290,7 +354,7 @@
       });
     }
     ensureGate();
-    if (audioContext.state === "suspended") await audioContext.resume();
+    if (audioContext.state === "suspended") await withTimeout(audioContext.resume(), UNLOCK_TIMEOUT_MS);
     if (audioContext.state !== "running") {
       const error = new Error("Microphone audio is suspended");
       error.name = "NotAllowedError";
@@ -349,11 +413,16 @@
     nextRoom.on(events.ParticipantConnected, (participant) => {
       try { if (typeof participant.setVolume === "function") participant.setVolume(0); } catch { /* ignore */ }
     });
-    nextRoom.on(events.TrackSubscribed, (track) => {
+    nextRoom.on(events.TrackSubscribed, (track, publication, participant) => {
       try { if (typeof track.setVolume === "function") track.setVolume(0); } catch { /* ignore */ }
+      try { attachRemoteAudio(track, participant); } catch { /* a failed attach must not stop the room */ }
       applyVolumes();
     });
+    nextRoom.on(events.TrackUnsubscribed, (track) => {
+      try { detachRemoteAudio(track); } catch { /* already detached */ }
+    });
     nextRoom.on(events.Disconnected, () => {
+      removeAllRemoteAudio();
       if (leaving || refreshing || connectFailed) return;
       clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(() => { enqueue(() => refreshSession()); }, 2000);
@@ -362,6 +431,8 @@
       if (!nextRoom.canPlaybackAudio && !leaving) {
         enableButton.hidden = false;
         enableButton.textContent = "Enable sound";
+      } else if (nextRoom.canPlaybackAudio && (label.dataset.state === "on" || label.dataset.state === "muted")) {
+        setState(label.dataset.state);
       }
     });
   }
@@ -377,7 +448,7 @@
     }
     connectFailed = false;
     if (room.state !== "connected") await room.connect(session.url, session.token);
-    try { await room.startAudio(); } catch { /* a later click calls startAudio */ }
+    try { await withTimeout(room.startAudio(), UNLOCK_TIMEOUT_MS); } catch { /* a later click calls startAudio */ }
     await publishMic();
     micAttempts = 0;
     if (!muted) setState("on");
@@ -434,6 +505,12 @@
   }
 
   async function reportJoinError(error) {
+    if (error && error.name === "AudioLockedError") {
+      // The browser wants a click before audio can start. This is not a
+      // microphone denial, so it must not use up the soft mic retry.
+      await showFailure("connecting", "Click Enable microphone to start. The microphone then stays on while this tab is open.");
+      return;
+    }
     const kind = mediaProblem(error);
     const name = safeErrorName(error);
     if (kind === "blocked") {
@@ -448,15 +525,32 @@
     await showFailure("livekit", `The voice room did not connect (${name}). The snapshot check had already allowed a token.`);
   }
 
+  function micPublished() {
+    if (!gatedTrack || gatedTrack.readyState !== "live") return false;
+    const publications = room && room.localParticipant && room.localParticipant.audioTrackPublications;
+    if (!publications) return false;
+    for (const publication of publications.values()) {
+      if (publication.track && publication.track.mediaStreamTrack === gatedTrack) return true;
+    }
+    return false;
+  }
+
   async function startVoice() {
     if (leaving) return;
     if (room && room.canPlaybackAudio === false && typeof room.startAudio === "function") {
-      try { await room.startAudio(); } catch { /* the button can be pressed again */ }
+      try { await withTimeout(room.startAudio(), UNLOCK_TIMEOUT_MS); } catch { /* the button can be pressed again */ }
     }
-    if (session && room && room.state === "connected" && gatedTrack && gatedTrack.readyState === "live") {
-      if (audioContext && audioContext.state === "suspended") await audioContext.resume();
-      if (!muted) setState("on");
-      return;
+    // Only a fully started session (mic published, audio running, gains
+    // polling) can skip the connect path. Anything less, such as an
+    // auto-start or token refresh that stalled on audio unlock, reconnects.
+    if (session && room && room.state === "connected" && pollTimer && micPublished()) {
+      if (audioContext && audioContext.state === "suspended") {
+        try { await withTimeout(audioContext.resume(), UNLOCK_TIMEOUT_MS); } catch { /* checked below */ }
+      }
+      if (audioContext && audioContext.state === "running") {
+        setState(muted ? "muted" : "on");
+        return;
+      }
     }
     setState("connecting");
     const result = session ? { ok: true, body: session } : await requestToken();
@@ -474,7 +568,21 @@
     }
   }
 
-  enableButton.addEventListener("click", () => { enqueue(() => startVoice()); });
+  // Unlock audio inside the click itself: a queued task may run after the
+  // browser has stopped counting the click as a user gesture.
+  function unlockAudioNow() {
+    try {
+      if (room && typeof room.startAudio === "function") Promise.resolve(room.startAudio()).catch(() => {});
+    } catch { /* ignore */ }
+    try {
+      if (audioContext && audioContext.state === "suspended") audioContext.resume().catch(() => {});
+    } catch { /* ignore */ }
+  }
+
+  enableButton.addEventListener("click", () => {
+    unlockAudioNow();
+    enqueue(() => startVoice());
+  });
   muteButton.addEventListener("click", () => {
     if (!gatedTrack) return;
     muted = !muted;
@@ -486,6 +594,7 @@
     leaving = true;
     clearTimers();
     releaseMic();
+    removeAllRemoteAudio();
     if (room) room.disconnect();
   });
 

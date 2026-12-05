@@ -3,9 +3,9 @@ const assert = require("node:assert/strict");
 const { catalog, archived, byKey, howToEdit } = require("../server/services/territoryZones");
 const { regionAnchor } = require("../server/services/territoryGeometry");
 
-test("South Plains is the only active zone and the other three stay archived", () => {
+test("South Plains and Swamp are active and the other two stay archived", () => {
   const zones = catalog();
-  assert.deepEqual(zones.map((zone) => zone.key), ["south-plains"]);
+  assert.deepEqual(zones.map((zone) => zone.key), ["south-plains", "swamp"]);
   assert.equal(zones[0].name, "South Plains");
   assert.equal(zones[0].active, true);
   assert.match(howToEdit, /server\/data\/territoryZones.json|centerLat/);
@@ -18,9 +18,13 @@ test("South Plains is the only active zone and the other three stay archived", (
   assert.equal(plains.geometry.source, "event-config");
   assert.equal(byKey("South Plains")?.key, "south-plains");
 
+  const swamp = byKey("swamp");
+  assert.equal(swamp.active, true);
+  assert.equal(swamp.centerLat, regionAnchor("Swamps").lat);
+  assert.ok(swamp.claimRadius < swamp.battlefieldRadius);
+
   const stored = archived();
-  assert.deepEqual(stored.map((zone) => zone.key), ["west-trail", "delta-highlands", "swamp"]);
-  assert.equal(stored.find((zone) => zone.key === "swamp").centerLat, regionAnchor("Swamps").lat);
+  assert.deepEqual(stored.map((zone) => zone.key), ["west-trail", "delta-highlands"]);
   assert.equal(stored.find((zone) => zone.key === "west-trail").centerLat, regionAnchor("West Rail").lat);
   for (const zone of stored) {
     assert.equal(zone.active, false);

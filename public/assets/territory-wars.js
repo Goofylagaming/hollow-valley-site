@@ -492,14 +492,14 @@ function renderRedesignPublic(data) {
   text("tw-territory-name", territoryCountLabel(holdings.length));
   text("tw-event-name", data.window?.open
     ? "War window is open. A group can walk an unclaimed zone or finish a declared challenge."
-    : "Protected outside the Saturday 7pm–9pm Brisbane window. Challenges can still be declared.");
+    : `Protected outside the war windows (${data.window?.summary || "Fri 7pm–9pm, Sat 10am–6pm Brisbane"}). Challenges can still be declared.`);
   text("tw-owner-name", focus?.ownerLabel || "Unclaimed");
   text("tw-challenger-name", focus?.attack?.attackerLabel || "Open");
   text("tw-status", data.window?.open ? "Window open" : "Protected");
   text("tw-control-score", focus ? String(focus.controlScore) : "—");
   text("tw-owner-percent", `${focus?.ownerControl ?? 100}%`);
   text("tw-challenger-percent", `${focus?.challengerControl ?? 0}%`);
-  text("tw-starts", data.window?.label || "Saturday window");
+  text("tw-starts", data.window?.summary || data.window?.label || "War windows");
   text("tw-ends", "Contests pause when the window closes");
   const protectionUntil = focus?.protected && focus?.protectionUntil ? focus.protectionUntil : null;
   text(
@@ -529,9 +529,13 @@ function renderRedesignPublic(data) {
   const board = document.getElementById("tw-leaderboard");
   if (board) {
     const rows = data.season?.standings || [];
-    board.innerHTML = rows.length
+    const prize = Number(data.rewards?.enabled ? data.rewards?.seasonPrizeCoins : 0) || 0;
+    const header = data.season
+      ? `<div class="tw-empty">Season ${escapeText(data.season.index)} ends ${escapeText(formatDate(data.season.endsAt))}.${prize > 0 ? ` Most hours held wins ${escapeText(prize.toLocaleString("en-AU"))} Valley Coin for the group.` : ""}</div>`
+      : "";
+    board.innerHTML = header + (rows.length
       ? rows.map((row) => `<div class="tw-log-row"><strong>${escapeText(row.tag ? `[${row.tag}] ${row.name}` : row.name)}</strong> ${escapeText(row.hours)} hours held</div>`).join("")
-      : `<div class="tw-empty">Season hold time appears here once a season is enabled.</div>`;
+      : `<div class="tw-empty">Season hold time appears here once a season is enabled.</div>`);
   }
 }
 
@@ -592,7 +596,7 @@ function renderRedesignPlayer(data) {
     declare.hidden = false;
     declare.onclick = async () => {
       const territoryKey = document.getElementById("tw-redesign-territory")?.value;
-      if (!territoryKey || !confirm("Declare a challenge? A five-minute warning starts now. The fight only moves during the Saturday window.")) return;
+      if (!territoryKey || !confirm("Declare a challenge? A five-minute warning starts now. The fight only moves during a war window.")) return;
       try {
         await api("/api/territory-wars/attack-declare", { method: "POST", body: JSON.stringify({ territoryKey }) });
         setMessage("tw-attack-message", "Challenge declared.");
