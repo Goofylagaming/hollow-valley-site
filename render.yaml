@@ -82,3 +82,7 @@ services:
         sync: false
       - key: VOICE_MAX_SNAPSHOT_AGE_MS
         value: "60000"
+      # Shared secret for the VPS 1-second position feeder (32+ random chars).
+      # Unset keeps POST /api/voice/positions off and voice on the slow snapshot.
+      - key: VOICE_FEED_TOKEN
+        sync: false

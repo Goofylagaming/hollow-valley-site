@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/assets/styles.css?v=38">
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=5">
-  <link rel="stylesheet" href="/assets/voice.css?v=2">
+  <link rel="stylesheet" href="/assets/voice.css?v=3">
 </head>
 <body>
   <div class="app-shell">
@@ -35,8 +35,10 @@
       </section>
 
       <section class="hv-voice-nearby" aria-labelledby="voice-nearby-heading">
-        <h2 id="voice-nearby-heading">People you can hear</h2>
-        <ul id="voice-nearby"><li>Nobody yet.</li></ul>
+        <h2 id="voice-nearby-heading">Nearby voice</h2>
+        <p class="hv-voice-count" id="voice-nearby" aria-live="polite">Nobody yet.</p>
+        <p class="hv-voice-talking" id="voice-talking" hidden aria-live="polite">Someone nearby is talking</p>
+        <small>Names are never shown. Only players with this page open count.</small>
       </section>
 
       <section class="hv-voice-notes" aria-labelledby="voice-notes-heading">
@@ -47,7 +49,7 @@
           <li>Headphones are recommended so the game and nearby players do not echo.</li>
           <li>The microphone stays open while this tab is open. Mute is the switch. There is no push-to-talk.</li>
           <li>Quiet room noise and keyboard clatter are gated out. Speech opens the microphone.</li>
-          <li>Volume follows the server snapshot, which refreshes about every 15 seconds, so nearby voices change in steps.</li>
+          <li>Volume follows player positions, which update about every second. If that feed is down, they fall back to about every 15 seconds.</li>
         </ul>
       </section>
     </main>
@@ -55,6 +57,6 @@
   </div>
   <script src="/assets/common.js?v=2026112001"></script>
   <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.js" integrity="sha384-eouj+XYEvNyK57uIXG6Mm8ezzAFObb0/f4uMNWsZdQT2cghns/Mvq7QWCnzv6T/B" crossorigin="anonymous"></script>
-  <script src="/assets/voice.js?v=4"></script>
+  <script src="/assets/voice.js?v=5"></script>
 </body>
 </html>
