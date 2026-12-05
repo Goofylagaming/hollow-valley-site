@@ -525,19 +525,32 @@
     await showFailure("livekit", `The voice room did not connect (${name}). The snapshot check had already allowed a token.`);
   }
 
+  function micPublished() {
+    if (!gatedTrack || gatedTrack.readyState !== "live") return false;
+    const publications = room && room.localParticipant && room.localParticipant.audioTrackPublications;
+    if (!publications) return false;
+    for (const publication of publications.values()) {
+      if (publication.track && publication.track.mediaStreamTrack === gatedTrack) return true;
+    }
+    return false;
+  }
+
   async function startVoice() {
     if (leaving) return;
     if (room && room.canPlaybackAudio === false && typeof room.startAudio === "function") {
       try { await withTimeout(room.startAudio(), UNLOCK_TIMEOUT_MS); } catch { /* the button can be pressed again */ }
     }
-    // Only a fully started session (mic published, gains polling) can skip
-    // the connect path; an auto-start that stalled on audio unlock cannot.
-    if (session && room && room.state === "connected" && pollTimer && gatedTrack && gatedTrack.readyState === "live") {
+    // Only a fully started session (mic published, audio running, gains
+    // polling) can skip the connect path. Anything less, such as an
+    // auto-start or token refresh that stalled on audio unlock, reconnects.
+    if (session && room && room.state === "connected" && pollTimer && micPublished()) {
       if (audioContext && audioContext.state === "suspended") {
-        try { await withTimeout(audioContext.resume(), UNLOCK_TIMEOUT_MS); } catch { /* the button can be pressed again */ }
+        try { await withTimeout(audioContext.resume(), UNLOCK_TIMEOUT_MS); } catch { /* checked below */ }
       }
-      if (!muted) setState("on");
-      return;
+      if (audioContext && audioContext.state === "running") {
+        setState(muted ? "muted" : "on");
+        return;
+      }
     }
     setState("connecting");
     const result = session ? { ok: true, body: session } : await requestToken();
