@@ -55,7 +55,7 @@
     const timeout = new Promise((resolve, reject) => {
       timer = setTimeout(() => {
         const error = new Error("Audio needs a click to start");
-        error.name = "NotAllowedError";
+        error.name = "AudioLockedError";
         reject(error);
       }, ms);
     });
@@ -505,6 +505,12 @@
   }
 
   async function reportJoinError(error) {
+    if (error && error.name === "AudioLockedError") {
+      // The browser wants a click before audio can start. This is not a
+      // microphone denial, so it must not use up the soft mic retry.
+      await showFailure("connecting", "Click Enable microphone to start. The microphone then stays on while this tab is open.");
+      return;
+    }
     const kind = mediaProblem(error);
     const name = safeErrorName(error);
     if (kind === "blocked") {
@@ -527,7 +533,9 @@
     // Only a fully started session (mic published, gains polling) can skip
     // the connect path; an auto-start that stalled on audio unlock cannot.
     if (session && room && room.state === "connected" && pollTimer && gatedTrack && gatedTrack.readyState === "live") {
-      if (audioContext && audioContext.state === "suspended") await audioContext.resume();
+      if (audioContext && audioContext.state === "suspended") {
+        try { await withTimeout(audioContext.resume(), UNLOCK_TIMEOUT_MS); } catch { /* the button can be pressed again */ }
+      }
       if (!muted) setState("on");
       return;
     }
@@ -547,7 +555,21 @@
     }
   }
 
-  enableButton.addEventListener("click", () => { enqueue(() => startVoice()); });
+  // Unlock audio inside the click itself: a queued task may run after the
+  // browser has stopped counting the click as a user gesture.
+  function unlockAudioNow() {
+    try {
+      if (room && typeof room.startAudio === "function") Promise.resolve(room.startAudio()).catch(() => {});
+    } catch { /* ignore */ }
+    try {
+      if (audioContext && audioContext.state === "suspended") audioContext.resume().catch(() => {});
+    } catch { /* ignore */ }
+  }
+
+  enableButton.addEventListener("click", () => {
+    unlockAudioNow();
+    enqueue(() => startVoice());
+  });
   muteButton.addEventListener("click", () => {
     if (!gatedTrack) return;
     muted = !muted;
