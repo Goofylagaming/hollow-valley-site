@@ -163,34 +163,113 @@
   });
 
   // ---------------------------------------------------------------- framed pages
-  // Dress the existing admin pages in the console's colours and hide the public
-  // site's header and footer so they sit inside the console.
-  const EMBED_CSS = `
-    #nav-slot,.topbar,footer,.site-footer,.site-header{display:none!important}
-    html,body{background:#0a0b0d!important}
-    body{padding-top:0!important}
-    .app-shell{box-shadow:none!important;border:0!important;background:transparent!important}
-    ::-webkit-scrollbar{width:10px;height:10px}
-    ::-webkit-scrollbar-thumb{background:#24272e;border-radius:10px;border:2px solid #0a0b0d}
-    ::-webkit-scrollbar-track{background:transparent}`;
+  // Dress the existing admin pages in the console's look. console-embed.css
+  // covers the shared styles; recolour() then neutralises any green-tinted
+  // surface, line or text the older page-specific styles still paint.
+  function parseRgb(value) {
+    const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(value || "");
+    return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] == null ? 1 : +m[4] } : null;
+  }
+  // Green or teal tint: green clearly above red, and the colour isn't grey.
+  const tinted = (c) => c.g - c.r > 10 && c.g >= c.b - 6 && Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > 14;
+  const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  const rgba = (r, g, b, a) => a >= 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${a})`;
+  function neutralSurface(c) {
+    // Map dark green panels onto the console's grey card scale by brightness.
+    const l = lum(c);
+    const v = l < 14 ? 10 : l < 22 ? 18 : l < 32 ? 23 : l < 48 ? 30 : Math.min(60, Math.round(l * 0.7));
+    return rgba(v, v + 2, v + 6, c.a);
+  }
+  function recolour(root) {
+    const win = root.ownerDocument ? root.ownerDocument.defaultView : root.defaultView;
+    const nodes = root.querySelectorAll ? root.querySelectorAll("body *") : [];
+    for (const node of nodes) {
+      if (node.dataset && node.dataset.hvc === "1") continue;
+      // Controls keep their own state styles; console-embed.css themes them.
+      if (/^(BUTTON|INPUT|SELECT|TEXTAREA|OPTION|SVG|PATH|SCRIPT|STYLE)$/i.test(node.tagName)) continue;
+      const cs = win.getComputedStyle(node);
+      const bg = parseRgb(cs.backgroundColor);
+      if (bg && bg.a > 0.02 && tinted(bg)) {
+        const sat = Math.max(bg.r, bg.g, bg.b) - Math.min(bg.r, bg.g, bg.b);
+        if (lum(bg) > 120 && sat > 80) node.style.setProperty("background-color", "rgb(61, 220, 132)", "important");
+        else if (lum(bg) < 90) node.style.setProperty("background-color", neutralSurface(bg), "important");
+      }
+      const img = cs.backgroundImage;
+      if (img && img !== "none" && (/gradient/.test(img) || /hollow-valley-(banner|home-art)/.test(img)) && !/url\(/.test(img.replace(/url\([^)]*hollow-valley-[^)]*\)/g, "")) ) {
+        node.style.setProperty("background-image", "none", "important");
+        if (!bg || bg.a < 0.05) node.style.setProperty("background-color", "rgb(18, 20, 24)", "important");
+      }
+      const bc = parseRgb(cs.borderTopColor);
+      if (bc && bc.a > 0.02 && tinted(bc) && parseFloat(cs.borderTopWidth) > 0) {
+        node.style.setProperty("border-color", lum(bc) > 150 && bc.a > 0.6 ? "rgb(31, 107, 67)" : "rgb(42, 46, 54)", "important");
+      }
+      const fg = parseRgb(cs.color);
+      if (fg && tinted(fg)) {
+        const sat = Math.max(fg.r, fg.g, fg.b) - Math.min(fg.r, fg.g, fg.b);
+        if (sat < 70) {
+          const v = Math.round(lum(fg));
+          node.style.setProperty("color", rgba(Math.max(0, v - 4), v, Math.min(255, v + 8), fg.a), "important");
+        } else if (lum(fg) > 120) {
+          node.style.setProperty("color", "rgb(61, 220, 132)", "important");
+        }
+      }
+      if (cs.boxShadow !== "none") {
+        const sh = parseRgb(cs.boxShadow);
+        if (sh && tinted(sh)) node.style.setProperty("box-shadow", "none", "important");
+      }
+      // Some older pages use 8-10px text; keep everything readable.
+      const size = parseFloat(cs.fontSize);
+      if (size && size < 11.5 && node.childElementCount === 0 && (node.textContent || "").trim()) {
+        node.style.setProperty("font-size", cs.textTransform === "uppercase" ? "11px" : "12px", "important");
+      }
+      if (node.dataset) node.dataset.hvc = "1";
+    }
+  }
+  function themeFrame(doc) {
+    if (doc.getElementById("hvc-embed-style")) return;
+    doc.documentElement.classList.add("hv-console");
+    const link = doc.createElement("link");
+    link.id = "hvc-embed-style";
+    link.rel = "stylesheet";
+    link.href = "/assets/console-embed.css?v=1";
+    const run = () => { try { recolour(doc); } catch { /* keep the page usable */ } };
+    link.addEventListener("load", run);
+    doc.head.appendChild(link);
+    // Pages fill in panels after their data loads: recolour what they add.
+    let pending = null;
+    new doc.defaultView.MutationObserver(() => {
+      clearTimeout(pending);
+      pending = setTimeout(run, 120);
+    }).observe(doc.body, { childList: true, subtree: true });
+    doc.addEventListener("click", (event) => {
+      const a = event.target.closest && event.target.closest("a[href]");
+      if (!a || a.target) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin) { a.target = "_blank"; a.rel = "noopener"; }
+    });
+    doc.addEventListener("keydown", paletteShortcut);
+  }
   frame.addEventListener("load", () => {
-    $("frame-loading").hidden = true;
     try {
       const doc = frame.contentDocument;
-      if (doc && !doc.getElementById("hvc-embed-style")) {
-        const style = doc.createElement("style");
-        style.id = "hvc-embed-style";
-        style.textContent = EMBED_CSS;
-        doc.head.appendChild(style);
-        doc.addEventListener("click", (event) => {
-          const link = event.target.closest && event.target.closest("a[href]");
-          if (!link || link.target) return;
-          const url = new URL(link.href, location.href);
-          if (url.origin !== location.origin) { link.target = "_blank"; link.rel = "noopener"; }
-        });
-        doc.addEventListener("keydown", paletteShortcut);
-      }
+      if (doc && /json/.test(doc.contentType || "")) {
+        // A switched-off feature answers with JSON: show a plain notice instead.
+        let msg = "";
+        try { msg = JSON.parse(doc.body.innerText).error || ""; } catch { /* ignore */ }
+        doc.open();
+        doc.write("<!doctype html><title>Unavailable</title>");
+        doc.close();
+        doc.documentElement.classList.add("hv-console");
+        const st = doc.createElement("link"); st.rel = "stylesheet"; st.href = "/assets/console-embed.css?v=1"; doc.head.appendChild(st);
+        const main = doc.createElement("main");
+        const h = doc.createElement("h1"); h.textContent = (current && current.label) || "Unavailable";
+        const p = doc.createElement("p"); p.textContent = (msg ? msg.replace(/\.$/, "") + "." : "This page isn't available right now.") + " It shows here once the feature is switched on.";
+        p.style.cssText = "color:#8b919c;font:14px Inter,'Segoe UI',system-ui,sans-serif";
+        main.append(h, p);
+        doc.body.appendChild(main);
+      } else if (doc && doc.head) themeFrame(doc);
     } catch { /* not our page: leave it */ }
+    setTimeout(() => { $("frame-loading").hidden = true; }, 120);
     scrollFrameToHash();
   });
   let scrollTimer = null;
