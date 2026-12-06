@@ -2,7 +2,7 @@
   "use strict";
   const { api, escapeHtml: safe }=window.HDS;
   const $=id=>document.getElementById(id);
-  let steam=null, state=null;
+  let steam=null, state=null, teleport=null, teleporting=false;
   function text(id,value){const node=$(id);if(node)node.textContent=String(value);}
   function show(id,value){const node=$(id);if(node)node.hidden=!value;}
   function date(value){if(!value)return "Unknown date";const d=new Date(value.replace(" ","T")+"Z");return Number.isFinite(+d)?d.toLocaleDateString():value;}
@@ -57,7 +57,35 @@
         $("groups-quests").innerHTML=empty("Unable to refresh quest progress: "+(error.message||"Try again later."));
       }
     }
-  }  function render(){
+  }
+  // Teleport to a group member. Hidden unless the automation service reports it enabled.
+  function teleportButton(user){
+    if(!teleport||!teleport.enabled||user.steamId===steam)return "";
+    const cost=Number(teleport.cost)||0;
+    const label=cost>0?"Teleport · "+cost.toLocaleString()+" VC":"Teleport";
+    const disabled=teleporting||teleport.reason==="in_flight"||teleport.reason==="insufficient_funds";
+    const title=teleport.reason==="insufficient_funds"?"Not enough Valley Coin":"Move your live dinosaur next to "+(user.username||"this player");
+    return '<button type="button" class="small-button" data-action="teleport" data-steam="'+safe(user.steamId)+'" data-name="'+safe(user.username||"this player")+'" title="'+safe(title)+'"'+(disabled?" disabled":"")+'>'+safe(label)+'</button>';
+  }
+  async function loadTeleport(){
+    try{teleport=await api("/api/teleport");}catch{teleport=null;}
+  }
+  async function doTeleport(targetSteam,name){
+    if(teleporting||!teleport)return;
+    const cost=Number(teleport.cost)||0;
+    const costText=cost>0?" This costs "+cost.toLocaleString()+" Valley Coin.":"";
+    if(!window.confirm("Teleport your live dinosaur next to "+name+"?"+costText+" You both need to be online with a live dinosaur. If the game can't move you, the coins are refunded."))return;
+    teleporting=true;render();
+    try{
+      const result=await api("/api/teleport",{method:"POST",body:JSON.stringify({targetSteamId:targetSteam,confirm:true})});
+      alert(result?.request?.message||"Teleported to your group member.");
+    }catch(error){
+      alert(error.message||"Teleport failed.",true);
+    }finally{
+      teleporting=false;await loadTeleport();render();
+    }
+  }
+  function render(){
     if(!state)return;
     const g=state.current,history=state.previous||[],invites=state.incoming||[];
     text("groups-total",g?"1":"0");text("groups-current-label",g?g.name:"Not in a group");
@@ -71,7 +99,7 @@
       text("groups-capacity",g.members.length+" / "+g.capacity);
       text("groups-leave",owner?"Leave and transfer ownership":"Leave group");
       $("groups-members").innerHTML=g.members.map(u=>
-        '<div class="groups-row">'+person(u)+(owner&&u.steamId!==steam?'<button type="button" class="small-button groups-danger" data-action="remove" data-steam="'+safe(u.steamId)+'">Remove</button>':"")+'</div>'
+        '<div class="groups-row">'+person(u)+teleportButton(u)+(owner&&u.steamId!==steam?'<button type="button" class="small-button groups-danger" data-action="remove" data-steam="'+safe(u.steamId)+'">Remove</button>':"")+'</div>'
       ).join("");
       show("groups-owner-panel",owner);
       $("groups-sent").innerHTML=owner&&g.sentInvites.length?'<p class="groups-caption">PENDING SENT INVITES</p>'+g.sentInvites.map(u=>
@@ -90,7 +118,8 @@
     void refreshProgress();
   }
   async function refresh(){
-    state=await api("/api/groups");
+    const [groups]=await Promise.all([api("/api/groups"),loadTeleport()]);
+    state=groups;
     render();
   }
   async function action(path,body,confirmText){
@@ -149,6 +178,7 @@
       if(kind==="cancel")action("/invites/"+encodeURIComponent(id)+"/cancel");
       if(kind==="remove")action("/remove",{steamId:target.dataset.steam},"Remove this player from your group?");
       if(kind==="invite-found")action("/invites",{steamId:target.dataset.steam});
+      if(kind==="teleport")doTeleport(target.dataset.steam,target.dataset.name||"this player");
     });
   }
   async function init(){

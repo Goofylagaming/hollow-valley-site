@@ -55,9 +55,21 @@ function selfSlayPlayer({ steamId }) {
   });
 }
 
+// Move the player's live dinosaur next to another player's. Group membership
+// and the Valley Coin charge are handled by teleportService before this runs.
+function teleportPlayer({ steamId, targetSteamId }) {
+  return runImmediateCommand({
+    verb: 'teleport_to',
+    steamId: validateSteamId(steamId),
+    tokens: [validateSteamId(targetSteamId)],
+    timeoutMs: 8000,
+  });
+}
+
 module.exports = {
   validateSteamId,
   runImmediateCommand,
   slayPlayer,
   selfSlayPlayer,
+  teleportPlayer,
 };

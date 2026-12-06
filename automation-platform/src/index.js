@@ -240,6 +240,11 @@ app.use('/api/website', (_req, res, next) => {
   next();
 }, require('./routes/websiteSelfSlayRoutes'));
 
+app.use('/api/website', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, require('./routes/websiteTeleportRoutes'));
+
 app.use('/api/website/territory-wars', (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
