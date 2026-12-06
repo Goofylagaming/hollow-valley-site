@@ -76,6 +76,8 @@ function loadFixture({
       liveWearEnabled() { return enabled; },
       getPresetForPlayer() { return preset; },
       sanitizeSkin(value) { return value; },
+      presetSkin(value) { return value.skin; },
+      hasGlow() { return false; },
       validateSpecies(value) { return value; },
     },
   };
