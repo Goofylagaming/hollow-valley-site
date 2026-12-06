@@ -29,7 +29,7 @@ function assertOfficialPurchaseEnabled() {
   }
 }
 
-function purchaseCatalogItem({ steamId, catalogId, idempotencyKey, reservedOrderId = null }) {
+function purchaseCatalogItem({ steamId, catalogId, idempotencyKey, reservedOrderId = null, supporterTier = null }) {
   assertOfficialPurchaseEnabled();
   const buyer = store.validateSteamId(steamId);
   const itemId = String(catalogId || '').trim();
@@ -66,20 +66,28 @@ function purchaseCatalogItem({ steamId, catalogId, idempotencyKey, reservedOrder
       capacity.assertReservation({ steamId: buyer, slot: capacity.officialSlot(orderId), operation: `official:${orderId}` });
     }
 
+    // Sales and supporter discounts (when Dino Shop deals are on) set the
+    // price this buyer pays; limited stock is taken in this transaction.
+    const deals = require('./dinoShopDealsService');
+    const pricing = deals.priceFor(item, { supporterTier });
+    const price = pricing.final;
     const wallet = db.prepare('SELECT balance FROM economy_wallets WHERE steam_id = ?').get(buyer);
-    if (Number(wallet.balance) < Number(item.price)) {
+    if (Number(wallet.balance) < price) {
       const error = new Error('Not enough Valley Coin');
       error.code = 'INSUFFICIENT_FUNDS';
       throw error;
     }
+    if (item.item_type === 'dino') deals.takeStock(item.id, orderId);
 
-    const nextBalance = Number(wallet.balance) - Number(item.price);
+    const nextBalance = Number(wallet.balance) - price;
     const snapshot = {
       id: item.id,
       itemType: item.item_type,
       name: item.name,
       description: item.description,
-      price: item.price,
+      price,
+      listedPrice: Number(item.price),
+      ...(price !== Number(item.price) ? { pricing } : {}),
       payload: item.payload,
     };
 
@@ -92,8 +100,10 @@ function purchaseCatalogItem({ steamId, catalogId, idempotencyKey, reservedOrder
     `).run(
       randomUUID(),
       buyer,
-      -Number(item.price),
-      `Marketplace purchase: ${item.name}`,
+      -price,
+      price !== Number(item.price)
+        ? `Marketplace purchase: ${item.name} (${[pricing.salePercent ? `${pricing.salePercent}% sale` : null, pricing.supporterPercent ? `${pricing.supporterPercent}% supporter discount` : null].filter(Boolean).join(', ')})`
+        : `Marketplace purchase: ${item.name}`,
       `wallet:${key}`,
       orderId,
       JSON.stringify({ catalogId: item.id })
@@ -102,7 +112,7 @@ function purchaseCatalogItem({ steamId, catalogId, idempotencyKey, reservedOrder
       INSERT INTO economy_marketplace_orders
         (id, steam_id, catalog_id, price, status, idempotency_key, item_snapshot_json)
       VALUES (?, ?, ?, ?, 'pending', ?, ?)
-    `).run(orderId, buyer, item.id, Number(item.price), key, JSON.stringify(snapshot));
+    `).run(orderId, buyer, item.id, price, key, JSON.stringify(snapshot));
     db.exec('COMMIT');
 
     return {
@@ -215,6 +225,7 @@ function refundOrder(orderId, reason = 'Marketplace order refund') {
       SET status = 'refunded', error = NULL, updated_at = datetime('now')
       WHERE id = ?
     `).run(id);
+    require('./dinoShopDealsService').returnStock(id);
     db.exec('COMMIT');
     return { duplicate: false, order: store.getOrder(id), wallet: store.getWallet(order.steam_id) };
   } catch (error) {

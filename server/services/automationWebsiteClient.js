@@ -411,8 +411,17 @@ function getCombatLeaderboard({ hours = 24 * 31 } = {}) {
   return call(`/leaderboards/combat?hours=${safeHours}`);
 }
 
-function listMarketplaceCatalog() {
-  return call('/marketplace/catalog');
+const SUPPORTER_TIERS = new Set(['supporter', 'guardian', 'legend']);
+
+function listMarketplaceCatalog({ supporterTier = null } = {}) {
+  const tier = SUPPORTER_TIERS.has(supporterTier) ? supporterTier : null;
+  return call(`/marketplace/catalog${tier ? `?supporterTier=${tier}` : ''}`);
+}
+
+function dinoShopDeals(action, body = {}) {
+  if (action === 'state') return call('/marketplace/deals');
+  if (!['sale', 'end-sale', 'stock'].includes(action)) throw new Error('Unknown Dino Shop deals action');
+  return call(`/marketplace/deals/${action}`, { method: 'POST', body });
 }
 
 function updateMarketplaceCatalogItem({ catalogId, price, active }) {
@@ -428,14 +437,18 @@ function listMarketplaceOrders(steamId) {
   return call(`/marketplace/orders/${encodeURIComponent(validateSteamId(steamId))}`);
 }
 
-function purchaseMarketplaceItem({ steamId, catalogId, idempotencyKey }) {
+function purchaseMarketplaceItem({ steamId, catalogId, idempotencyKey, supporterTier = null }) {
   const itemId = String(catalogId || '').trim();
   const key = String(idempotencyKey || '').trim();
   if (!/^[A-Za-z0-9:_-]{2,80}$/.test(itemId)) throw new Error('Invalid marketplace catalog ID');
   if (!/^[A-Za-z0-9:_-]{8,160}$/.test(key)) throw new Error('Invalid marketplace idempotency key');
   return call(`/marketplace/catalog/${encodeURIComponent(itemId)}/buy`, {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId), idempotencyKey: key },
+    body: {
+      steamId: validateSteamId(steamId),
+      idempotencyKey: key,
+      supporterTier: SUPPORTER_TIERS.has(supporterTier) ? supporterTier : null,
+    },
   });
 }
 
@@ -1096,6 +1109,7 @@ module.exports = {
   placeStaffBounty,
   cancelBounty,
   getPoints,
+  dinoShopDeals,
   pointsAction,
   getAdminRestoreState,
   buildAdminRestoreJson,
