@@ -1,4 +1,4 @@
--- SkinStudio v012
+-- SkinStudio v013
 -- Hollow Valley live skin application with life-scoped reconnect persistence.
 -- A Wear Live skin is remembered for the dinosaur life it was applied to and
 -- restored after reconnect/server restart once EVRIMA has created the pawn.
@@ -8,9 +8,13 @@
 -- TemporarySkinData and bUseSkinPalette remain untouched to avoid EVRIMA
 -- reusing transient skin payloads while constructing new pawns.
 -- Commands arrive from CommandBridge as inbox.ndjson records.
+-- v013: premium skins marked extended=1 may use colour channels up to 4.0
+-- ("glow", beyond the in-game picker's 0-1); alpha stays 0-1. Staff tests
+-- marked probeIndices=1 write pattern/theme even where the safety table has
+-- not verified the value, and are never remembered for reconnects.
 
 local MOD_NAME = "SkinStudio"
-local MOD_VERSION = "v012"
+local MOD_VERSION = "v013"
 
 local function resolveModRoot()
     local source = ""
@@ -189,11 +193,14 @@ local COLOR_KEYS = {
 -- v011 deliberately avoids TemporarySkinData. EVRIMA can reuse that transient
 -- payload while constructing later pawns, which risks copying an old Skin
 -- Studio appearance onto a respawn or nested hatchling.
-local function parseColor(raw)
+local GLOW_MAX = 4.0
+
+local function parseColor(raw, maxRgb)
+    maxRgb = maxRgb or 1
     local r, g, b, a = tostring(raw or ""):match("^([%d%.]+),([%d%.]+),([%d%.]+),([%d%.]+)$")
     r, g, b, a = tonumber(r), tonumber(g), tonumber(b), tonumber(a)
     if r == nil or g == nil or b == nil or a == nil then return nil end
-    if r < 0 or r > 1 or g < 0 or g > 1 or b < 0 or b > 1 or a < 0 or a > 1 then return nil end
+    if r < 0 or r > maxRgb or g < 0 or g > maxRgb or b < 0 or b > maxRgb or a < 0 or a > 1 then return nil end
     return { r=r, g=g, b=b, a=a }
 end
 
@@ -217,10 +224,12 @@ local function parseTokens(args)
         pattern = tonumber(raw.pattern),
         theme = tonumber(raw.theme),
         preserveIndices = tostring(raw.preserveIndices or "") == "1",
+        extended = tostring(raw.extended or "") == "1",
+        probeIndices = tostring(raw.probeIndices or "") == "1",
     }
 
     for _, key in ipairs(COLOR_KEYS) do
-        local color = parseColor(raw[key])
+        local color = parseColor(raw[key], config.extended and GLOW_MAX or 1)
         if color == nil then
             return nil, "Skin colour data is incomplete or invalid."
         end
@@ -354,7 +363,12 @@ local function applyConfigToPawn(pawn, config)
 
         local speciesKey = tostring(config.species or ""):lower():gsub("[^%w]", "")
         local patternMax = PATTERN_MAX_BY_SPECIES[speciesKey]
-        if patternMax ~= nil and pattern >= 0 and pattern <= patternMax then
+        if config.probeIndices then
+            -- Staff probe: write it anyway and report what the game kept.
+            patternResult = writeScalar("PatternIndex", pattern) and ("probe:" .. tostring(pattern)) or "probe-write-failed"
+            log(string.format("Probe PatternIndex species=%s wanted=%s result=%s",
+                tostring(config.species), tostring(pattern), patternResult))
+        elseif patternMax ~= nil and pattern >= 0 and pattern <= patternMax then
             if writeScalar("PatternIndex", pattern) then
                 patternResult = tostring(pattern)
             else
@@ -375,7 +389,11 @@ local function applyConfigToPawn(pawn, config)
         end
 
         local themeMax = THEME_MAX_BY_SPECIES[speciesKey]
-        if themeMax ~= nil and theme >= 0 and theme <= themeMax then
+        if config.probeIndices then
+            themeResult = writeScalar("ThemeIndex", theme) and ("probe:" .. tostring(theme)) or "probe-write-failed"
+            log(string.format("Probe ThemeIndex species=%s wanted=%s result=%s",
+                tostring(config.species), tostring(theme), themeResult))
+        elseif themeMax ~= nil and theme >= 0 and theme <= themeMax then
             if writeScalar("ThemeIndex", theme) then
                 themeResult = tostring(theme)
             else
@@ -748,7 +766,10 @@ local function processLine(line)
         -- observed, preventing a later same-species dinosaur inheriting it.
         local appliedFingerprint = customizerFingerprint(pawn)
         local profileSaved = false
-        if appliedFingerprint ~= nil then
+        if config.probeIndices then
+            -- Staff probes are one-off tests: never restore them on reconnect.
+            log("Probe skin applied; not saved for reconnect steam=" .. tostring(steam))
+        elseif appliedFingerprint ~= nil then
             local growth = pawnGrowth(pawn)
             profileSaved = rememberProfile(
                 steam, args, config, growth, baseFingerprint, appliedFingerprint
