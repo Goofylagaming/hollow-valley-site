@@ -391,6 +391,10 @@ function createApp() {
   app.get(["/admin/server", "/admin/server/"], requireFinanceOwner, (_req, res) => {
     res.sendFile(path.join(__dirname, "pages", "adminServerManagement.html"));
   });
+  // Owner console: one place for every admin tool. Same owner-only gate as finance.
+  app.get(["/console", "/console/"], requireFinanceOwner, (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "console.html"));
+  });
 
   const ADMIN_PAGE_ROUTES = {
     admin: "admin.html",

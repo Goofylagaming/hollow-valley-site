@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Console | Hollow Valley</title>
+  <link rel="stylesheet" href="/assets/console.css?v=1">
+</head>
+<body>
+  <div class="hvc">
+    <aside class="hvc-side" id="hvc-side">
+      <a class="hvc-brand" href="/console">
+        <span class="hvc-mark">HV</span>
+        <span><b>HOLLOW VALLEY</b><small>OWNER CONSOLE</small></span>
+      </a>
+      <nav class="hvc-nav" id="hvc-nav" aria-label="Console sections"></nav>
+      <a class="hvc-exit" href="/">← Back to site</a>
+    </aside>
+
+    <div class="hvc-main">
+      <header class="hvc-top">
+        <button type="button" class="hvc-menu" id="hvc-menu" aria-controls="hvc-side" aria-expanded="false">☰</button>
+        <h1 id="hvc-title">Overview</h1>
+        <div class="hvc-pills">
+          <span class="hvc-pill" id="hvc-pill-server"><i></i><span>Server: checking…</span></span>
+          <span class="hvc-pill" id="hvc-pill-players"><i></i><span>Players: —</span></span>
+          <span class="hvc-pill" id="hvc-pill-agent"><i></i><span>VPS agent: checking…</span></span>
+        </div>
+        <a class="hvc-open" id="hvc-open" href="#" target="_blank" rel="noopener" hidden>Open full page ↗</a>
+      </header>
+
+      <section class="hvc-view" id="hvc-overview">
+        <div class="hvc-kpis">
+          <div class="hvc-kpi"><small>ISLE SERVER</small><b id="ov-server">—</b><span id="ov-server-detail">—</span></div>
+          <div class="hvc-kpi"><small>PLAYERS ONLINE</small><b id="ov-players">—</b><span id="ov-players-detail">—</span></div>
+          <div class="hvc-kpi"><small>UPTIME</small><b id="ov-uptime">—</b><span id="ov-uptime-detail">Game process start</span></div>
+          <div class="hvc-kpi"><small>VPS AGENT</small><b id="ov-agent">—</b><span id="ov-agent-detail">—</span></div>
+        </div>
+
+        <div class="hvc-grid">
+          <section class="hvc-card">
+            <div class="hvc-card-head"><h2>Online now</h2><a href="#players" data-go="players">Live players →</a></div>
+            <div class="hvc-table-wrap">
+              <table class="hvc-table">
+                <thead><tr><th>Player</th><th>Dinosaur</th><th>Growth</th><th>Session</th></tr></thead>
+                <tbody id="ov-player-rows"><tr><td colspan="4">Loading…</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="hvc-card">
+            <div class="hvc-card-head"><h2>Scheduled tasks</h2><a href="#server" data-go="server">Server management →</a></div>
+            <ul class="hvc-tasks" id="ov-tasks"><li>Loading…</li></ul>
+          </section>
+
+          <section class="hvc-card hvc-wide">
+            <div class="hvc-card-head"><h2>Recent restart log</h2></div>
+            <pre class="hvc-log" id="ov-restart-log">Loading…</pre>
+          </section>
+        </div>
+        <p class="hvc-note" id="ov-updated">—</p>
+      </section>
+
+      <section class="hvc-view" id="hvc-frame-view" hidden>
+        <iframe id="hvc-frame" title="Console section" referrerpolicy="same-origin"></iframe>
+      </section>
+    </div>
+  </div>
+  <script src="/assets/console.js?v=1"></script>
+</body>
+</html>

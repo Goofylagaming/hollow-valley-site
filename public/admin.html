@@ -182,6 +182,11 @@
               <div><small>COMMUNITY ROADMAP</small><h2>Feature suggestions</h2><p>Approve or reject new ideas submitted by Steam-linked players.</p></div>
               <b>→</b>
             </a>
+            <a class="admin-hub-card" href="/console" id="console-owner-hub-link" hidden style="display:none">
+              <span class="admin-hub-icon">▣</span>
+              <div><small>OWNER ONLY</small><h2>Owner console</h2><p>Every admin tool, live server status and players in one place.</p></div>
+              <b>→</b>
+            </a>
             <a class="admin-hub-card" href="/admin/finance" id="finance-owner-hub-link" hidden style="display:none">
               <span class="admin-hub-icon">＄</span>
               <div><small>OWNER ONLY</small><h2>Finance</h2><p>See Stripe renewals, payout arrival estimates and available balances privately.</p></div>
@@ -237,6 +242,11 @@
       if (finance) {
         finance.hidden = !data?.financeOwnerAccess;
         finance.style.display = data?.financeOwnerAccess ? "" : "none";
+      }
+      const consoleLink = document.getElementById("console-owner-hub-link");
+      if (consoleLink) {
+        consoleLink.hidden = !data?.financeOwnerAccess;
+        consoleLink.style.display = data?.financeOwnerAccess ? "" : "none";
       }
       const management = document.getElementById("server-management-owner-hub-link");
       if (management) {
