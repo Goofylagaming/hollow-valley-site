@@ -190,6 +190,22 @@ function requestSelfSlay({ steamId, supporter = false }) {
   });
 }
 
+function getTeleportState(steamId) {
+  return call(`/teleport/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+function requestTeleport({ steamId, targetSteamId, groupId = null }) {
+  return call('/teleport', {
+    method: 'POST',
+    body: {
+      steamId: validateSteamId(steamId),
+      targetSteamId: validateSteamId(targetSteamId),
+      groupId: groupId == null ? null : String(groupId),
+    },
+    timeoutMs: 15000,
+  });
+}
+
 function getWallet(steamId) {
   return call(`/wallet/${encodeURIComponent(validateSteamId(steamId))}`);
 }
@@ -958,6 +974,8 @@ module.exports = {
   slayAdminPlayer,
   getSelfSlayState,
   requestSelfSlay,
+  getTeleportState,
+  requestTeleport,
   getAdminRestoreState,
   buildAdminRestoreJson,
   uploadAdminRestore,
