@@ -21,7 +21,7 @@ function viewer(value) {
 router.get('/auctions', requireWebsiteToken, (req, res) => {
   try {
     const viewerSteamId = viewer(req.query.viewer);
-    res.json({ state: auctions.state(viewerSteamId), auctions: auctions.listActive({ viewerSteamId }) });
+    res.json({ state: auctions.state(viewerSteamId, { supporterTier: req.query.supporterTier || null }), auctions: auctions.listActive({ viewerSteamId }) });
   } catch (error) { sendError(res, error, 'Unable to list auctions.'); }
 });
 
@@ -59,6 +59,7 @@ router.post('/auctions', requireWebsiteToken, async (req, res) => {
       reservePrice: body.reservePrice,
       idempotencyKey: body.idempotencyKey,
       staff: body.staff === true,
+      supporterTier: body.supporterTier || null,
     }));
   } catch (error) { sendError(res, error, 'Unable to start the auction.'); }
 });
