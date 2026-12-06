@@ -265,7 +265,7 @@ function purchase(steam,key,family,price,now=Date.now()) {
 // Crates earned outside the Arcade (playtime, kills, quests, supporter
 // months). The caller's key makes each award happen once.
 function earn(steam,key,family,source,now=Date.now()) {
-  if(!['playtime','kills','quest','supporter','event','achievement'].includes(source))throw new Error('Unknown crate source');
+  if(!['playtime','kills','quest','supporter','event','achievement','points'].includes(source))throw new Error('Unknown crate source');
   if(!families.includes(family))throw new Error('Unknown crate family');
   return operation(steam,`earn:${key}`,'earn',{family,source},id=>({crateId:grantCrate(id,family,source,now),family,source}),now);
 }
