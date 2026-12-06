@@ -549,8 +549,24 @@ function leaderboard({ hours = 24 * 31, period = null, limit = 100, nowMs = Date
   };
 }
 
+// Most recent recorded kill the player took part in, as killer or victim.
+// The game log records deaths, not hits, so this cannot see a fight that has
+// not produced a kill yet.
+function lastInvolvementAt(steamId) {
+  const steam = String(steamId || '');
+  if (!/^\d{17}$/.test(steam)) return null;
+  const row = db.prepare(`
+    SELECT MAX(occurred_at) AS last
+    FROM combat_events
+    WHERE killer_steam_id = ? OR victim_steam_id = ?
+  `).get(steam, steam);
+  const ms = Date.parse(row?.last || '');
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
 module.exports = {
   enabled,
+  lastInvolvementAt,
   configured,
   sourceName,
   state,

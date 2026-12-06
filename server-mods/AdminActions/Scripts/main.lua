@@ -1,10 +1,11 @@
--- AdminActions v001
--- Hollow Valley administrator-only live player actions.
--- Initial action: slay a connected player's current dinosaur.
--- Future actions (lightning/heal/feed/grow) belong here once verified.
+-- AdminActions v006
+-- Hollow Valley live player actions: admin slay, plus player self-slay (v006).
+-- Slay remains the proven zero-health admin action.
+-- v005 adds SetSmited() before the proven zero-health Slay fallback.
+-- v006 adds the self_slay verb: the same zero-health path, no smite effect.
 
 local MOD_NAME    = "AdminActions"
-local MOD_VERSION = "v001"
+local MOD_VERSION = "v006"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -18,10 +19,21 @@ local MODS_ROOT = assert(MOD_ROOT:match("^(.*)/[^/]+$"), "AdminActions cannot re
 local SAVED_DIR    = MOD_ROOT .. "/Saved"
 local INBOX_PATH   = SAVED_DIR .. "/inbox.ndjson"
 local RELOAD_FLAG  = SAVED_DIR .. "/reload.flag"
+local LIGHTNING_PROBE_FLAG = SAVED_DIR .. "/lightning-probe.flag"
 local RESULTS_FILE = MODS_ROOT .. "/CommandBridge/Saved/results.ndjson"
 local REQUESTS_DIR = SAVED_DIR .. "/requests"
 
 local POLL_INTERVAL_MS = 1000
+local PROBE_MAX_LOG_MATCHES = 300
+local PROBE_MAX_CLASS_FUNCTIONS = 80
+local PROBE_KEYWORDS = {"lightning", "thunder", "storm", "weather", "strike", "smite"}
+local SIGNATURE_TARGETS = {
+    ["Smite"] = true,
+    ["ServerSmite"] = true,
+    ["SetSmited"] = true,
+    ["IsThunderstorm"] = true,
+    ["SetWeather"] = true,
+}
 
 local function log(msg)
     print(string.format("[%s] %s\n", MOD_NAME, tostring(msg)))
@@ -121,7 +133,225 @@ local function describePawn(pawn)
     return species, growthText
 end
 
-local function cmdSlay(steam)
+local function probeNameMatches(name)
+    local lower = string.lower(tostring(name or ""))
+    for _, keyword in ipairs(PROBE_KEYWORDS) do
+        if lower:find(keyword, 1, true) ~= nil then
+            return true, keyword
+        end
+    end
+    return false, nil
+end
+
+local function safeObjectName(obj)
+    if obj == nil then return nil end
+    local value = nil
+    pcall(function()
+        local fname = obj:GetFName()
+        if fname ~= nil then value = fname:ToString() end
+    end)
+    return value
+end
+
+local function safeClassName(obj)
+    if obj == nil then return nil end
+    local value = nil
+    pcall(function()
+        local cls = obj:GetClass()
+        if cls ~= nil then
+            local fname = cls:GetFName()
+            if fname ~= nil then value = fname:ToString() end
+        end
+    end)
+    return value
+end
+
+local function safeFullName(obj)
+    if obj == nil then return nil end
+    local value = nil
+    pcall(function() value = obj:GetFullName() end)
+    return value
+end
+
+local function safePropertyTypeName(prop)
+    if prop == nil then return "unknown" end
+    local value = nil
+    pcall(function()
+        local cls = prop:GetClass()
+        if cls ~= nil then
+            local fname = cls:GetFName()
+            if fname ~= nil then value = fname:ToString() end
+        end
+    end)
+    return value or "unknown"
+end
+
+local function safePropertyObjectClass(prop)
+    if prop == nil then return nil end
+    local value = nil
+    pcall(function()
+        if prop.IsA ~= nil and PropertyTypes ~= nil and PropertyTypes.ObjectProperty ~= nil
+            and prop:IsA(PropertyTypes.ObjectProperty) and prop.GetPropertyClass ~= nil then
+            local cls = prop:GetPropertyClass()
+            if cls ~= nil then value = cls:GetFullName() end
+        end
+    end)
+    return value
+end
+
+local function logFunctionSignature(fn)
+    if fn == nil then return end
+
+    local fnName = safeObjectName(fn)
+    if not SIGNATURE_TARGETS[tostring(fnName or "")] then return end
+
+    local fnFull = safeFullName(fn) or tostring(fnName or "unknown")
+    local flags = nil
+    pcall(function() flags = fn:GetFunctionFlags() end)
+    log(string.format(
+        "LightningProbe SIGNATURE function=%s flags=%s",
+        tostring(fnFull), tostring(flags)
+    ))
+
+    local index = 0
+    local ok, err = pcall(function()
+        fn:ForEachProperty(function(prop)
+            index = index + 1
+            local propName = safeObjectName(prop) or "unknown"
+            local propType = safePropertyTypeName(prop)
+            local propFull = nil
+            pcall(function() propFull = prop:GetFullName() end)
+            local objectClass = safePropertyObjectClass(prop)
+            log(string.format(
+                "LightningProbe PARAM function=%s index=%d name=%s type=%s objectClass=%s full=%s",
+                tostring(fnName or "unknown"),
+                index,
+                tostring(propName),
+                tostring(propType),
+                tostring(objectClass or ""),
+                tostring(propFull or "")
+            ))
+            return false
+        end)
+    end)
+
+    if not ok then
+        log(string.format(
+            "LightningProbe SIGNATURE_ERROR function=%s error=%s",
+            tostring(fnFull), tostring(err)
+        ))
+    elseif index == 0 then
+        log(string.format(
+            "LightningProbe PARAM function=%s count=0",
+            tostring(fnName or "unknown")
+        ))
+    end
+end
+
+local function isStructLikeClassKind(kind)
+    kind = tostring(kind or "")
+    return kind == "Class" or kind == "BlueprintGeneratedClass" or kind == "DynamicClass"
+end
+
+local function runLightningProbe()
+    if ForEachUObject == nil then
+        log("Lightning probe unavailable: ForEachUObject is not exposed by this UE4SS build")
+        return
+    end
+
+    local started = os.clock()
+    local scanned = 0
+    local matched = 0
+    local logged = 0
+    local classesExpanded = 0
+    local functionsLogged = 0
+    local seen = {}
+
+    local function emit(kind, shortName, fullName, source)
+        local key = tostring(fullName or shortName or "")
+        if key == "" or seen[key] then return end
+        seen[key] = true
+        matched = matched + 1
+        if logged >= PROBE_MAX_LOG_MATCHES then return end
+        logged = logged + 1
+        log(string.format(
+            "LightningProbe match=%d kind=%s name=%s source=%s full=%s",
+            logged,
+            tostring(kind or "unknown"),
+            tostring(shortName or "unknown"),
+            tostring(source or "registry"),
+            tostring(fullName or "unknown")
+        ))
+    end
+
+    log("LightningProbe START keywords=lightning,thunder,storm,weather,strike,smite")
+
+    local scanOk, scanErr = pcall(function()
+        ForEachUObject(function(obj)
+            scanned = scanned + 1
+
+            local shortName = safeObjectName(obj)
+            if shortName == nil then return end
+
+            local nameMatch = probeNameMatches(shortName)
+            if not nameMatch then return end
+
+            local kind = safeClassName(obj)
+            local fullName = safeFullName(obj)
+            emit(kind, shortName, fullName, "registry")
+
+            if kind == "Function" and SIGNATURE_TARGETS[tostring(shortName)] then
+                logFunctionSignature(obj)
+            end
+
+            if isStructLikeClassKind(kind) and classesExpanded < 40 then
+                classesExpanded = classesExpanded + 1
+                local perClass = 0
+                pcall(function()
+                    obj:ForEachFunction(function(fn)
+                        if perClass >= PROBE_MAX_CLASS_FUNCTIONS then return true end
+                        perClass = perClass + 1
+
+                        local fnName = safeObjectName(fn)
+                        local fnFull = safeFullName(fn)
+                        local fnKind = safeClassName(fn) or "Function"
+                        emit(fnKind, fnName, fnFull, "class-function")
+                        if SIGNATURE_TARGETS[tostring(fnName or "")] then
+                            logFunctionSignature(fn)
+                        end
+                        functionsLogged = functionsLogged + 1
+                        return false
+                    end)
+                end)
+            end
+        end)
+    end)
+
+    local elapsed = os.clock() - started
+    if not scanOk then
+        log("LightningProbe FAILED error=" .. tostring(scanErr))
+        return
+    end
+
+    log(string.format(
+        "LightningProbe DONE scanned=%d matched=%d logged=%d classesExpanded=%d functionsVisited=%d elapsedCpu=%.3fs",
+        scanned, matched, logged, classesExpanded, functionsLogged, elapsed
+    ))
+    if matched > logged then
+        log(string.format(
+            "LightningProbe NOTE %d additional unique matches were suppressed by the log cap",
+            matched - logged
+        ))
+    end
+end
+
+-- opts.playerInitiated: the player asked to slay their own dinosaur from the
+-- website (self_slay). It skips the smite effect and labels the result so staff
+-- records can tell it apart from an admin slay. Eligibility (cooldown, recent
+-- combat) is decided by the automation service before the command is queued.
+local function cmdSlay(steam, opts)
+    opts = opts or {}
+    local label = opts.playerInitiated and "Self-slay" or "Slay"
     if not validSteamId(steam) then return false, "invalid Steam ID" end
 
     local gm = findGameMode()
@@ -138,9 +368,27 @@ local function cmdSlay(steam)
     local healthBefore = nil
     pcall(function() healthBefore = pawn:GetHealth() end)
 
+    local smited, smiteErr = true, nil
+    if not opts.playerInitiated then
+        smited, smiteErr = pcall(function() pawn:SetSmited() end)
+    end
+    if opts.playerInitiated then
+        log(string.format("Self-slay requested by player steam=%s species=%s", steam, species))
+    elseif smited then
+        log(string.format(
+            "Slay smite fired steam=%s species=%s",
+            steam, species
+        ))
+    else
+        log(string.format(
+            "Slay smite failed steam=%s species=%s error=%s; continuing with zero-health fallback",
+            steam, species, tostring(smiteErr)
+        ))
+    end
+
     local applied, applyErr = pcall(function() pawn:SetHealth(0) end)
     if not applied then
-        return false, "Slay write failed: " .. tostring(applyErr)
+        return false, label .. " write failed: " .. tostring(applyErr)
     end
 
     pcall(function() pawn:ForceNetUpdate() end)
@@ -148,17 +396,19 @@ local function cmdSlay(steam)
     local healthAfter = nil
     pcall(function() healthAfter = pawn:GetHealth() end)
     log(string.format(
-        "Slay applied steam=%s species=%s healthBefore=%s healthAfter=%s",
-        steam, species, tostring(healthBefore), tostring(healthAfter)
+        "%s applied steam=%s species=%s healthBefore=%s healthAfter=%s",
+        label, steam, species, tostring(healthBefore), tostring(healthAfter)
     ))
 
-    return true, string.format("Slay applied to %s%s.", species, growthText)
+    return true, string.format("%s applied to %s%s.", label, species, growthText)
 end
 
 local function handleCommand(steam, tokens)
     local verb = tokens[1] or ""
     if verb == "slay" then
         return cmdSlay(steam)
+    elseif verb == "self_slay" then
+        return cmdSlay(steam, { playerInitiated = true })
     elseif verb == "status" then
         return true, string.format("AdminActions %s | ready", MOD_VERSION)
     end
@@ -288,6 +538,13 @@ if LoopInGameThreadWithDelay ~= nil then
 
     LoopInGameThreadWithDelay(POLL_INTERVAL_MS, function()
         safeCall("pollInbox", pollInbox)
+
+        local probe = consumeFlag(LIGHTNING_PROBE_FLAG)
+        if probe ~= nil then
+            log("LightningProbe requested token=" .. tostring(probe))
+            safeCall("lightningProbe", runLightningProbe)
+        end
+
         local reload = consumeFlag(RELOAD_FLAG)
         if reload ~= nil and RestartCurrentMod ~= nil then
             log("RELOAD")
