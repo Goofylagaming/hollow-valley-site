@@ -15,7 +15,7 @@ const TASKS = Object.freeze({
   legacy_combat_forwarder: "Hollow Valley Chat Combat Forwarder",
 });
 const ACTION_TARGETS = new Set(["command_bridge", "combat_forwarder"]);
-const LOG_KEYS = ["restart", "forwarder", "bridge"];
+const LOG_KEYS = ["restart", "forwarder", "bridge", "console"];
 const HEARTBEAT_MAX_AGE_MS = 90_000;
 const JOB_TTL_MS = 90_000;
 const LEASE_TIMEOUT_MS = 90_000;
@@ -43,6 +43,88 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_hv_management_jobs_state_time
     ON hv_management_jobs (state, created_at_ms);
 `);
+
+// Console actions carry validated parameters. Older databases gain the column in place.
+if (!db.prepare("PRAGMA table_info(hv_management_jobs)").all().some((c) => c.name === "params_json")) {
+  db.exec("ALTER TABLE hv_management_jobs ADD COLUMN params_json TEXT");
+}
+
+const STEAM_ID = /^\d{17}$/;
+function consoleText(value, label, max = 200) {
+  const text = String(value == null ? "" : value).trim();
+  if (!text) reject(`${label} is required.`);
+  if (text.length > max) reject(`${label} must be ${max} characters or fewer.`);
+  if (/[\x00-\x1f\x7f]/.test(text)) reject(`${label} cannot contain line breaks or control characters.`);
+  return text;
+}
+function consoleSteamId(value) {
+  const id = String(value || "").trim();
+  if (!STEAM_ID.test(id)) reject("A valid 17-digit Steam ID is required.");
+  return id;
+}
+function consoleNumber(value, label, min, max, { integer = false, step = null } = {}) {
+  const n = typeof value === "number" ? value : Number(String(value ?? "").trim());
+  if (!Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n))) {
+    reject(`${label} must be ${integer ? "a whole number " : ""}between ${min} and ${max}.`);
+  }
+  if (step && Math.abs(Math.round(n / step) * step - n) > 1e-9) reject(`${label} must be in steps of ${step}.`);
+  return n;
+}
+
+// The only things the console can ask the VPS agent to do. The agent keeps its
+// own matching allowlist and re-validates every parameter before acting.
+const CONSOLE_ACTIONS = Object.freeze({
+  restart: { label: "Restart with warnings", confirm: "RESTART", cooldownMs: 15 * 60_000, params: () => ({}) },
+  save: { label: "Save world", cooldownMs: 10_000, params: () => ({}) },
+  announce: { label: "Server message", cooldownMs: 3_000,
+    params: (p) => ({ message: consoleText(p.message, "Message", 200) }) },
+  wipe_corpses: { label: "Wipe corpses", confirm: "WIPE CORPSES", cooldownMs: 60_000, params: () => ({}) },
+  direct_message: { label: "Private message", cooldownMs: 2_000,
+    params: (p) => ({ steamId: consoleSteamId(p.steamId), message: consoleText(p.message, "Message", 200) }) },
+  kick: { label: "Kick player", confirm: "KICK", cooldownMs: 2_000,
+    params: (p) => ({ steamId: consoleSteamId(p.steamId), reason: consoleText(p.reason || "Kicked by an admin", "Reason", 100).replace(/,/g, " ") }) },
+  set_growth: { label: "Growth multiplier", cooldownMs: 10_000,
+    params: (p) => ({ value: consoleNumber(p.value, "Growth multiplier", 1, 5, { step: 0.5 }) }) },
+  set_ai_density: { label: "AI density", cooldownMs: 10_000,
+    params: (p) => ({ value: consoleNumber(p.value, "AI density", 0, 2, { step: 0.1 }) }) },
+  set_ai_spawning: { label: "AI spawning", cooldownMs: 10_000,
+    params: (p) => {
+      if (typeof p.enabled !== "boolean") reject("Choose AI on or off.");
+      return { enabled: p.enabled };
+    } },
+  set_ai_spawn_interval: { label: "AI spawn interval", cooldownMs: 10_000,
+    params: (p) => ({ seconds: consoleNumber(p.seconds, "AI spawn interval", 10, 600, { integer: true }) }) },
+  disable_ai_classes: { label: "Blocked AI species", cooldownMs: 10_000,
+    params: (p) => {
+      const list = Array.isArray(p.classes) ? p.classes : [];
+      if (list.length > 20) reject("Choose at most 20 AI species.");
+      const classes = [...new Set(list.map((c) => String(c || "").trim()))];
+      for (const c of classes) if (!/^[A-Za-z]{2,32}$/.test(c)) reject("AI species names use letters only.");
+      return { classes };
+    } },
+  wild_ai: { label: "Wild Omniraptor packs", cooldownMs: 2_000,
+    params: (p) => {
+      const mode = String(p.mode || "");
+      if (mode === "on" || mode === "off" || mode === "status") return { mode };
+      if (mode === "budget") return { mode, value: consoleNumber(p.value, "Pack budget", 1, 12, { integer: true }) };
+      if (mode === "flank") {
+        if (typeof p.enabled !== "boolean") reject("Choose flanking on or off.");
+        return { mode, enabled: p.enabled };
+      }
+      return reject("Unsupported wild AI setting.");
+    } },
+  aievent_start: { label: "Start AI event", cooldownMs: 10_000,
+    params: (p) => ({
+      minutes: consoleNumber(p.minutes, "Event length", 5, 10, { integer: true }),
+      interval: consoleNumber(p.interval, "Seconds between waves", 10, 60, { integer: true }),
+      perWave: consoleNumber(p.perWave, "Rexes per wave", 1, 4, { integer: true }),
+      cap: consoleNumber(p.cap, "Max alive", 8, 16, { integer: true }),
+      anchorSteamId: consoleSteamId(p.anchorSteamId),
+    }) },
+  aievent_status: { label: "AI event status", cooldownMs: 2_000, params: () => ({}) },
+  aievent_stop: { label: "Stop AI event", cooldownMs: 2_000, params: () => ({}) },
+  aievent_killall: { label: "Kill all event AI", confirm: "KILL ALL", cooldownMs: 5_000, params: () => ({}) },
+});
 
 function enabled() {
   return process.env.HV_MANAGEMENT_ENABLED === "1";
@@ -85,6 +167,36 @@ function normalizeHeartbeat(source = {}) {
       [key, (Array.isArray(logs[key]) ? logs[key] : []).slice(-12).map(scrubLogLine)])),
     agentVersion: clampText(source.agentVersion, 40),
     allowTaskWrites: source.allowTaskWrites === true,
+    consoleActions: source.consoleActions === true,
+    settings: normalizeSettings(source.settings),
+    eventAi: normalizeEventAi(source.eventAi),
+  };
+}
+function finiteOr(value, min, max) {
+  const n = Number(value);
+  return value !== null && value !== "" && Number.isFinite(n) && n >= min && n <= max ? n : null;
+}
+function normalizeSettings(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const classes = Array.isArray(raw.disabledAiClasses) ? raw.disabledAiClasses : [];
+  return {
+    growthMultiplier: finiteOr(raw.growthMultiplier, 0, 100),
+    spawnAi: typeof raw.spawnAi === "boolean" ? raw.spawnAi : null,
+    aiDensity: finiteOr(raw.aiDensity, 0, 100),
+    aiSpawnInterval: finiteOr(raw.aiSpawnInterval, 0, 100000),
+    disabledAiClasses: classes.map((c) => clampText(c, 32)).filter((c) => /^[A-Za-z]{2,32}$/.test(c)).slice(0, 40),
+    maxPlayers: finiteOr(raw.maxPlayers, 0, 1000),
+    serverName: clampText(raw.serverName, 120),
+  };
+}
+function normalizeEventAi(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  return {
+    modEnabled: raw.modEnabled === true,
+    wildEnabled: typeof raw.wildEnabled === "boolean" ? raw.wildEnabled : null,
+    wildBudget: finiteOr(raw.wildBudget, 0, 100),
+    wildFlank: typeof raw.wildFlank === "boolean" ? raw.wildFlank : null,
+    lastAction: (Array.isArray(raw.lastAction) ? raw.lastAction : []).slice(-6).map(scrubLogLine),
   };
 }
 
@@ -122,6 +234,8 @@ function publicJob(row) {
   if (!row) return null;
   return {
     id: row.id, action: row.action, target: row.target, state: row.state,
+    label: CONSOLE_ACTIONS[row.action]?.label || null,
+    params: row.params_json ? JSON.parse(row.params_json) : null,
     requestedBy: row.owner_steam_id,
     createdAt: new Date(row.created_at_ms).toISOString(),
     expiresAt: new Date(row.expires_at_ms).toISOString(),
@@ -144,6 +258,10 @@ function ownerOverview() {
     ...live,
     taskNames: TASKS,
     writableTargets: [...ACTION_TARGETS],
+    consoleActions: Object.fromEntries(Object.entries(CONSOLE_ACTIONS)
+      .map(([key, a]) => [key, { label: a.label, confirm: a.confirm || null }])),
+    consoleReady: writesEnabled() && tokenConfigured() && live.connected
+      && live.snapshot?.allowTaskWrites === true && live.snapshot?.consoleActions === true,
     jobs,
   };
 }
@@ -183,6 +301,45 @@ function queueAction({ action, target, ownerSteamId, confirmation }) {
     .run(id, action, target, ownerSteamId, now, now + JOB_TTL_MS);
   return publicJob(db.prepare("SELECT * FROM hv_management_jobs WHERE id=?").get(id));
 }
+function queueConsoleAction({ action, params, ownerSteamId, confirmation }) {
+  if (!writesEnabled() || !tokenConfigured()) reject("Console actions are not enabled.", 503);
+  const spec = Object.prototype.hasOwnProperty.call(CONSOLE_ACTIONS, action) ? CONSOLE_ACTIONS[action] : null;
+  if (!spec) reject("Unsupported console action.");
+  if (!STEAM_ID.test(String(ownerSteamId || ""))) reject("Owner authentication required.", 403);
+  if (spec.confirm && confirmation !== spec.confirm) reject(`Type ${spec.confirm} to confirm.`);
+  const cleanParams = spec.params(params && typeof params === "object" ? params : {});
+
+  const health = heartbeat();
+  if (!health.connected) reject("The VPS agent is offline or its heartbeat is stale.", 409);
+  if (health.snapshot?.allowTaskWrites !== true) reject("The VPS agent is in read-only mode.", 409);
+  if (health.snapshot?.consoleActions !== true) reject("Update the VPS agent to v0.3 to use console actions.", 409);
+  if (health.snapshot?.server?.processCount !== 1) reject("The game server is not running (expected exactly one process).", 409);
+
+  expireStaleJobs();
+  const pending = db.prepare("SELECT id FROM hv_management_jobs WHERE action=? AND state IN ('queued','running') LIMIT 1").get(action);
+  if (pending) reject(`${spec.label} is still pending. Wait for its result.`, 409);
+  if (action === "restart" && health.snapshot?.tasks?.scheduled_restart === "Running") {
+    reject("A restart is already counting down.", 409);
+  }
+  const recent = db.prepare("SELECT id FROM hv_management_jobs WHERE action=? AND created_at_ms >= ? AND state != 'expired' LIMIT 1")
+    .get(action, Date.now() - spec.cooldownMs);
+  if (recent) reject(`${spec.label} was requested moments ago. Check its result before retrying.`, 429);
+
+  const now = Date.now();
+  const id = randomUUID();
+  db.prepare(`INSERT INTO hv_management_jobs
+    (id, action, target, state, owner_steam_id, created_at_ms, expires_at_ms, params_json)
+    VALUES (?,?,'console','queued',?,?,?,?)`)
+    .run(id, action, ownerSteamId, now, now + JOB_TTL_MS, JSON.stringify(cleanParams));
+  return publicJob(db.prepare("SELECT * FROM hv_management_jobs WHERE id=?").get(id));
+}
+function getJob(id) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) reject("Unknown job.", 404);
+  expireStaleJobs();
+  const row = db.prepare("SELECT * FROM hv_management_jobs WHERE id=?").get(id);
+  if (!row) reject("Unknown job.", 404);
+  return publicJob(row);
+}
 function leaseNextJob() {
   if (!writesEnabled() || !tokenConfigured()) return null;
   const live = heartbeat();
@@ -200,7 +357,8 @@ function leaseNextJob() {
       .run(Date.now(), leaseToken, row.id);
     db.exec("COMMIT");
     if (!result.changes) return null;
-    return { id: row.id, action: row.action, target: row.target, leaseToken };
+    return { id: row.id, action: row.action, target: row.target, leaseToken,
+      params: row.params_json ? JSON.parse(row.params_json) : {} };
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
@@ -220,6 +378,7 @@ function completeJob({ id, leaseToken, state, message }) {
 
 module.exports = {
   TASKS, ACTION_TARGETS, enabled, tokenConfigured, writesEnabled,
+  CONSOLE_ACTIONS, queueConsoleAction, getJob,
   receiveHeartbeat, heartbeat, ownerOverview, queueAction, leaseNextJob, completeJob,
   normalizeHeartbeat,
 };

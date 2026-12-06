@@ -27,8 +27,9 @@ function requireAgent(req, res, next) {
   next();
 }
 function sameOriginOwnerWrite(req, res, next) {
+  const expected = req.path === "/console" ? "console-v1" : "enable-start-v1";
   if (!req.is("application/json")
-      || req.get("x-hv-owner-action") !== "enable-start-v1") {
+      || req.get("x-hv-owner-action") !== expected) {
     return res.status(403).json({ error: "Invalid management request headers." });
   }
   try {
@@ -57,6 +58,22 @@ ownerRouter.post("/jobs", sameOriginOwnerWrite, (req, res) => {
     });
     res.status(202).json({ job });
   } catch (e) { rejectError(res, e); }
+});
+ownerRouter.post("/console", sameOriginOwnerWrite, (req, res) => {
+  try {
+    const job = management.queueConsoleAction({
+      action: req.body?.action,
+      params: req.body?.params,
+      confirmation: req.body?.confirmation,
+      ownerSteamId: req.user?.steam_id,
+    });
+    res.status(202).json({ job });
+  } catch (e) { rejectError(res, e); }
+});
+ownerRouter.get("/jobs/:id", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try { res.json({ job: management.getJob(req.params.id) }); }
+  catch (e) { rejectError(res, e); }
 });
 
 agentRouter.use(requireAgent);
