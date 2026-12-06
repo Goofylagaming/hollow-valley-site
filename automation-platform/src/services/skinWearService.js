@@ -12,8 +12,15 @@ function encodeColor(name, color) {
   return `${name}=${['r','g','b','a'].map((channel) => Number(color[channel]).toFixed(6)).join(',')}`;
 }
 
-function buildWearTokens(preset, targetSpecies = null) {
-  const skin = skinPresets.sanitizeSkin(preset.skin);
+// probe: a staff-only test that writes the given pattern/theme/variation even
+// where the mod's safety table has not verified them (own dinosaur only).
+function buildWearTokens(preset, targetSpecies = null, probe = null) {
+  const skin = skinPresets.presetSkin(preset);
+  if (probe) {
+    for (const [key, field] of [['pattern', 'patternIndex'], ['theme', 'themeIndex'], ['variation', 'skinVariation']]) {
+      if (probe[key] !== undefined && probe[key] !== null) skin[field] = probe[key];
+    }
+  }
   const universal = String(preset.species || '').toLowerCase() === 'universal';
   const paletteOnly = universal || /fangs\s*&\s*ferns/i.test(String(preset.description || ''));
   const species = skinPresets.validateSpecies(targetSpecies || preset.species);
@@ -24,8 +31,20 @@ function buildWearTokens(preset, targetSpecies = null) {
     `variation=${skin.skinVariation}`,
     `pattern=${skin.patternIndex}`,
     `theme=${skin.themeIndex}`,
-    ...(paletteOnly ? ['preserveIndices=1'] : []),
+    ...(paletteOnly && !probe ? ['preserveIndices=1'] : []),
+    ...(skinPresets.hasGlow(skin) ? ['extended=1'] : []),
+    ...(probe ? ['probeIndices=1'] : []),
   ];
+}
+
+function staffProbePreset(presetId) {
+  const preset = store.getSkinPreset(presetId);
+  if (!preset?.active || !preset.membershipPremium) {
+    const error = new Error('Choose a premium skin to test.');
+    error.code = 'SKIN_PRESET_NOT_FOUND';
+    throw error;
+  }
+  return preset;
 }
 
 async function reconcileWearState(steamId) {
@@ -134,7 +153,7 @@ function handleLifecycleEvent({ steam, event, reason = null } = {}) {
   };
 }
 
-async function retryLastWear(steamId) {
+async function retryLastWear(steamId, { supporterTier = null } = {}) {
   const state = await reconcileWearState(steamId);
   const latest = state.latestJob;
   if (!latest?.preset_id) {
@@ -156,7 +175,7 @@ async function retryLastWear(steamId) {
       throw error;
     }
   }
-  return wearPreset({ steamId, presetId: latest.preset_id });
+  return wearPreset({ steamId, presetId: latest.preset_id, supporterTier });
 }
 
 async function resetFailedWear(steamId) {
@@ -176,14 +195,15 @@ async function resetFailedWear(steamId) {
   return getWearState(steamId);
 }
 
-async function wearPreset({ steamId, presetId, supporterTier = null }) {
+async function wearPreset({ steamId, presetId, supporterTier = null, probe = null }) {
   if (!skinPresets.liveWearEnabled()) {
     const error = new Error('Live skin wearing is disabled');
     error.code = 'SKIN_LIVE_WEAR_DISABLED';
     throw error;
   }
 
-  const preset = skinPresets.getPresetForPlayer(steamId, presetId, { supporterTier });
+  // A staff probe may use any premium skin, published or not.
+  const preset = probe ? staffProbePreset(presetId) : skinPresets.getPresetForPlayer(steamId, presetId, { supporterTier });
   let targetSpecies = null;
   let activeCharacter = null;
   let snapshot = null;
@@ -212,8 +232,8 @@ async function wearPreset({ steamId, presetId, supporterTier = null }) {
   }
 
   const resolvedSpecies = skinPresets.validateSpecies(targetSpecies || preset.species);
-  if (preset.membershipPremium) skinPresets.assertMembershipSpecies(preset, steamId, resolvedSpecies);
-  const safeSkin = skinPresets.sanitizeSkin(preset.skin);
+  if (preset.membershipPremium && !probe) skinPresets.assertMembershipSpecies(preset, steamId, resolvedSpecies);
+  const safeSkin = skinPresets.presetSkin(preset);
   const lifeMarker = activeCharacter ? {
     species: activeCharacter.species || resolvedSpecies,
     growth: Number.isFinite(Number(activeCharacter.growth)) ? Number(activeCharacter.growth) : null,
@@ -226,7 +246,7 @@ async function wearPreset({ steamId, presetId, supporterTier = null }) {
     capturedAt: new Date().toISOString(),
   };
 
-  const command = bridge.buildCommand('skin_apply', steamId, buildWearTokens(preset, targetSpecies));
+  const command = bridge.buildCommand('skin_apply', steamId, buildWearTokens(preset, targetSpecies, probe));
   store.createSkinApplyJob({
     id: command.id,
     steamId,

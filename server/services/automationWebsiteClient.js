@@ -673,10 +673,10 @@ function getSkinWearState(steamId) {
   return call(`/skins/wear-state/${encodeURIComponent(validateSteamId(steamId))}`);
 }
 
-function retrySkinWear(steamId) {
+function retrySkinWear(steamId, { supporterTier = null } = {}) {
   return call('/skins/wear-retry', {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId) },
+    body: { steamId: validateSteamId(steamId), supporterTier: tierValue(supporterTier) },
     timeoutMs: 25000,
   });
 }

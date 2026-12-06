@@ -799,7 +799,7 @@ router.post('/skins/wear-retry', async (req, res) => {
     const steamId = validateSteamId(req.body?.steamId);
     const result = await audit.run('website', 'skin_live_wear_retry', {
       steamId,
-    }, async () => skinWear.retryLastWear(steamId), (value) => ({
+    }, async () => skinWear.retryLastWear(steamId, { supporterTier: req.body?.supporterTier || null }), (value) => ({
       presetId: value.preset?.id || null,
       requestId: value.requestId || null,
       confirmed: Boolean(value.confirmed),

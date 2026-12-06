@@ -57,28 +57,34 @@ function validateDescription(value) {
   return description;
 }
 
-function validateColor(value, field) {
+// Premium skins may push colour channels above 1 ("glow"), which the in-game
+// colour picker cannot produce. Ordinary skins stay within 0-1, and alpha is
+// always 0-1.
+const GLOW_MAX = 4;
+
+function validateColor(value, field, maxRgb = 1) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error(`Skin color ${field} is missing or invalid`);
   }
   const result = {};
   for (const channel of ['r', 'g', 'b', 'a']) {
     const number = Number(value[channel]);
-    if (!Number.isFinite(number) || number < 0 || number > 1) {
-      throw new Error(`Skin color ${field}.${channel} must be between 0 and 1`);
+    const max = channel === 'a' ? 1 : maxRgb;
+    if (!Number.isFinite(number) || number < 0 || number > max) {
+      throw new Error(`Skin color ${field}.${channel} must be between 0 and ${max}`);
     }
     result[channel] = number;
   }
   return result;
 }
 
-function sanitizeSkin(value) {
+function sanitizeSkin(value, { extended = false } = {}) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('Skin data is missing or invalid');
   }
 
   const skin = {};
-  for (const key of COLOR_KEYS) skin[key] = validateColor(value[key], key);
+  for (const key of COLOR_KEYS) skin[key] = validateColor(value[key], key, extended ? GLOW_MAX : 1);
 
   for (const key of ['skinVariation', 'patternIndex', 'themeIndex']) {
     const number = Number(value[key]);
@@ -88,6 +94,15 @@ function sanitizeSkin(value) {
     skin[key] = number;
   }
   return skin;
+}
+
+function hasGlow(skin) {
+  return COLOR_KEYS.some((key) => ['r', 'g', 'b'].some((channel) => Number(skin?.[key]?.[channel]) > 1));
+}
+
+// The skin of a stored preset: premium skins may carry glow.
+function presetSkin(preset) {
+  return sanitizeSkin(preset.skin, { extended: Boolean(preset?.membershipPremium) });
 }
 
 function validateIdempotencyKey(value) {
@@ -596,7 +611,14 @@ async function applyPreset({ steamId, slot, presetId, supporterTier = null }) {
     throw error;
   }
 
-  const skin = sanitizeSkin(preset.skin);
+  const skin = presetSkin(preset);
+  if (hasGlow(skin)) {
+    // Parked dinosaurs are written by the DinoStorage mod, which has not been
+    // checked with glow values yet.
+    const error = new Error('Glow premium skins can only be worn on a live dinosaur for now.');
+    error.code = 'SKIN_GLOW_LIVE_ONLY';
+    throw error;
+  }
   await dinoStorage.editStoredDino({
     steamId: steam,
     slot: selectedSlot,
@@ -618,6 +640,9 @@ module.exports = {
   applyEnabled,
   liveWearEnabled,
   createCost,
+  GLOW_MAX,
+  hasGlow,
+  presetSkin,
   speciesFromClassPath,
   validateSpecies,
   validateName,
