@@ -159,6 +159,12 @@ router.get('/dinostorage/admin-restore', (_req, res) => {
   res.json({ adminRestore: adminRestore.getAdminRestoreState() });
 });
 
+// Automatic world events: read-only status of the scheduler.
+router.get('/world-events', (_req, res) => {
+  try { return res.json(require('../services/worldEventsService').state()); }
+  catch (error) { return res.status(500).json({ error: error.message }); }
+});
+
 // Automatic Compensation: restore a dinosaur from the last valid snapshot
 // before a verified server failure. The website supplies the staff Steam ID.
 router.get('/compensation', (req, res) => {

@@ -338,6 +338,7 @@ if (require.main === module) {
   backgroundTimers.push(require('./services/auctionService').startAuctionSettler());
   backgroundTimers.push(require('./services/bountyService').startBountyExpirer());
   backgroundTimers.push(require('./services/heatService').startHeatSweeper());
+  backgroundTimers.push(require('./services/worldEventsService').start());
   backgroundTimers.push(startOfficialMarketplaceFulfillment());
   backgroundTimers.push(require('./services/arcadeDinoDelivery').start());
   backgroundTimers.push(startDiscordAutomation());
