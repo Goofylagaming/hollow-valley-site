@@ -122,6 +122,15 @@ test("all production wallet, marketplace, storage, admin and other page scripts 
         "Read-only Omniraptor validation loads after the existing species event controls");
       assert.deepEqual(actual.filter(src => src !== speciesAdmin && src !== growthProbe && src !== achievementReview), baseline,
         "Existing Admin Operations scripts must retain their original order");
+    } else if (page === "mydinos.html") {
+      // PR #404 adds the player self-slay panel after the existing dinosaur history.
+      const selfSlay = "assets/self-slay.js";
+      assert.equal(actual.filter(src => src === selfSlay).length, 1,
+        "Self-slay controls must load exactly once");
+      assert.ok(actual.indexOf(selfSlay) > actual.indexOf("assets/dinohistory.js"),
+        "Self-slay controls load after the existing dinosaur history");
+      assert.deepEqual(actual.filter(src => src !== selfSlay), baseline,
+        "Existing My Dinosaurs scripts must retain their original order");
     } else if (page === "events.html") {
       const randomEvents = "assets/events-species-bonuses.js";
       assert.equal(actual.filter(src => src === randomEvents).length, 1,
