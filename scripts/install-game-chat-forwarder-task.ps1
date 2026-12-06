@@ -51,7 +51,12 @@ Set-Content -Path $launcher -Value $launcherContent -Encoding UTF8
 $action = New-ScheduledTaskAction `
   -Execute 'PowerShell.exe' `
   -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$launcher`""
-$trigger = New-ScheduledTaskTrigger -AtStartup
+# At startup, plus every 5 minutes so a forwarder that exits is brought back.
+# The launcher exits at once when a forwarder is already running.
+$trigger = @(
+  (New-ScheduledTaskTrigger -AtStartup),
+  (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5))
+)
 $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1)
 
@@ -61,7 +66,7 @@ Register-ScheduledTask `
   -Trigger $trigger `
   -Principal $principal `
   -Settings $settings `
-  -Description 'Starts the Hollow Valley The Isle chat/combat log forwarder at Windows startup.' `
+  -Description 'Starts the Hollow Valley The Isle chat/combat log forwarder at Windows startup and restarts it within 5 minutes if it exits.' `
   -Force | Out-Null
 
 Start-ScheduledTask -TaskName $TaskName
