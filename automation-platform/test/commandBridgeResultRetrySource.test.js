@@ -9,7 +9,7 @@ const source = fs.readFileSync(
 );
 
 test('CommandBridge retries failed result POSTs and deduplicates by result line', () => {
-  assert.match(source, /CommandBridge v006\.7/);
+  assert.match(source, /CommandBridge v006\.8/);
   assert.match(source, /local forwardingResults = \{\}/);
   assert.match(source, /local key = tostring\(line or ""\)/);
   assert.match(source, /forwardingResults\[key\] = true/);

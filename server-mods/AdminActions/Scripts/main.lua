@@ -1,11 +1,15 @@
--- AdminActions v006
--- Hollow Valley live player actions: admin slay, plus player self-slay (v006).
+-- AdminActions v007
+-- Hollow Valley live player actions: admin slay, player self-slay (v006) and
+-- group teleport (v007).
 -- Slay remains the proven zero-health admin action.
 -- v005 adds SetSmited() before the proven zero-health Slay fallback.
 -- v006 adds the self_slay verb: the same zero-health path, no smite effect.
+-- v007 adds the teleport_to verb: move the player's live dinosaur next to
+-- another connected player's live dinosaur. Eligibility (same website group,
+-- Valley Coin cost) is decided by the automation service before queueing.
 
 local MOD_NAME    = "AdminActions"
-local MOD_VERSION = "v006"
+local MOD_VERSION = "v007"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -403,12 +407,96 @@ local function cmdSlay(steam, opts)
     return true, string.format("%s applied to %s%s.", label, species, growthText)
 end
 
+-- Offsets (Unreal units, 100 = 1 m) tried around the target, nearest first.
+-- Z lifts the arrival point so the dinosaur settles onto the ground instead of
+-- clipping into it. K2_TeleportTo also nudges out of collisions itself.
+local TELEPORT_OFFSETS = {
+    { 400, 0, 150 }, { -400, 0, 150 }, { 0, 400, 150 }, { 0, -400, 150 },
+    { 800, 0, 250 }, { -800, 0, 250 }, { 0, 800, 250 }, { 0, -800, 250 },
+}
+local TELEPORT_ARRIVAL_TOLERANCE = 1500
+
+local function actorLocation(pawn)
+    local loc
+    pcall(function() loc = pawn:K2_GetActorLocation() end)
+    if loc == nil then return nil end
+    local x, y, z = tonumber(loc.X), tonumber(loc.Y), tonumber(loc.Z)
+    if x == nil or y == nil or z == nil then return nil end
+    return { X = x, Y = y, Z = z }
+end
+
+local function distance(a, b)
+    local dx, dy, dz = a.X - b.X, a.Y - b.Y, a.Z - b.Z
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
+local function livePawnForSteam(gm, steam)
+    local ctrl
+    pcall(function() ctrl = gm:GetControllerBySteamId(steam) end)
+    if ctrl == nil then return nil, "offline" end
+    local pawn = livePawnFromCtrl(ctrl)
+    if pawn == nil then return nil, "no_dino" end
+    return pawn, nil
+end
+
+local function cmdTeleportTo(steam, targetSteam)
+    if not validSteamId(steam) then return false, "invalid Steam ID" end
+    if not validSteamId(targetSteam) then return false, "invalid target Steam ID" end
+    if steam == targetSteam then return false, "You cannot teleport to yourself." end
+
+    local gm = findGameMode()
+    if gm == nil then return false, "Server not ready." end
+
+    local pawn, pawnErr = livePawnForSteam(gm, steam)
+    if pawn == nil then
+        return false, pawnErr == "offline" and "You are not connected to the server."
+            or "You do not have a live dinosaur."
+    end
+    local target, targetErr = livePawnForSteam(gm, targetSteam)
+    if target == nil then
+        return false, targetErr == "offline" and "Your group member is not connected to the server."
+            or "Your group member does not have a live dinosaur."
+    end
+
+    local from = actorLocation(pawn)
+    local anchor = actorLocation(target)
+    if from == nil or anchor == nil then return false, "Could not read dinosaur positions." end
+
+    local rotation
+    pcall(function() rotation = pawn:K2_GetActorRotation() end)
+    rotation = rotation or { Pitch = 0, Yaw = 0, Roll = 0 }
+
+    local species = describePawn(pawn)
+    for index, offset in ipairs(TELEPORT_OFFSETS) do
+        local dest = { X = anchor.X + offset[1], Y = anchor.Y + offset[2], Z = anchor.Z + offset[3] }
+        local moved = false
+        local callOk, callErr = pcall(function() moved = pawn:K2_TeleportTo(dest, rotation) end)
+        if not callOk then
+            log(string.format("Teleport K2_TeleportTo error steam=%s attempt=%d error=%s", steam, index, tostring(callErr)))
+        end
+        pcall(function() pawn:ForceNetUpdate() end)
+        local arrived = actorLocation(pawn)
+        if arrived ~= nil and distance(arrived, anchor) <= TELEPORT_ARRIVAL_TOLERANCE then
+            log(string.format(
+                "Teleport applied steam=%s target=%s species=%s attempt=%d travelled=%.0f returned=%s",
+                steam, targetSteam, species, index, distance(from, arrived), tostring(moved)
+            ))
+            return true, string.format("Teleported your %s to your group member.", species)
+        end
+    end
+
+    log(string.format("Teleport failed steam=%s target=%s species=%s: no attempt arrived", steam, targetSteam, species))
+    return false, "Teleport failed: no clear spot near your group member. You were not moved."
+end
+
 local function handleCommand(steam, tokens)
     local verb = tokens[1] or ""
     if verb == "slay" then
         return cmdSlay(steam)
     elseif verb == "self_slay" then
         return cmdSlay(steam, { playerInitiated = true })
+    elseif verb == "teleport_to" then
+        return cmdTeleportTo(steam, tokens[2])
     elseif verb == "status" then
         return true, string.format("AdminActions %s | ready", MOD_VERSION)
     end
