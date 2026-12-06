@@ -42,7 +42,14 @@ function projectSource(raw,clock){
   const seen=new Set(),pairs=value.pairs.map(row=>{if(!steam(row?.attacker)||!steam(row.victim)||row.attacker===row.victim||!count(row.count)||row.count<2||seen.has(row.attacker+':'+row.victim))throw Error('Invalid pair');seen.add(row.attacker+':'+row.victim);return {attacker:row.attacker,victim:row.victim,count:row.count};});
   return {asOf:raw.readAt,since,truncated:value.truncated,pairs,notAnAbuseFinding:true};
  });
- return {readAt:raw.readAt,presence,health,bodyDrops,marketplace,errors,combat,fps:{available:false,reason:'not-recorded'}};
+ const fpsNumber=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1000;
+ const fpsObserved=observed(raw.fps,120000,value=>{
+  if(![value.avgFps,value.minFps,value.maxFps].every(fpsNumber)||value.minFps>value.avgFps||value.avgFps>value.maxFps||!Number.isSafeInteger(value.windowSeconds)||value.windowSeconds<1||value.windowSeconds>600||!Array.isArray(value.history)||value.history.length>120)throw Error('Invalid FPS');
+  const history=value.history.map(row=>{const at=stamp(row?.at);if(at===null||at>readAt||at<readAt-3600000||!fpsNumber(row.avgFps)||!fpsNumber(row.minFps))throw Error('Invalid FPS row');return {at:row.at,avgFps:row.avgFps,minFps:row.minFps};});
+  return {avgFps:value.avgFps,minFps:value.minFps,maxFps:value.maxFps,windowSeconds:value.windowSeconds,history};
+ });
+ const fps=raw.fps?.available===true&&fpsObserved.code==='fresh'?{available:true,...fpsObserved}:{available:false,reason:fpsObserved.code==='stale'?'stale':'not-recorded',...(fpsObserved.code==='stale'?{observedAt:fpsObserved.observedAt}:{})};
+ return {readAt:raw.readAt,presence,health,bodyDrops,marketplace,errors,combat,fps};
 }
 function createAdminSpectator({db,fetchSummary,enabled=()=>process.env.ADMIN_SPECTATOR_ENABLED==='1',now=Date.now}={}){
  function admin(getUser,binding){const user=getUser();if(!Number.isSafeInteger(user?.id)||user.id<=0||!steam(user?.steam_id))fail(403,'Current linked admin access is required.');const row=db.prepare('SELECT id,steam_id,is_admin FROM users WHERE id=?').get(user.id);if(!row?.is_admin||row.steam_id!==user.steam_id)fail(403,'Current linked admin access is required.');const actual=row.id+':'+row.steam_id;if(binding!==undefined&&binding!==actual)fail(403,'The admin account changed.');return actual;}

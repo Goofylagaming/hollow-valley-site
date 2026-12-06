@@ -25,7 +25,15 @@
    list(regions,value.presence.regions.map(row=>row.label+' · '+row.count));regions.append(node('p','Nearest map labels, not verified biome boundaries. Region unknown: '+value.presence.unknownRegions));
   }else{species.append(node('p','A fresh player sample is required.'));regions.append(node('p','A fresh player sample is required.'));}
   const health=card('spectator-health','Recorded game health');health.append(node('p',observed(value.health)?(value.health.online?'Recorded online':'Recorded offline')+' · '+time(value.health.observedAt):'A recent health record is unavailable.'));
-  card('spectator-fps','Game FPS').append(node('p','Not supplied by the current feed.'));
+  const fps=card('spectator-fps','Server FPS');
+  if(value.fps?.available&&observed(value.fps)){
+   fps.append(node('b',String(value.fps.avgFps)),node('p','Average over '+value.fps.windowSeconds+' s · low '+value.fps.minFps+' · high '+value.fps.maxFps+' · '+time(value.fps.observedAt)));
+   const history=value.fps.history||[];
+   if(history.length>1){const low=Math.min(...history.map(row=>row.minFps)),avg=history.reduce((sum,row)=>sum+row.avgFps,0)/history.length;fps.append(node('p','Last hour: average '+avg.toFixed(1)+' · lowest '+low));
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),top=Math.max(...history.map(row=>row.avgFps),1);svg.setAttribute('viewBox','0 0 120 30');svg.setAttribute('class','hv-spectator-fps-chart');svg.setAttribute('role','img');svg.setAttribute('aria-label','Server FPS over the last hour');
+    const line=document.createElementNS('http://www.w3.org/2000/svg','polyline');line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','1.5');
+    line.setAttribute('points',history.map((row,i)=>(i*120/(history.length-1)).toFixed(1)+','+(30-row.avgFps/top*28).toFixed(1)).join(' '));svg.append(line);fps.append(svg);}
+  }else fps.append(node('p',value.fps?.reason==='stale'?'The last FPS sample is old. Is the FPS feeder running on the game host?':'No FPS samples yet. Needs the ServerFps mod and feeder on the game host.'));
   const drops=card('spectator-bodydrops','Body-drop requests');
   if(value.bodyDrops?.available){list(drops,['Queued: '+value.bodyDrops.counts.queued,'Acknowledged: '+value.bodyDrops.counts.acknowledged,'Outcome unknown: '+value.bodyDrops.counts.unknown]);drops.append(node('p','Stored request state as of '+time(value.bodyDrops.asOf)+'. This does not verify a drop in the game.'));}else drops.append(node('p','Request counts are unavailable.'));
   const orders=card('spectator-marketplace','Failed official orders');orders.append(node('p',value.marketplace?.available?String(value.marketplace.failedOrders)+' currently failed order(s), updated during the recorded 24-hour window.':'Order counts are unavailable.'));

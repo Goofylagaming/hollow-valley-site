@@ -56,7 +56,15 @@ function createAdminSpectatorSource({db,now=Date.now,enabled=()=>process.env.ADM
    for(const row of rows.slice(0,10)){if(!steam(row.attacker)||!steam(row.victim)||!Number.isSafeInteger(row.count)||row.count<2){truncated=true;continue;}pairs.push({attacker:row.attacker,victim:row.victim,count:row.count});}
    combat={available:true,asOf,since,truncated,pairs,notAnAbuseFinding:true};
   }catch{}
-  return {version:1,scope:'cached-admin-spectator',readAt:asOf,presence,health,fps:{available:false,reason:'not-recorded'},bodyDrops,marketplace,errors,combat};
+  let fps={available:false,reason:'not-recorded'};
+  try{
+   const rows=db.prepare('SELECT sampled_at,avg_fps,min_fps,max_fps,window_seconds FROM server_fps_samples WHERE julianday(sampled_at) BETWEEN julianday(?) AND julianday(?) ORDER BY julianday(sampled_at) DESC LIMIT 120').all(new Date(clock-3600000).toISOString(),asOf);
+   const valid=row=>timestamp(row.sampled_at)!==null&&[row.avg_fps,row.min_fps,row.max_fps].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1000)&&Number.isSafeInteger(row.window_seconds);
+   const good=rows.filter(valid);
+   if(good.length){const latest=good[0],state=age(latest.sampled_at,PRESENCE_MAX_AGE);
+    fps=state.code==='fresh'?{available:true,...state,avgFps:latest.avg_fps,minFps:latest.min_fps,maxFps:latest.max_fps,windowSeconds:latest.window_seconds,history:good.slice().reverse().map(row=>({at:new Date(timestamp(row.sampled_at)).toISOString(),avgFps:row.avg_fps,minFps:row.min_fps}))}:{available:false,reason:state.code,...state};}
+  }catch{}
+  return {version:1,scope:'cached-admin-spectator',readAt:asOf,presence,health,fps,bodyDrops,marketplace,errors,combat};
  }
  return {read};
 }
