@@ -253,6 +253,11 @@ app.use('/api/website', (_req, res, next) => {
   next();
 }, require('./routes/websiteTeleportRoutes'));
 
+app.use('/api/website', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, require('./routes/websiteAuctionRoutes'));
+
 app.use('/api/website/territory-wars', (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
@@ -313,6 +318,7 @@ if (require.main === module) {
   backgroundTimers.push(startDinoStorageReconciler());
   backgroundTimers.push(startDinoStorageStaleSweeper());
   backgroundTimers.push(startDinoMarketplaceReconciler());
+  backgroundTimers.push(require('./services/auctionService').startAuctionSettler());
   backgroundTimers.push(startOfficialMarketplaceFulfillment());
   backgroundTimers.push(require('./services/arcadeDinoDelivery').start());
   backgroundTimers.push(startDiscordAutomation());
