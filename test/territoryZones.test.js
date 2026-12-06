@@ -3,9 +3,9 @@ const assert = require("node:assert/strict");
 const { catalog, archived, byKey, howToEdit } = require("../server/services/territoryZones");
 const { regionAnchor } = require("../server/services/territoryGeometry");
 
-test("South Plains and Swamp are active and the other two stay archived", () => {
+test("South Plains, West Rail, Highland and Forks Plains are active and the rest stay archived", () => {
   const zones = catalog();
-  assert.deepEqual(zones.map((zone) => zone.key), ["south-plains", "swamp"]);
+  assert.deepEqual(zones.map((zone) => zone.name), ["South Plains", "West Rail", "Highland", "Forks Plains"]);
   assert.equal(zones[0].name, "South Plains");
   assert.equal(zones[0].active, true);
   assert.match(howToEdit, /server\/data\/territoryZones.json|centerLat/);
@@ -18,14 +18,19 @@ test("South Plains and Swamp are active and the other two stay archived", () => 
   assert.equal(plains.geometry.source, "event-config");
   assert.equal(byKey("South Plains")?.key, "south-plains");
 
-  const swamp = byKey("swamp");
-  assert.equal(swamp.active, true);
-  assert.equal(swamp.centerLat, regionAnchor("Swamps").lat);
-  assert.ok(swamp.claimRadius < swamp.battlefieldRadius);
+  // Each active zone sits on its named Gateway region anchor.
+  for (const [key, region] of [["west-trail", "West Rail"], ["highland", "Highland"], ["forks-plains", "Forks Plains"]]) {
+    const zone = byKey(key);
+    assert.equal(zone.active, true);
+    assert.equal(byKey(region)?.key, key);
+    assert.equal(zone.centerLat, regionAnchor(region).lat);
+    assert.equal(zone.centerLong, regionAnchor(region).long);
+    assert.ok(zone.claimRadius < zone.battlefieldRadius);
+  }
 
   const stored = archived();
-  assert.deepEqual(stored.map((zone) => zone.key), ["west-trail", "delta-highlands"]);
-  assert.equal(stored.find((zone) => zone.key === "west-trail").centerLat, regionAnchor("West Rail").lat);
+  assert.deepEqual(stored.map((zone) => zone.key), ["delta-highlands", "swamp"]);
+  assert.equal(stored.find((zone) => zone.key === "swamp").centerLat, regionAnchor("Swamps").lat);
   for (const zone of stored) {
     assert.equal(zone.active, false);
     assert.match(zone.note, /archived for a later season/i);
