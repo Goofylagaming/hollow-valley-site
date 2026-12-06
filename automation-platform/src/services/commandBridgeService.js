@@ -14,6 +14,8 @@ const SOURCES = {
   admin_slay: 'AdminActions',
   self_slay: 'AdminActions',
   teleport_to: 'AdminActions',
+  private_message: 'AdminActions',
+  message_probe: 'AdminActions',
   skin_apply: 'SkinStudio',
   safelog_get: 'SafeLogRecovery',
   safelog_restore: 'SafeLogRecovery',

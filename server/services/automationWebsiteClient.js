@@ -418,6 +418,13 @@ function listMarketplaceCatalog({ supporterTier = null } = {}) {
   return call(`/marketplace/catalog${tier ? `?supporterTier=${tier}` : ''}`);
 }
 
+// Staff tools for private in-game messages (sent by the game mod, not RCON).
+function privateMessages(action, body = {}) {
+  if (action === 'state') return call('/private-messages');
+  if (!['test', 'probe'].includes(action)) throw new Error('Unknown private message action');
+  return call(`/private-messages/${action}`, { method: 'POST', body, timeoutMs: 15000 });
+}
+
 function dinoShopDeals(action, body = {}) {
   if (action === 'state') return call('/marketplace/deals');
   if (!['sale', 'end-sale', 'stock'].includes(action)) throw new Error('Unknown Dino Shop deals action');
@@ -1110,6 +1117,7 @@ module.exports = {
   cancelBounty,
   getPoints,
   dinoShopDeals,
+  privateMessages,
   pointsAction,
   getAdminRestoreState,
   buildAdminRestoreJson,

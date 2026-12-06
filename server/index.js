@@ -33,6 +33,7 @@ const dailyBonusRouter = require("./routes/dailybonus");
 const bodydropRouter = require("./routes/bodydrop");
 const selfSlayRouter = require("./routes/selfSlay");
 const teleportRouter = require("./routes/teleport");
+const privateMessagesRouter = require("./routes/privateMessages");
 const auctionsRouter = require("./routes/auctions");
 const bountiesRouter = require("./routes/bounties");
 const pointsRouter = require("./routes/points");
@@ -333,6 +334,7 @@ function createApp() {
   app.use("/api/bodydrop", bodydropRouter);
   app.use("/api/self-slay", selfSlayRouter);
   app.use("/api/teleport", teleportRouter);
+  app.use("/api/private-messages", privateMessagesRouter);
   app.use("/api/auctions", auctionsRouter);
   app.use("/api/bounties", bountiesRouter);
   app.use("/api/points", pointsRouter);

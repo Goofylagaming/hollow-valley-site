@@ -166,6 +166,11 @@ function rewardOnlinePlayers(players, { nowMs = Date.now(), expectedIntervalMs =
       } catch (error) {
         console.warn('[valley-points]', error.message);
       }
+      try {
+        require('./questsV2Service').grantDueCrates(steamId);
+      } catch (error) {
+        console.warn('[quest-streak-crate]', error.message);
+      }
     } catch (error) {
       try { db.exec('ROLLBACK'); } catch {}
       throw error;

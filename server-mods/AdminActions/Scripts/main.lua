@@ -1,15 +1,19 @@
--- AdminActions v007
+-- AdminActions v008
 -- Hollow Valley live player actions: admin slay, player self-slay (v006) and
 -- group teleport (v007).
 -- Slay remains the proven zero-health admin action.
 -- v005 adds SetSmited() before the proven zero-health Slay fallback.
 -- v006 adds the self_slay verb: the same zero-health path, no smite effect.
+-- v008 adds private_message: a private line in one player's chat box, or an
+-- on-screen notification, sent by the game itself (no remote console). The text
+-- arrives hex-encoded so quotes and commas survive the bridge. message_probe
+-- logs the candidate functions and their parameters for an in-game test.
 -- v007 adds the teleport_to verb: move the player's live dinosaur next to
 -- another connected player's live dinosaur. Eligibility (same website group,
 -- Valley Coin cost) is decided by the automation service before queueing.
 
 local MOD_NAME    = "AdminActions"
-local MOD_VERSION = "v007"
+local MOD_VERSION = "v008"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -489,6 +493,189 @@ local function cmdTeleportTo(steam, targetSteam)
     return false, "Teleport failed: no clear spot near your group member. You were not moved."
 end
 
+-- ---------- private messages (v008) ----------
+
+local MESSAGE_SENDER = "Hollow Valley"
+local CHAT_MODE_ADMIN = 2 -- EChatMode: Spatial=0, Global=1, Admin=2, Logging=3
+local MESSAGE_MAX_BYTES = 240
+local MESSAGE_ROUTES = {
+    chat = {"SendNewChatMessage"},
+    notify = {"ClientShowNotification"},
+    auto = {"SendNewChatMessage", "ClientShowNotification"},
+}
+local MESSAGE_PROBE_WORDS = {"chat", "message", "notif", "announce"}
+
+local function hexDecode(hex)
+    if type(hex) ~= "string" or #hex == 0 or #hex % 2 ~= 0 or #hex > MESSAGE_MAX_BYTES * 2 then return nil end
+    if not hex:match("^[0-9a-fA-F]+$") then return nil end
+    local text = hex:gsub("..", function(pair) return string.char(tonumber(pair, 16)) end)
+    text = text:gsub("[%z\1-\31\127]", " ")
+    return text
+end
+
+local function findClassFunction(obj, name)
+    local cls
+    pcall(function() cls = obj:GetClass() end)
+    local depth = 0
+    while cls ~= nil and depth < 16 do
+        local found
+        pcall(function()
+            cls:ForEachFunction(function(fn)
+                if safeObjectName(fn) == name then found = fn; return true end
+                return false
+            end)
+        end)
+        if found ~= nil then return found end
+        local super
+        pcall(function() super = cls:GetSuperStruct() end)
+        local addr
+        pcall(function() addr = super and super:GetAddress() end)
+        if super == nil or addr == nil or addr == 0 then return nil end
+        cls = super
+        depth = depth + 1
+    end
+    return nil
+end
+
+local function functionParams(fn)
+    local params = {}
+    pcall(function()
+        fn:ForEachProperty(function(prop)
+            local name = safeObjectName(prop) or ""
+            if name ~= "ReturnValue" then
+                params[#params + 1] = { name = name, kind = safePropertyTypeName(prop) }
+            end
+            return false
+        end)
+    end)
+    return params
+end
+
+local function describeParams(params)
+    local parts = {}
+    for _, p in ipairs(params) do parts[#parts + 1] = p.name .. ":" .. p.kind end
+    return table.concat(parts, ",")
+end
+
+-- The value for one parameter, judged by its name and type. Returns nil for
+-- anything unfamiliar so the caller refuses instead of guessing.
+local function messageParamValue(p, text)
+    local n = string.lower(p.name)
+    local k = p.kind
+    local isSender = n:find("sender", 1, true) ~= nil or n:find("name", 1, true) ~= nil
+    if k == "TextProperty" then
+        return FText(isSender and MESSAGE_SENDER or text)
+    elseif k == "StrProperty" then
+        if n:find("steam", 1, true) then return "0" end
+        return isSender and MESSAGE_SENDER or text
+    elseif k == "NameProperty" then
+        return FName(isSender and MESSAGE_SENDER or text)
+    elseif k == "BoolProperty" then
+        return n:find("admin", 1, true) ~= nil
+    elseif k == "ByteProperty" or k == "EnumProperty" then
+        if n:find("mode", 1, true) or n:find("chat", 1, true) then return CHAT_MODE_ADMIN end
+        return 0
+    elseif k == "FloatProperty" or k == "DoubleProperty" then
+        if n:find("dur", 1, true) or n:find("time", 1, true) then return 8.0 end
+        return 0.0
+    elseif k == "IntProperty" then
+        return 0
+    end
+    return nil
+end
+
+local function controllerForSteam(steam)
+    local gm = findGameMode()
+    if gm == nil then return nil, "Server not ready." end
+    local ctrl
+    pcall(function() ctrl = gm:GetControllerBySteamId(steam) end)
+    if ctrl == nil then return nil, "Player is not connected to the server." end
+    return ctrl, nil
+end
+
+local function tryMessageRoute(ctrl, fnName, text)
+    local fn = findClassFunction(ctrl, fnName)
+    if fn == nil then return false, fnName .. " not found" end
+    local params = functionParams(fn)
+    local args = {}
+    for i, p in ipairs(params) do
+        local value = messageParamValue(p, text)
+        if value == nil then
+            log(string.format("PrivateMessage refused %s: unfamiliar parameter %s (%s)", fnName, p.name, describeParams(params)))
+            return false, fnName .. " has an unfamiliar parameter"
+        end
+        args[i] = value
+    end
+    local unpackArgs = table.unpack or unpack
+    local ok, err = pcall(function() ctrl[fnName](ctrl, unpackArgs(args, 1, #params)) end)
+    if not ok then
+        log(string.format("PrivateMessage %s error=%s params=%s", fnName, tostring(err), describeParams(params)))
+        return false, fnName .. " call failed"
+    end
+    return true, fnName
+end
+
+local function cmdPrivateMessage(steam, hex, style)
+    if not validSteamId(steam) then return false, "invalid Steam ID" end
+    local text = hexDecode(hex)
+    if text == nil or not text:match("%S") then return false, "invalid message text" end
+    local routes = MESSAGE_ROUTES[style or "auto"]
+    if routes == nil then return false, "invalid message style" end
+    local ctrl, err = controllerForSteam(steam)
+    if ctrl == nil then return false, err end
+
+    local reasons = {}
+    for _, fnName in ipairs(routes) do
+        local ok, detail = tryMessageRoute(ctrl, fnName, text)
+        if ok then
+            log(string.format("PrivateMessage sent steam=%s route=%s bytes=%d", steam, detail, #text))
+            return true, "sent via " .. detail
+        end
+        reasons[#reasons + 1] = detail
+    end
+    return false, "Message not sent: " .. table.concat(reasons, "; ")
+end
+
+-- Logs every chat/message/notification function on the player's controller
+-- class chain with its parameters, and returns a short summary.
+local function cmdMessageProbe(steam)
+    if not validSteamId(steam) then return false, "invalid Steam ID" end
+    local ctrl, err = controllerForSteam(steam)
+    if ctrl == nil then return false, err end
+    local cls
+    pcall(function() cls = ctrl:GetClass() end)
+    local found, depth = {}, 0
+    while cls ~= nil and depth < 16 do
+        local className = safeObjectName(cls) or "?"
+        pcall(function()
+            cls:ForEachFunction(function(fn)
+                local name = safeObjectName(fn) or ""
+                local lower = string.lower(name)
+                for _, word in ipairs(MESSAGE_PROBE_WORDS) do
+                    if lower:find(word, 1, true) then
+                        local params = describeParams(functionParams(fn))
+                        local flags
+                        pcall(function() flags = fn:GetFunctionFlags() end)
+                        log(string.format("MessageProbe class=%s function=%s flags=%s params=%s", className, name, tostring(flags), params))
+                        found[#found + 1] = name .. "(" .. params .. ")"
+                        break
+                    end
+                end
+                return false
+            end)
+        end)
+        local super, addr
+        pcall(function() super = cls:GetSuperStruct() end)
+        pcall(function() addr = super and super:GetAddress() end)
+        if super == nil or addr == nil or addr == 0 then break end
+        cls = super
+        depth = depth + 1
+    end
+    local summary = table.concat(found, " | ")
+    if #summary > 900 then summary = summary:sub(1, 900) .. "..." end
+    return true, string.format("%d functions: %s", #found, summary)
+end
+
 local function handleCommand(steam, tokens)
     local verb = tokens[1] or ""
     if verb == "slay" then
@@ -497,6 +684,10 @@ local function handleCommand(steam, tokens)
         return cmdSlay(steam, { playerInitiated = true })
     elseif verb == "teleport_to" then
         return cmdTeleportTo(steam, tokens[2])
+    elseif verb == "private_message" then
+        return cmdPrivateMessage(steam, tokens[2], tokens[3])
+    elseif verb == "message_probe" then
+        return cmdMessageProbe(steam)
     elseif verb == "status" then
         return true, string.format("AdminActions %s | ready", MOD_VERSION)
     end
