@@ -5,9 +5,21 @@ const OFFICIAL_TIERS = Object.freeze([
   { key: '75', growth: 75, label: '75%', isPrime: true, priceMultiplier: 1.15, minimumPrice: MIN_PRIME_75_PRICE },
 ]);
 
+// Opt-in tiers, listed in DINO_SHOP_EXTRA_TIERS (for example "25,100").
+const EXTRA_TIERS = Object.freeze([
+  { key: '25', growth: 25, label: '25%', isPrime: false, priceMultiplier: 0.4 },
+  { key: '100', growth: 100, label: '100%', isPrime: false, priceMultiplier: 1.6 },
+]);
+const ALL_TIERS = Object.freeze([...OFFICIAL_TIERS, ...EXTRA_TIERS]);
+
+function activeTiers(env = process.env) {
+  const wanted = new Set(String(env.DINO_SHOP_EXTRA_TIERS || '').split(',').map((v) => v.trim()).filter(Boolean));
+  return [...OFFICIAL_TIERS, ...EXTRA_TIERS.filter((tier) => wanted.has(tier.key))];
+}
+
 function tierPolicyForItem(item) {
   const tierKey = String(item?.payload?.growthTier || '').trim();
-  return OFFICIAL_TIERS.find((tier) => tier.key === tierKey) || null;
+  return ALL_TIERS.find((tier) => tier.key === tierKey) || null;
 }
 
 function assertOfficialDinoSalePolicy(item) {
@@ -32,8 +44,8 @@ function assertOfficialDinoSalePolicy(item) {
 
   if (Boolean(item.payload?.isPrime) !== tier.isPrime) {
     const error = new Error(tier.isPrime
-      ? 'Official 75% dinosaurs must include Prime'
-      : 'Official 49% dinosaurs cannot include Prime');
+      ? `Official ${tier.label} dinosaurs must include Prime`
+      : `Official ${tier.label} dinosaurs cannot include Prime`);
     error.code = 'CATALOG_ITEM_UNAVAILABLE';
     throw error;
   }
@@ -50,6 +62,9 @@ function assertOfficialDinoSalePolicy(item) {
 module.exports = {
   MIN_PRIME_75_PRICE,
   OFFICIAL_TIERS,
+  EXTRA_TIERS,
+  ALL_TIERS,
+  activeTiers,
   tierPolicyForItem,
   assertOfficialDinoSalePolicy,
 };
