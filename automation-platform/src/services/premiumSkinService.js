@@ -63,13 +63,17 @@ function card(entry, preset, steamId, admin = false) {
     ...(admin ? { skin: preset.skin, version: draftVersion(preset), verificationNote: entry.verification_note, verifiedAt: entry.verified_at, publishedAt: entry.published_at } : {}),
   };
 }
-function listCatalog(steamId = null, { admin = false } = {}) {
+function listCatalog(steamId = null, { admin = false, supporterTier = null } = {}) {
   const steam = steamId ? store.validateSteamId(steamId) : null;
   const rows = store.db.prepare(`SELECT * FROM economy_membership_skin_catalog ${admin ? '' : "WHERE state = 'published'"} ORDER BY created_at DESC, id ASC`).all();
   const catalogue = rows.map((entry) => ({ entry, preset: store.getSkinPreset(entry.preset_id) }))
     .filter(({preset}) => preset?.active)
     .map(({entry,preset}) => card(entry, preset, steam, admin));
-  return { enabled: enabled() && skins.systemEnabled(), skins: catalogue, publishedCount: catalogue.filter((item) => item.published).length };
+  // Supporter perk: published premium skins can be worn while subscribed.
+  const memberWear = require('./supporterPerksService').canWearPremium(supporterTier);
+  const marked = catalogue.map((item) => ({ ...item, memberWear: memberWear && item.published && !item.owned }));
+  return { enabled: enabled() && skins.systemEnabled(), skins: marked, publishedCount: catalogue.filter((item) => item.published).length,
+    memberWearEnabled: require('./supporterPerksService').premiumWearEnabled() };
 }
 function createDraft({ ownerSteamId, species = 'Universal', name, description = '', skin, collection = 'valley-premium', sourceKey = null }) {
   const owner = store.validateSteamId(ownerSteamId);
