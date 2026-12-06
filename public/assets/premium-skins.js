@@ -21,13 +21,15 @@
     if(me.loggedIn){
       if(readOnly)status='This preview lets you browse the collection. Skin claims and collection changes are disabled here.';
       else if(!catalog.enabled || !monthly?.enabled)status='Monthly skin choices are being prepared. Check My Membership for your current benefits.';
-      else if(!monthly.periodEnd)status='A verified paid membership period is needed before choosing a monthly skin.';
+      else if(!monthly.periodEnd)status='Premium skins are a supporter perk: supporters choose new skins every paid month, and every skin they claim stays theirs. Become a supporter to unlock them.';
       else status=`${Number(monthly.remaining)||0} of ${Number(monthly.allowance)||0} skin choices available this paid period. Claimed skins stay yours.`;
       if(monthly?.bonusTokens)status+=' Bonus premium skin tokens: '+monthly.bonusTokens+'.';
       if(monthly?.claimError)status+=' A previous claim needs another attempt; retry it below.';
     }
     const missingPending=(monthly?.claims||[]).filter((claim)=>['pending','reserved'].includes(claim.status) && !catalog.skins.some((skin)=>skin.id===claim.skinId));
-    el('premium-membership-status').innerHTML=`${esc(status)} <a href="/supporter#membership-rewards">My Membership →</a>${missingPending.map((claim)=>`<div class="premium-card-actions"><button class="small-button" data-premium-claim="${esc(claim.skinId)}" ${readOnly?'disabled':''}>Retry pending skin claim</button></div>`).join('')}`;
+    const membershipLink=me.loggedIn && catalog.enabled && monthly?.enabled && !monthly.periodEnd
+      ? '<a href="/supporter">Become a supporter →</a>' : '<a href="/supporter#membership-rewards">My Membership →</a>';
+    el('premium-membership-status').innerHTML=`${esc(status)} ${membershipLink}${missingPending.map((claim)=>`<div class="premium-card-actions"><button class="small-button" data-premium-claim="${esc(claim.skinId)}" ${readOnly?'disabled':''}>Retry pending skin claim</button></div>`).join('')}`;
     el('premium-admin').hidden=!Boolean(me.user?.is_admin);
     if(me.user?.is_admin){
       el('premium-admin-grid').innerHTML=adminCatalog.skins.length?adminCatalog.skins.map((skin)=>card(skin,true)).join(''):'<div class="premium-empty"><strong>No premium drafts yet.</strong>Prepare the starter palettes or clone one of your saved Studio designs.</div>';
