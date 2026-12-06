@@ -1,0 +1,17 @@
+/* Valley Auctions page. Builds on the shared panel, storage-card and summary-tile styles. */
+.auction-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 18px 0; }
+.auction-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }
+.auction-card h3 { margin: 4px 0; }
+.auction-card.is-leading { outline: 2px solid var(--green, #6fbf73); }
+.auction-card .stat-row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.auction-time { font-variant-numeric: tabular-nums; opacity: .85; }
+.auction-flags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.auction-flag { font-size: .78rem; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, .08); }
+.auction-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; margin-top: 12px; }
+.auction-form label { display: grid; gap: 6px; font-size: .9rem; }
+.auction-form input, .auction-form select { width: 100%; }
+.auction-small, .auction-rules { font-size: .9rem; opacity: .85; }
+.auction-subhead { margin: 18px 0 0; font-size: 1rem; }
+.auction-empty { margin: 8px 0; }
+.auction-note { margin-top: 18px; }
+.auction-staff-list { margin-top: 16px; display: grid; gap: 8px; }
