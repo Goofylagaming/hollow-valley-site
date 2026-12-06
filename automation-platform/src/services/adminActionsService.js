@@ -44,8 +44,20 @@ function slayPlayer({ steamId }) {
   });
 }
 
+// Player-initiated slay of the player's own dinosaur. Eligibility is checked
+// by selfSlayService before this is called.
+function selfSlayPlayer({ steamId }) {
+  return runImmediateCommand({
+    verb: 'self_slay',
+    steamId: validateSteamId(steamId),
+    tokens: [],
+    timeoutMs: 7000,
+  });
+}
+
 module.exports = {
   validateSteamId,
   runImmediateCommand,
   slayPlayer,
+  selfSlayPlayer,
 };
