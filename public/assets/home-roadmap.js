@@ -3,7 +3,7 @@
   // Update this release register whenever a roadmap item ships. Dates are the
   // verified production release date in Brisbane, never the date of a draft.
   const releases = {
-    1: { status: 'building', note: "Expanded reputation and earned profile titles are being worked on. The selected-title and leaderboard controls have passed development checks; broader reputation, Discord and overlay display are not released." },
+    1: { status: 'building', note: "Expanded reputation and earned profile titles are being worked on. The selected-title and leaderboard controls have passed development checks. Showing the selected title as a matching Discord role is built behind a switch that is off. Broader reputation and overlay display are not released." },
     2: { status: 'building', note: "Expanded achievement badges are being worked on, including observed Prime, combat, nesting, life milestones and verified Territory captures. Review controls are tested in development. The new badge rollout is not live." },
     3: { status: 'building', note: "New daily and weekly challenge tracking and player controls are developed and tested. A smaller quest set with bigger rewards, a daily streak that survives one missed day, and private in-game quest messages are built but switched off; the messages need an in-game test. Location verification, event evidence and reward rules still need release checks. Existing quests remain available." },
     4: { status: 'building', note: "A free season track, progress tracking, enrollment and staff planning tools are developed and tested. Season dates, rewards and release checks remain unfinished. No live season or season reward collection has started." },
