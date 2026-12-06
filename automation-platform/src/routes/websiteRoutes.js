@@ -654,6 +654,7 @@ router.post('/skins/from-stored', async (req, res) => {
       slot: req.body?.slot,
       name: req.body?.name,
       idempotencyKey: req.body?.idempotencyKey,
+      supporterTier: req.body?.supporterTier || null,
     }), (value) => ({
       presetId: value.preset?.id || null,
       species: value.preset?.species || null,
@@ -766,6 +767,7 @@ router.post('/skins/:presetId/buy', async (req, res) => {
       steamId,
       presetId: req.params.presetId,
       idempotencyKey: req.body?.idempotencyKey,
+      supporterTier: req.body?.supporterTier || null,
     }), (value) => ({
       presetId: value.preset?.id || null,
       duplicate: Boolean(value.duplicate),
@@ -846,6 +848,7 @@ router.post('/skins/:presetId/wear', async (req, res) => {
     }, async () => skinWear.wearPreset({
       steamId,
       presetId: req.params.presetId,
+      supporterTier: req.body?.supporterTier || null,
     }), (value) => ({
       presetId: value.preset?.id || null,
       requestId: value.requestId || null,
@@ -890,6 +893,7 @@ router.post('/skins/:presetId/apply', async (req, res) => {
       steamId,
       slot: req.body?.slot,
       presetId: req.params.presetId,
+      supporterTier: req.body?.supporterTier || null,
     }), (value) => ({
       presetId: value.preset?.id || null,
       slot: value.slot,

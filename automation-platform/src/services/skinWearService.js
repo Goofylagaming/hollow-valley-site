@@ -176,14 +176,14 @@ async function resetFailedWear(steamId) {
   return getWearState(steamId);
 }
 
-async function wearPreset({ steamId, presetId }) {
+async function wearPreset({ steamId, presetId, supporterTier = null }) {
   if (!skinPresets.liveWearEnabled()) {
     const error = new Error('Live skin wearing is disabled');
     error.code = 'SKIN_LIVE_WEAR_DISABLED';
     throw error;
   }
 
-  const preset = skinPresets.getPresetForPlayer(steamId, presetId);
+  const preset = skinPresets.getPresetForPlayer(steamId, presetId, { supporterTier });
   let targetSpecies = null;
   let activeCharacter = null;
   let snapshot = null;

@@ -16,6 +16,7 @@
 // Off unless AUCTIONS_ENABLED=true. Settlement runs on a timer.
 
 const { randomUUID } = require('node:crypto');
+const perks = require('./supporterPerksService');
 const store = require('./economyStore');
 const files = require('./parkedDinoFileService');
 const audit = require('./auditService');
@@ -207,16 +208,16 @@ function publicAuction(row, { viewerSteamId = null, now = Date.now() } = {}) {
   };
 }
 
-function state(viewerSteamId = null, { env = process.env } = {}) {
+function state(viewerSteamId = null, { env = process.env, supporterTier = null } = {}) {
   const cfg = config(env);
   const viewer = viewerSteamId ? validateSteamId(viewerSteamId) : null;
   return {
     enabled: cfg.enabled,
     durationMinutes: Math.round(cfg.durationSeconds / 60),
     antiSnipeSeconds: cfg.antiSnipeSeconds,
-    feePercent: cfg.feePercent,
+    feePercent: perks.auctionFeePercent(cfg.feePercent, supporterTier, env),
     minIncrementPercent: cfg.minIncrementPercent,
-    maxOpenPerSeller: cfg.maxOpenPerSeller,
+    maxOpenPerSeller: perks.auctionSlots(cfg.maxOpenPerSeller, supporterTier, env),
     balance: viewer ? Number(store.getWallet(viewer, { limit: 1 }).balance || 0) : null,
   };
 }
@@ -342,7 +343,7 @@ function auctionSlot(auctionId) {
 
 async function createAuction({
   sellerSteamId, itemType, slot = null, presetId = null, startPrice, buyNowPrice = null, reservePrice = null,
-  idempotencyKey, staff = false, sellerName = null, now = Date.now(), env = process.env,
+  idempotencyKey, staff = false, sellerName = null, supporterTier = null, now = Date.now(), env = process.env,
 }) {
   assertEnabled(env);
   const callStartedMs = Date.now();
@@ -366,8 +367,10 @@ async function createAuction({
     const open = db.prepare(`
       SELECT COUNT(*) AS n FROM economy_auctions WHERE seller_steam_id = ? AND status IN (${OPEN_STATUSES.map(() => '?').join(',')})
     `).get(seller, ...OPEN_STATUSES).n;
-    if (open >= cfg.maxOpenPerSeller) {
-      throw fail(409, 'AUCTION_LIMIT', `You can run up to ${cfg.maxOpenPerSeller} auctions at once.`);
+    // Supporter perk: extra listing slots.
+    const maxOpen = perks.auctionSlots(cfg.maxOpenPerSeller, supporterTier, env);
+    if (open >= maxOpen) {
+      throw fail(409, 'AUCTION_LIMIT', `You can run up to ${maxOpen} auctions at once.`);
     }
   }
 
@@ -380,7 +383,7 @@ async function createAuction({
        reserve_price, fee_percent, status, starts_at, ends_at, idempotency_key)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(id, seller, staff ? 1 : 0, itemType, ref, hold, JSON.stringify(snapshot), start, buyNow, reserve,
-    staff ? 0 : cfg.feePercent, status, startsAt, endsAt, key);
+    staff ? 0 : perks.auctionFeePercent(cfg.feePercent, supporterTier, env), status, startsAt, endsAt, key);
 
   const uniqueGuard = (error) => {
     if (/unique constraint/i.test(String(error.message))) {

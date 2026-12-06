@@ -19,6 +19,23 @@ const FRAMES = Object.freeze([
   ...MILESTONES.map(m => Object.freeze({ id: m.frameId, label: m.title, months: m.months, permanent: true })),
 ]);
 
+// Supporter name colours (SUPPORTER_NAME_COLOURS_ENABLED=1): a colour for the
+// player's name on leaderboards and their profile while their membership is
+// active. Higher tiers can also pick the lower tiers' colours.
+const NAME_COLORS = Object.freeze([
+  Object.freeze({ id: "default", label: "Standard", color: null }),
+  Object.freeze({ id: "fern", label: "Fern", color: "#7bd88f", tier: "supporter" }),
+  Object.freeze({ id: "moss", label: "Moss", color: "#b5e35a", tier: "supporter" }),
+  Object.freeze({ id: "river", label: "River", color: "#6cb8ff", tier: "guardian" }),
+  Object.freeze({ id: "lagoon", label: "Lagoon", color: "#3fd6c6", tier: "guardian" }),
+  Object.freeze({ id: "gold", label: "Valley Gold", color: "#f5c242", tier: "legend" }),
+  Object.freeze({ id: "ember", label: "Ember", color: "#ff9a4d", tier: "legend" }),
+]);
+
+function nameColoursEnabled(env = process.env) {
+  return /^(1|true|yes)$/i.test(String(env.SUPPORTER_NAME_COLOURS_ENABLED || "").trim());
+}
+
 class MembershipError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
 }
@@ -270,8 +287,22 @@ function currentPeriod(userId, { env = process.env, now = Date.now() } = {}) {
     ORDER BY p.period_start DESC LIMIT 1`).get(userId, status.stripe_subscription_id, now, now) || null;
 }
 
-function appearanceFor(userId, active, { now = Date.now() } = {}) {
+function ensureNameColorColumn() {
+  const columns = db.prepare("PRAGMA table_info(membership_appearance)").all().map(column => column.name);
+  if (!columns.includes("name_color")) db.exec("ALTER TABLE membership_appearance ADD COLUMN name_color TEXT");
+}
+
+function nameColorsFor(active, env = process.env) {
+  const rank = active.entitled ? BENEFITS[active.tier].monthlySkinChoices : 0;
+  return NAME_COLORS.map(entry => ({
+    ...entry,
+    available: entry.id === "default" || (nameColoursEnabled(env) && rank >= BENEFITS[entry.tier].monthlySkinChoices),
+  }));
+}
+
+function appearanceFor(userId, active, { now = Date.now(), env = process.env } = {}) {
   ensureSchema();
+  ensureNameColorColumn();
   const earned = db.prepare("SELECT * FROM membership_loyalty_rewards WHERE user_id = ?").all(userId);
   const months = new Set(earned.map(row => row.months));
   const rank = active.entitled ? BENEFITS[active.tier].monthlySkinChoices : 0;
@@ -282,10 +313,14 @@ function appearanceFor(userId, active, { now = Date.now() } = {}) {
   }));
   const selected = db.prepare("SELECT * FROM membership_appearance WHERE user_id = ?").get(userId);
   const frameId = frames.find(frame => frame.id === selected?.frame_id && frame.available)?.id || "none";
+  const nameColors = nameColorsFor(active, env);
+  const nameColor = nameColors.find(entry => entry.id === selected?.name_color && entry.available) || nameColors[0];
   return {
     badgeVisible: selected?.badge_visible !== 0,
     badge: active.entitled ? { id: active.tier, label: active.tierLabel } : null,
     frameId, selectedFrameId: frameId, frames,
+    nameColorsEnabled: nameColoursEnabled(env),
+    nameColorId: nameColor.id, nameColor: nameColor.color, nameColors,
   };
 }
 
@@ -338,7 +373,7 @@ function rewardSummary(user, { env = process.env, now = Date.now() } = {}) {
   return {
     enabled: true, tier: active.tier, tierLabel: active.tierLabel,
     entitled: active.entitled, benefitsUntil: active.expiresAt,
-    appearance: appearanceFor(user.id, active, { now }),
+    appearance: appearanceFor(user.id, active, { now, env }),
     monthly: {
       enabled: Boolean(period), allowance: period?.allowance || 0, used: periodClaims.length,
       remaining: Math.max(0, (period?.allowance || 0) - periodClaims.length),
@@ -366,10 +401,42 @@ function updateAppearance(user, input, options = {}) {
   if (!summary.appearance.frames.some(frame => frame.id === input.frameId && frame.available)) {
     throw new MembershipError(403, "FRAME_NOT_OWNED", "This profile frame is not available to your account.");
   }
-  db.prepare(`INSERT INTO membership_appearance(user_id, frame_id, badge_visible) VALUES (?, ?, ?)
-    ON CONFLICT(user_id) DO UPDATE SET frame_id = excluded.frame_id, badge_visible = excluded.badge_visible, updated_at = datetime('now')`)
-    .run(user.id, input.frameId, input.badgeVisible ? 1 : 0);
+  // nameColorId is optional so older pages that only send a frame keep the
+  // colour already chosen.
+  let nameColorId = summary.appearance.nameColorId;
+  if (input.nameColorId !== undefined) {
+    if (typeof input.nameColorId !== "string" ||
+        !summary.appearance.nameColors.some(entry => entry.id === input.nameColorId && entry.available)) {
+      throw new MembershipError(403, "NAME_COLOR_NOT_OWNED", "This name colour is not available to your account.");
+    }
+    nameColorId = input.nameColorId;
+  }
+  db.prepare(`INSERT INTO membership_appearance(user_id, frame_id, badge_visible, name_color) VALUES (?, ?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET frame_id = excluded.frame_id, badge_visible = excluded.badge_visible,
+      name_color = excluded.name_color, updated_at = datetime('now')`)
+    .run(user.id, input.frameId, input.badgeVisible ? 1 : 0, nameColorId === "default" ? null : nameColorId);
   return rewardSummary(user, options);
+}
+
+// Public supporter look for a set of Steam IDs (leaderboards): the badge and
+// name colour of players whose membership is active and who show their badge.
+// Players who hide their badge, or whose membership has ended, get nothing.
+function publicDisplay(steamIds, { env = process.env, now = Date.now() } = {}) {
+  const result = {};
+  if (!enabled(env)) return result;
+  const ids = [...new Set((steamIds || []).map(String).filter(id => /^\d{17}$/.test(id)))].slice(0, 500);
+  if (!ids.length) return result;
+  ensureSchema();
+  ensureNameColorColumn();
+  const users = db.prepare(`SELECT id, steam_id FROM users WHERE steam_id IN (${ids.map(() => "?").join(",")})`).all(...ids);
+  for (const user of users) {
+    const active = entitlement(getSupporterStatus(user.id), { env, now });
+    if (!active.entitled) continue;
+    const look = appearanceFor(user.id, active, { now, env });
+    if (!look.badgeVisible) continue;
+    result[user.steam_id] = { badge: active.tierLabel, nameColor: look.nameColorsEnabled ? look.nameColor : null };
+  }
+  return result;
 }
 
 function finishSkinClaim(claim,state) {
@@ -452,6 +519,6 @@ async function claimSkin(user, skinId, { env = process.env, now = Date.now(), cl
   }
 }
 
-module.exports = { BENEFITS, MILESTONES, FRAMES, MembershipError, ensureSchema, enabled, entitlement,
+module.exports = { BENEFITS, MILESTONES, FRAMES, NAME_COLORS, publicDisplay, MembershipError, ensureSchema, enabled, entitlement,
   invoiceSubscriptionId, recordPaidInvoice, processRewardEvent, paidMonths, awardLoyalty,
   currentPeriod, rewardSummary, updateAppearance, claimSkin, revokeInvoice };

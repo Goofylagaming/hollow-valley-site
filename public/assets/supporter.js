@@ -207,9 +207,26 @@ async function syncDiscordAccount(status = currentStatus) {
   renderAccountStatus(currentMe, discordSyncState);
 }
 
+// Extra perks per tier, listed only when they are switched on.
+function perkList(key, perks) {
+  if (!perks) return "";
+  const items = [];
+  const tier = perks.byTier?.[key];
+  const shop = Number(perks.dinoShopDiscountPercent?.[key]);
+  if (perks.enabled && tier) {
+    if (Number(tier.discountPercent) > 0) items.push(`${Number(tier.discountPercent)}% off teleports, skin purchases and Skin Studio saves`);
+    if (Number(tier.extraAuctionSlots) > 0) items.push(`${Number(tier.extraAuctionSlots)} extra auction slot${Number(tier.extraAuctionSlots) === 1 ? "" : "s"}`);
+    if (Number(tier.auctionFeeCut) > 0) items.push(`${Number(tier.auctionFeeCut)}% lower auction seller fee`);
+  }
+  if (Number.isFinite(shop) && shop > 0) items.push(`${shop}% off the Dino Shop`);
+  if (perks.premiumWear) items.push("Wear premium skins free while subscribed");
+  if (perks.nameColours) items.push("Supporter name colour on leaderboards");
+  return items.length ? `<ul class="section-intro">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : "";
+}
+
 async function loadTiers(status = currentStatus) {
   const grid = document.getElementById("tier-grid");
-  const { tiers, monthlyCoinBonuses, checkoutConfigured } = await api("/api/supporter/tiers");
+  const { tiers, monthlyCoinBonuses, checkoutConfigured, perks } = await api("/api/supporter/tiers");
   const managing = activeManagedSubscription(status);
   const renewalChoice = document.getElementById("membership-renewal-choice");
   if (renewalChoice) renewalChoice.hidden = managing;
@@ -247,6 +264,7 @@ async function loadTiers(status = currentStatus) {
         <p class="price">A$${tier.priceAud.toFixed(2)} / month</p>
         ${bonus}
         <p class="section-intro">×${Number(tier.multiplier || 1)} on eligible Valley Coin rewards</p>
+        ${perkList(key, perks)}
         <button
           class="small-button"
           data-tier="${key}"

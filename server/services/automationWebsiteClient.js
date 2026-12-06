@@ -190,14 +190,24 @@ function requestSelfSlay({ steamId, supporter = false }) {
   });
 }
 
-function getTeleportState(steamId) {
-  return call(`/teleport/${encodeURIComponent(validateSteamId(steamId))}`);
+// Supporter tiers are only ever read from the signed-in account by the
+// website routes; anything else is dropped here.
+function tierQuery(supporterTier, joiner = '?') {
+  return SUPPORTER_TIERS.has(supporterTier) ? `${joiner}supporterTier=${supporterTier}` : '';
+}
+function tierValue(supporterTier) {
+  return SUPPORTER_TIERS.has(supporterTier) ? supporterTier : null;
 }
 
-function requestTeleport({ steamId, targetSteamId, groupId = null, payWith = 'coins' }) {
+function getTeleportState(steamId, { supporterTier = null } = {}) {
+  return call(`/teleport/${encodeURIComponent(validateSteamId(steamId))}${tierQuery(supporterTier)}`);
+}
+
+function requestTeleport({ steamId, targetSteamId, groupId = null, payWith = 'coins', supporterTier = null }) {
   return call('/teleport', {
     method: 'POST',
     body: {
+      supporterTier: tierValue(supporterTier),
       steamId: validateSteamId(steamId),
       targetSteamId: validateSteamId(targetSteamId),
       groupId: groupId == null ? null : String(groupId),
@@ -217,8 +227,8 @@ function auctionPath(id) {
   return encodeURIComponent(value);
 }
 
-function listAuctions(viewerSteamId = null) {
-  const query = viewerSteamId ? `?viewer=${encodeURIComponent(validateSteamId(viewerSteamId))}` : '';
+function listAuctions(viewerSteamId = null, { supporterTier = null } = {}) {
+  const query = viewerSteamId ? `?viewer=${encodeURIComponent(validateSteamId(viewerSteamId))}${tierQuery(supporterTier, '&')}` : '';
   return call(`/auctions${query}`);
 }
 
@@ -242,7 +252,7 @@ function getAuction(id, viewerSteamId = null) {
 function createAuction(body) {
   return call('/auctions', {
     method: 'POST',
-    body: { ...body, steamId: validateSteamId(body.steamId) },
+    body: { ...body, supporterTier: tierValue(body.supporterTier), steamId: validateSteamId(body.steamId) },
     timeoutMs: 20000,
   });
 }
@@ -418,6 +428,10 @@ function listMarketplaceCatalog({ supporterTier = null } = {}) {
   return call(`/marketplace/catalog${tier ? `?supporterTier=${tier}` : ''}`);
 }
 
+function supporterPerks() {
+  return call('/supporter-perks');
+}
+
 // Staff tools for private in-game messages (sent by the game mod, not RCON).
 function privateMessages(action, body = {}) {
   if (action === 'state') return call('/private-messages');
@@ -552,7 +566,7 @@ function listSkinPresets(steamId, species = null) {
   return call(`/skins/${encodeURIComponent(id)}${query}`);
 }
 
-function createSkinPresetFromStored({ steamId, slot, name, idempotencyKey }) {
+function createSkinPresetFromStored({ steamId, slot, name, idempotencyKey, supporterTier = null }) {
   const selectedSlot = String(slot || '').trim();
   const presetName = String(name || '').trim();
   const key = String(idempotencyKey || '').trim();
@@ -561,18 +575,18 @@ function createSkinPresetFromStored({ steamId, slot, name, idempotencyKey }) {
   if (!/^[A-Za-z0-9:_-]{8,160}$/.test(key)) throw new Error('Invalid idempotency key');
   return call('/skins/from-stored', {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId), slot: selectedSlot, name: presetName, idempotencyKey: key },
+    body: { steamId: validateSteamId(steamId), slot: selectedSlot, name: presetName, idempotencyKey: key, supporterTier: tierValue(supporterTier) },
   });
 }
 
-function applySkinPreset({ steamId, slot, presetId }) {
+function applySkinPreset({ steamId, slot, presetId, supporterTier = null }) {
   const selectedSlot = String(slot || '').trim();
   const id = String(presetId || '').trim();
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(selectedSlot)) throw new Error('Invalid DinoStorage slot');
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) throw new Error('Invalid skin preset ID');
   return call(`/skins/${encodeURIComponent(id)}/apply`, {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId), slot: selectedSlot },
+    body: { steamId: validateSteamId(steamId), slot: selectedSlot, supporterTier: tierValue(supporterTier) },
   });
 }
 
@@ -617,14 +631,14 @@ function getSharedSkin(shareCode) {
   return call(`/skins/share/${encodeURIComponent(code)}`);
 }
 
-function buySkin({ steamId, presetId, idempotencyKey }) {
+function buySkin({ steamId, presetId, idempotencyKey, supporterTier = null }) {
   const id = String(presetId || '').trim();
   const key = String(idempotencyKey || '').trim();
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) throw new Error('Invalid skin preset ID');
   if (!/^[A-Za-z0-9:_-]{8,160}$/.test(key)) throw new Error('Invalid idempotency key');
   return call(`/skins/${encodeURIComponent(id)}/buy`, {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId), idempotencyKey: key },
+    body: { steamId: validateSteamId(steamId), idempotencyKey: key, supporterTier: tierValue(supporterTier) },
   });
 }
 
@@ -646,12 +660,12 @@ function deleteSkin({ steamId, presetId }) {
   });
 }
 
-function wearSkin({ steamId, presetId }) {
+function wearSkin({ steamId, presetId, supporterTier = null }) {
   const id = String(presetId || '').trim();
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) throw new Error('Invalid skin preset ID');
   return call(`/skins/${encodeURIComponent(id)}/wear`, {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId) },
+    body: { steamId: validateSteamId(steamId), supporterTier: tierValue(supporterTier) },
   });
 }
 
@@ -1117,6 +1131,7 @@ module.exports = {
   cancelBounty,
   getPoints,
   dinoShopDeals,
+  supporterPerks,
   privateMessages,
   pointsAction,
   getAdminRestoreState,
