@@ -5,205 +5,251 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>Console | Hollow Valley</title>
-  <link rel="stylesheet" href="/assets/console.css?v=2">
+  <link rel="stylesheet" href="/assets/console.css?v=4">
 </head>
 <body>
-  <div class="hvc">
-    <aside class="hvc-side" id="hvc-side">
-      <a class="hvc-brand" href="/console">
-        <span class="hvc-mark">HV</span>
-        <span><b>HOLLOW VALLEY</b><small>OWNER CONSOLE</small></span>
-      </a>
-      <nav class="hvc-nav" id="hvc-nav" aria-label="Console sections"></nav>
-      <a class="hvc-exit" href="/">← Back to site</a>
+  <header class="top" id="top">
+    <button type="button" class="icon-btn menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <a class="brand" href="#overview"><span class="mark">HV</span><b>Hollow Valley</b></a>
+    <span class="top-sep"></span>
+    <span class="server-name" id="server-name">Hollow Valley</span>
+    <span class="count-pill" id="count-pill" title="Players online"><i></i><span id="count-pill-n">–</span></span>
+    <span class="top-page" id="top-page">Overview</span>
+    <div class="top-right">
+      <button type="button" class="search" id="search-open">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span>Find a page or action</span><kbd>Ctrl K</kbd>
+      </button>
+      <button type="button" class="icon-btn" id="refresh-btn" title="Refresh" aria-label="Refresh">
+        <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+      </button>
+      <span class="avatar" title="Owner">O</span>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="nav" id="nav" aria-label="Sections"></aside>
+    <aside class="subnav" id="subnav">
+      <div class="subnav-head"><b id="subnav-title">Overview</b><small id="subnav-count">1 page</small></div>
+      <label class="filter"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="subnav-filter" placeholder="Filter pages"><kbd>/</kbd></label>
+      <ul class="subnav-list" id="subnav-list"></ul>
     </aside>
 
-    <div class="hvc-main">
-      <header class="hvc-top">
-        <button type="button" class="hvc-menu" id="hvc-menu" aria-controls="hvc-side" aria-expanded="false">☰</button>
-        <h1 id="hvc-title">Overview</h1>
-        <div class="hvc-pills">
-          <span class="hvc-pill" id="hvc-pill-server"><i></i><span>Server: checking…</span></span>
-          <span class="hvc-pill" id="hvc-pill-players"><i></i><span>Players: —</span></span>
-          <span class="hvc-pill" id="hvc-pill-agent"><i></i><span>VPS agent: checking…</span></span>
-        </div>
-        <a class="hvc-open" id="hvc-open" href="#" target="_blank" rel="noopener" hidden>Open full page ↗</a>
-      </header>
-
-      <section class="hvc-view" id="hvc-overview">
-        <div class="hvc-kpis">
-          <div class="hvc-kpi"><small>ISLE SERVER</small><b id="ov-server">—</b><span id="ov-server-detail">—</span></div>
-          <div class="hvc-kpi"><small>PLAYERS ONLINE</small><b id="ov-players">—</b><span id="ov-players-detail">—</span></div>
-          <div class="hvc-kpi"><small>UPTIME</small><b id="ov-uptime">—</b><span id="ov-uptime-detail">Game process start</span></div>
-          <div class="hvc-kpi"><small>VPS AGENT</small><b id="ov-agent">—</b><span id="ov-agent-detail">—</span></div>
+    <main class="content" id="content">
+      <!-- OVERVIEW -->
+      <section class="view" id="v-overview">
+        <div class="page-head"><h1 id="ov-name">Hollow Valley</h1><span class="chip">Evrima</span></div>
+        <p class="banner" data-banner hidden></p>
+        <div class="status3">
+          <div class="scard"><span class="sicon"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 11v3M5.5 12.5h3M15 12h.01M18 13.5h.01"/></svg></span><div><b><i class="dot" id="ov-game-dot"></i><span id="ov-game">Game</span></b><small id="ov-game-sub">Checking…</small></div></div>
+          <div class="scard"><span class="sicon"><svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M2 13v2M22 13v2"/></svg></span><div><b><i class="dot" id="ov-agent-dot"></i><span id="ov-agent">VPS agent</span></b><small id="ov-agent-sub">Checking…</small></div></div>
+          <div class="scard"><span class="sicon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><div><b><i class="dot ok"></i><span>Website online</span></b><small id="ov-site-sub">You're signed in as owner</small></div></div>
         </div>
 
-        <div class="hvc-grid">
-          <section class="hvc-card">
-            <div class="hvc-card-head"><h2>Online now</h2><a href="#players" data-go="players">Live players →</a></div>
-            <div class="hvc-table-wrap">
-              <table class="hvc-table">
-                <thead><tr><th>Player</th><th>Dinosaur</th><th>Growth</th><th>Session</th></tr></thead>
-                <tbody id="ov-player-rows"><tr><td colspan="4">Loading…</td></tr></tbody>
-              </table>
-            </div>
-          </section>
+        <section class="card">
+          <div class="card-head"><h2>Server console</h2><button type="button" class="btn sm" data-go="controls">All controls</button></div>
+          <pre class="term" id="ov-term">Nothing to show yet</pre>
+          <form class="send-row" id="ov-announce-form">
+            <input id="ov-announce" maxlength="200" placeholder="Message everyone in game" autocomplete="off">
+            <button type="submit" class="btn">Send</button>
+          </form>
+        </section>
 
-          <section class="hvc-card">
-            <div class="hvc-card-head"><h2>Scheduled tasks</h2><a href="#server" data-go="server">Server management →</a></div>
-            <ul class="hvc-tasks" id="ov-tasks"><li>Loading…</li></ul>
-          </section>
+        <div class="strip3">
+          <div class="strip"><span class="strip-label">Server</span><div><small>Uptime</small><b id="ov-uptime">–</b></div><div><small>Growth</small><b id="ov-growth">–</b></div><div><small>Max players</small><b id="ov-max">–</b></div></div>
+          <div class="strip"><span class="strip-label">Players</span><div><small>Now</small><b id="ov-now">–</b></div><div><small>Prime</small><b id="ov-prime">–</b></div><div><small>Linked</small><b id="ov-linked">–</b></div></div>
+          <div class="strip"><span class="strip-label">AI</span><div><small>Density</small><b id="ov-density">–</b></div><div><small>Spawning</small><b id="ov-spawning">–</b></div><div><small>Packs</small><b id="ov-packs">–</b></div></div>
+        </div>
 
-          <section class="hvc-card hvc-wide">
-            <div class="hvc-card-head"><h2>Recent restart log</h2></div>
-            <pre class="hvc-log" id="ov-restart-log">Loading…</pre>
+        <section class="card">
+          <div class="card-head"><h2>Server controls</h2></div>
+          <div class="controls">
+            <button type="button" class="ctl" data-action="restart"><svg viewBox="0 0 24 24"><path d="M12 3v8M6.3 7.3a8 8 0 1 0 11.4 0"/></svg><span><b>Restart</b><small>10, 5, 1 min warnings</small></span></button>
+            <button type="button" class="ctl" data-action="save"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span><b>Save world</b><small>Verified save</small></span></button>
+            <button type="button" class="ctl" data-action="wipe_corpses"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span><b>Wipe corpses</b><small>Clear every body</small></span></button>
+            <button type="button" class="ctl" data-go="ai-event"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span><b>AI event</b><small>Aggressive Rex waves</small></span></button>
+          </div>
+        </section>
+
+        <div class="grid2">
+          <section class="card">
+            <div class="card-head"><h2>Online now</h2><button type="button" class="btn sm" data-go="players">Manage</button></div>
+            <div class="table-wrap"><table class="table"><thead><tr><th>Player</th><th>Dinosaur</th><th>Growth</th><th>Session</th></tr></thead><tbody id="ov-players"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody></table></div>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Scheduled tasks</h2><button type="button" class="btn sm" data-go="management">Details</button></div>
+            <ul class="tasks" id="ov-tasks"><li class="empty">Loading…</li></ul>
           </section>
         </div>
-        <p class="hvc-note" id="ov-updated">—</p>
       </section>
 
-      <section class="hvc-view" id="hvc-controls" hidden>
-        <p class="hvc-banner" data-console-banner hidden></p>
-        <div class="hvc-grid hvc-grid-even">
-          <section class="hvc-card">
-            <div class="hvc-card-head"><h2>Restart</h2></div>
-            <p class="hvc-help">Starts your normal restart: in-game warnings at 10, 5 and 1 minutes, two verified saves, then the watchdog brings the server back. About 10 minutes.</p>
-            <button type="button" class="hvc-btn hvc-danger" data-action="restart">Restart with warnings</button>
+      <!-- SERVER CONTROLS -->
+      <section class="view" id="v-controls" hidden>
+        <div class="page-head"><h1>Server controls</h1></div>
+        <p class="banner" data-banner hidden></p>
+        <div class="grid2">
+          <section class="card">
+            <div class="card-head"><h2>Restart server</h2><span class="chip red">Players warned</span></div>
+            <p class="help">Runs your normal restart: in-game warnings at 10, 5 and 1 minutes, two verified saves, then the watchdog brings the server back. About 10 minutes.</p>
+            <button type="button" class="btn danger" data-action="restart">Restart with warnings</button>
           </section>
-          <section class="hvc-card">
-            <div class="hvc-card-head"><h2>Save world</h2></div>
-            <p class="hvc-help">Runs your verified save and waits for The Isle to confirm it.</p>
-            <button type="button" class="hvc-btn" data-action="save">Save now</button>
+          <section class="card">
+            <div class="card-head"><h2>Save world</h2></div>
+            <p class="help">Runs your verified save and waits for The Isle to confirm it.</p>
+            <button type="button" class="btn primary" data-action="save">Save now</button>
           </section>
-          <section class="hvc-card">
-            <div class="hvc-card-head"><h2>Message everyone</h2></div>
-            <form class="hvc-row" id="ctl-announce-form">
-              <input id="ctl-announce" maxlength="200" required placeholder="Shown to every player in game">
-              <button type="submit" class="hvc-btn">Send</button>
+          <section class="card">
+            <div class="card-head"><h2>Message everyone</h2></div>
+            <form class="send-row" id="ctl-announce-form">
+              <input id="ctl-announce" maxlength="200" placeholder="Shown to every player in game" autocomplete="off">
+              <button type="submit" class="btn primary">Send</button>
             </form>
+            <p class="help">Up to 200 characters.</p>
           </section>
-          <section class="hvc-card">
-            <div class="hvc-card-head"><h2>Wipe corpses</h2></div>
-            <p class="hvc-help">Removes every body on the map. Use it when the server is lagging.</p>
-            <button type="button" class="hvc-btn hvc-danger" data-action="wipe_corpses">Wipe corpses</button>
+          <section class="card">
+            <div class="card-head"><h2>Wipe corpses</h2></div>
+            <p class="help">Removes every body on the map. Useful when the server is lagging.</p>
+            <button type="button" class="btn danger" data-action="wipe_corpses">Wipe corpses</button>
           </section>
         </div>
-        <section class="hvc-card hvc-mt">
-          <div class="hvc-card-head"><h2>Recent console actions</h2></div>
-          <div class="hvc-table-wrap"><table class="hvc-table"><thead><tr><th>When</th><th>Action</th><th>State</th><th>Result</th></tr></thead><tbody id="ctl-jobs"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+        <section class="card">
+          <div class="card-head"><h2>Recent console actions</h2></div>
+          <div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Action</th><th>State</th><th>Result</th></tr></thead><tbody id="ctl-jobs"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody></table></div>
         </section>
       </section>
 
-      <section class="hvc-view" id="hvc-playeractions" hidden>
-        <p class="hvc-banner" data-console-banner hidden></p>
-        <section class="hvc-card">
-          <div class="hvc-card-head"><h2>Online players</h2><button type="button" class="hvc-btn hvc-small" id="pa-refresh">Refresh</button></div>
-          <div class="hvc-table-wrap"><table class="hvc-table"><thead><tr><th>Player</th><th>Steam ID</th><th>Dinosaur</th><th>Growth</th><th>Actions</th></tr></thead><tbody id="pa-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
-          <p class="hvc-help">Slay uses the existing in-game admin bridge. Message and kick go through the VPS agent.</p>
+      <!-- PLAYERS -->
+      <section class="view" id="v-players" hidden>
+        <div class="page-head"><h1>Players</h1></div>
+        <p class="banner" data-banner hidden></p>
+        <section class="card">
+          <div class="search-row">
+            <input id="pa-filter" placeholder="Search name, Steam ID or dinosaur" autocomplete="off">
+            <div class="seg"><button type="button" class="on" id="pa-online">Online <b id="pa-count">0</b></button></div>
+          </div>
+          <div class="table-wrap"><table class="table selectable"><thead><tr><th>Player</th><th>Steam ID</th><th>Dinosaur</th><th>Growth</th><th>Session</th></tr></thead><tbody id="pa-rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody></table></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Actions</h2></div>
+          <div class="seg" id="pa-tabs" role="tablist">
+            <button type="button" class="on" data-tab="message">Message</button>
+            <button type="button" data-tab="punish">Punish</button>
+            <button type="button" data-tab="event">AI event</button>
+          </div>
+          <div class="who-row"><span>Who</span><div class="seg" id="pa-who"><button type="button" class="on" data-who="one">One player</button><button type="button" data-who="all">Everyone online</button></div><span class="who-pick" id="pa-picked">Pick a player above</span></div>
+          <div class="tab-body" data-body="message">
+            <form class="send-row" id="pa-msg-form"><input id="pa-msg" maxlength="200" placeholder="Your message" autocomplete="off"><button type="submit" class="btn primary">Send</button></form>
+          </div>
+          <div class="tab-body" data-body="punish" hidden>
+            <div class="pills"><button type="button" class="pill-btn" id="pa-kick">Kick</button><button type="button" class="pill-btn danger" id="pa-slay">Slay</button><span class="help inline">Ban is coming once its format is tested.</span></div>
+          </div>
+          <div class="tab-body" data-body="event" hidden>
+            <div class="pills"><button type="button" class="pill-btn" id="pa-event">Start an AI event near this player</button></div>
+          </div>
         </section>
       </section>
 
-      <section class="hvc-view" id="hvc-growthai" hidden>
-        <p class="hvc-banner" data-console-banner hidden></p>
-        <div class="hvc-grid hvc-grid-even">
-          <section class="hvc-card">
-            <div class="hvc-card-head"><h2>Growth rate</h2><span class="hvc-current" id="ga-growth-now">Now: —</span></div>
-            <form class="hvc-row" id="ga-growth-form">
-              <select id="ga-growth">
-                <option value="1">1x</option><option value="1.5">1.5x</option><option value="2">2x</option><option value="2.5">2.5x</option>
-                <option value="3">3x</option><option value="3.5">3.5x</option><option value="4">4x</option><option value="4.5">4.5x</option><option value="5">5x</option>
-              </select>
-              <button type="submit" class="hvc-btn">Apply</button>
-            </form>
-            <p class="hvc-help">Saved to Game.ini (backed up first) and sent live. If the live change doesn't take, it applies at the next restart.</p>
+      <!-- GROWTH & AI -->
+      <section class="view" id="v-growth-ai" hidden>
+        <div class="page-head"><h1>Growth &amp; AI</h1></div>
+        <p class="banner" data-banner hidden></p>
+        <div class="grid2">
+          <section class="card">
+            <div class="card-head"><h2>Growth rate</h2><span class="chip" id="ga-growth-now">Now –</span></div>
+            <div class="seg wrap" id="ga-growth-seg" role="radiogroup" aria-label="Growth multiplier"></div>
+            <div class="row mt"><button type="button" class="btn primary" id="ga-growth-apply">Apply growth</button></div>
+            <p class="help">Saved to Game.ini (backed up first) and sent live. If the live change doesn't take, it applies at the next restart.</p>
           </section>
-          <section class="hvc-card">
-            <div class="hvc-card-head"><h2>AI density</h2><span class="hvc-current" id="ga-density-now">Now: —</span></div>
-            <form class="hvc-row" id="ga-density-form">
-              <input id="ga-density" type="number" min="0" max="2" step="0.1" value="1" required>
-              <button type="submit" class="hvc-btn">Apply</button>
-            </form>
-            <p class="hvc-help">0 to 2. Saved to Game.ini and sent live.</p>
+          <section class="card">
+            <div class="card-head"><h2>AI density</h2><span class="chip" id="ga-density-now">Now –</span></div>
+            <div class="slider"><input id="ga-density" type="range" min="0" max="2" step="0.1" value="1"><output id="ga-density-out">1.0</output></div>
+            <div class="row mt"><button type="button" class="btn primary" id="ga-density-apply">Apply density</button></div>
+            <p class="help">0 is no AI, 1 is the game default, 2 is double. Saved to Game.ini and sent live.</p>
           </section>
-          <section class="hvc-card">
-            <div class="hvc-card-head"><h2>AI spawning</h2><span class="hvc-current" id="ga-spawn-now">Now: —</span></div>
-            <div class="hvc-row">
-              <button type="button" class="hvc-btn" id="ga-spawn-on">Turn AI on</button>
-              <button type="button" class="hvc-btn" id="ga-spawn-off">Turn AI off</button>
-            </div>
-            <form class="hvc-row hvc-mt-s" id="ga-interval-form">
-              <label for="ga-interval">Spawn interval (seconds)</label>
-              <input id="ga-interval" type="number" min="10" max="600" step="1" value="30" required>
-              <button type="submit" class="hvc-btn">Save</button>
-            </form>
-            <p class="hvc-help">Both are saved to Game.ini and start at the next restart.</p>
+          <section class="card">
+            <div class="card-head"><h2>AI spawning</h2><span class="chip" id="ga-spawn-now">Now –</span></div>
+            <div class="line"><span>AI spawns on the map</span><div class="seg"><button type="button" id="ga-spawn-on">On</button><button type="button" id="ga-spawn-off">Off</button></div></div>
+            <form class="line" id="ga-interval-form"><label for="ga-interval">Spawn interval (seconds)</label><div class="row"><input id="ga-interval" class="num" type="number" min="10" max="600" step="1" value="30" required><button type="submit" class="btn sm">Save</button></div></form>
+            <p class="help">Both are saved to Game.ini and start at the next restart.</p>
           </section>
-          <section class="hvc-card">
-            <div class="hvc-card-head"><h2>Block AI species</h2></div>
+          <section class="card">
+            <div class="card-head"><h2>Block AI species</h2></div>
             <form id="ga-classes-form">
-              <div class="hvc-checks" id="ga-classes"></div>
-              <div class="hvc-row hvc-mt-s">
-                <input id="ga-classes-extra" placeholder="Other species, comma separated">
-                <button type="submit" class="hvc-btn">Apply</button>
-              </div>
+              <div class="pills" id="ga-classes"></div>
+              <div class="send-row mt"><input id="ga-classes-extra" placeholder="Other species, comma separated" autocomplete="off"><button type="submit" class="btn primary">Apply</button></div>
             </form>
-            <p class="hvc-help">Applies live until the next restart. Leave everything unticked to allow all AI.</p>
+            <p class="help">Applies live until the next restart. Leave everything unselected to allow all AI.</p>
           </section>
         </div>
       </section>
 
-      <section class="hvc-view" id="hvc-aievent" hidden>
-        <p class="hvc-banner" data-console-banner hidden></p>
-        <div class="hvc-grid hvc-grid-even">
-          <section class="hvc-card">
-            <div class="hvc-card-head"><h2>Aggressive Rex event</h2><span class="hvc-current" id="ev-mod">EventAI: —</span></div>
-            <form id="ev-form" class="hvc-form">
-              <label>Event length (minutes)<input id="ev-minutes" type="number" min="5" max="10" value="5" required></label>
-              <label>Seconds between waves<input id="ev-interval" type="number" min="10" max="60" value="30" required></label>
+      <!-- AI EVENT -->
+      <section class="view" id="v-ai-event" hidden>
+        <div class="page-head"><h1>AI event</h1><span class="chip" id="ev-mod">EventAI –</span></div>
+        <p class="banner" data-banner hidden></p>
+        <div class="grid2">
+          <section class="card">
+            <div class="card-head"><h2>Aggressive Rex waves</h2></div>
+            <form id="ev-form" class="form">
+              <label>Event length <small>minutes</small><input id="ev-minutes" type="number" min="5" max="10" value="5" required></label>
+              <label>Between waves <small>seconds</small><input id="ev-interval" type="number" min="10" max="60" value="30" required></label>
               <label>Rexes per wave<input id="ev-perwave" type="number" min="1" max="4" value="2" required></label>
-              <label>Max alive at once<input id="ev-cap" type="number" min="8" max="16" value="8" required></label>
-              <label class="hvc-span">Spawn near player<select id="ev-anchor" required><option value="">Loading players…</option></select></label>
-              <div class="hvc-row hvc-span">
-                <button type="submit" class="hvc-btn hvc-danger">Start event</button>
-                <button type="button" class="hvc-btn" data-action="aievent_status">Status</button>
-                <button type="button" class="hvc-btn" data-action="aievent_stop">Stop</button>
-                <button type="button" class="hvc-btn hvc-danger" data-action="aievent_killall">Kill all event AI</button>
+              <label>Max alive<input id="ev-cap" type="number" min="8" max="16" value="8" required></label>
+              <label class="span">Spawn near player<select id="ev-anchor" required><option value="">Loading players…</option></select></label>
+              <div class="row span">
+                <button type="submit" class="btn danger">Start event</button>
+                <button type="button" class="btn" data-action="aievent_status">Status</button>
+                <button type="button" class="btn" data-action="aievent_stop">Stop</button>
+                <button type="button" class="btn ghost-danger" data-action="aievent_killall">Kill all event AI</button>
               </div>
             </form>
-            <p class="hvc-help">The anchor player must be alive and on foot. Waves come in Rex sizes of 100%, 75% and 50%. EventAI keeps at most 8 alive at once, even if the cap is set higher.</p>
+            <p class="help">The anchor player must be alive and on foot. Rex sizes cycle 100%, 75% and 50%. EventAI keeps at most 8 alive at once, even if the cap is higher.</p>
           </section>
-          <section class="hvc-card">
-            <div class="hvc-card-head"><h2>Wild Omniraptor packs</h2><span class="hvc-current" id="ev-wild-now">Now: —</span></div>
-            <div class="hvc-row">
-              <button type="button" class="hvc-btn" data-wild="on">Packs on</button>
-              <button type="button" class="hvc-btn" data-wild="off">Packs off</button>
-              <button type="button" class="hvc-btn" data-wild="status">Status</button>
-            </div>
-            <form class="hvc-row hvc-mt-s" id="ev-budget-form">
-              <label for="ev-budget">Pack budget</label>
-              <input id="ev-budget" type="number" min="1" max="12" value="6" required>
-              <button type="submit" class="hvc-btn">Save</button>
-            </form>
-            <div class="hvc-row hvc-mt-s">
-              <button type="button" class="hvc-btn" data-flank="true">Flanking on</button>
-              <button type="button" class="hvc-btn" data-flank="false">Flanking off</button>
-            </div>
-            <p class="hvc-help">Natural Omniraptors join up to this many in hunting packs.</p>
-          </section>
-          <section class="hvc-card hvc-wide">
-            <div class="hvc-card-head"><h2>Last EventAI spawn steps</h2></div>
-            <pre class="hvc-log" id="ev-last">—</pre>
+          <section class="card">
+            <div class="card-head"><h2>Wild Omniraptor packs</h2><span class="chip" id="ev-wild-now">Now –</span></div>
+            <div class="line"><span>Packs hunt players</span><div class="seg"><button type="button" data-wild="on">On</button><button type="button" data-wild="off">Off</button></div></div>
+            <div class="line"><span>Flanking</span><div class="seg"><button type="button" data-flank="true">On</button><button type="button" data-flank="false">Off</button></div></div>
+            <form class="line" id="ev-budget-form"><label for="ev-budget">Pack budget</label><div class="row"><input id="ev-budget" class="num" type="number" min="1" max="12" value="6" required><button type="submit" class="btn sm">Save</button></div></form>
+            <div class="row mt"><button type="button" class="btn sm" data-wild="status">Check status</button></div>
+            <p class="help">Natural Omniraptors join up to this many in hunting packs.</p>
           </section>
         </div>
+        <section class="card">
+          <div class="card-head"><h2>Last EventAI spawn steps</h2></div>
+          <pre class="term" id="ev-last">–</pre>
+        </section>
       </section>
 
-      <div class="hvc-toast" id="hvc-toast" role="status" aria-live="polite" hidden></div>
-
-      <section class="hvc-view" id="hvc-frame-view" hidden>
-        <iframe id="hvc-frame" title="Console section" referrerpolicy="same-origin"></iframe>
+      <section class="view frame-view" id="v-frame" hidden>
+        <div class="frame-loading" id="frame-loading"><span class="spinner"></span>Loading…</div>
+        <iframe id="frame" title="Console page" referrerpolicy="same-origin"></iframe>
       </section>
+    </main>
+  </div>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+  <div class="modal-back" id="modal" hidden>
+    <form class="modal" id="modal-form" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h3 id="modal-title">Confirm</h3>
+      <p id="modal-body"></p>
+      <input id="modal-input" autocomplete="off">
+      <div class="modal-actions">
+        <button type="button" class="btn" id="modal-cancel">Cancel</button>
+        <button type="submit" class="btn primary" id="modal-ok">Confirm</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="modal-back palette-back" id="palette" hidden>
+    <div class="palette" role="dialog" aria-modal="true" aria-label="Find a page or action">
+      <label class="palette-input"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="palette-input" placeholder="Find a page or action" autocomplete="off"></label>
+      <ul id="palette-list"></ul>
     </div>
   </div>
-  <script src="/assets/console.js?v=3"></script>
+
+  <script src="/assets/console.js?v=4"></script>
 </body>
 </html>

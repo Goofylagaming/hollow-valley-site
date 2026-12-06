@@ -33,10 +33,13 @@ function createWindow() {
     height: 900,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: "#09090c",
+    backgroundColor: "#0a0b0d",
     title: "Hollow Valley Console",
     icon: path.join(__dirname, "..", "build", "icon.png"),
     autoHideMenuBar: true,
+    // Native window buttons drawn over the console's own top bar.
+    titleBarStyle: "hidden",
+    titleBarOverlay: { color: "#0a0b0d", symbolColor: "#c9ced6", height: 52 },
     webPreferences: {
       partition: PARTITION,
       contextIsolation: true,
@@ -48,6 +51,8 @@ function createWindow() {
   });
 
   const contents = win.webContents;
+  // Lets the console page know it runs in the app, so it can draw the title bar area.
+  contents.setUserAgent(contents.getUserAgent() + " HollowValleyConsole/" + app.getVersion());
   // Only the Hollow Valley site and the Steam sign-in page open in the app.
   contents.setWindowOpenHandler(({ url }) => {
     if (policy.isAppUrl(url, SITE)) {
@@ -73,7 +78,7 @@ function createWindow() {
     const url = new URL(contents.getURL());
     if (url.origin === new URL(SITE).origin && url.pathname.startsWith("/console")) {
       const text = await contents.executeJavaScript("document.body ? document.body.innerText.slice(0, 200) : ''", true).catch(() => "");
-      if (/not found/i.test(text) && !/OWNER CONSOLE/.test(text)) contents.loadURL(SITE + "/owner-login");
+      if (/not found/i.test(text) && !/Server controls|OWNER CONSOLE/.test(text)) contents.loadURL(SITE + "/owner-login");
     }
   });
 

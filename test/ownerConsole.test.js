@@ -47,6 +47,6 @@ test("owner console is hidden from everyone but the owner", async (t) => {
   assert.equal(page.headers.get("x-robots-tag"), "noindex, nofollow");
   assert.match(page.headers.get("cache-control") || "", /no-store/);
   const html = await page.text();
-  assert.match(html, /OWNER CONSOLE/);
+  assert.match(html, /id="v-controls"/);
   assert.match(html, /\/assets\/console\.js/);
 });
