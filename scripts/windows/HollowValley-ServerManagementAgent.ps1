@@ -414,10 +414,10 @@ try {
             }
             'restart_now' {
                 # Instant restart: only when nobody is on. Starts the on-demand
-                # "Hollow Valley Instant Restart" task, which runs the normal
-                # restart script with -Immediate (no warnings or 10-minute wait).
-                # That script checks the server is empty again, saves, stops the
-                # game and waits for the watchdog to relaunch it.
+                # "Hollow Valley Instant Restart" task (HollowValley-InstantRestart.ps1:
+                # no warnings or 10-minute wait). That script checks the server is
+                # empty again, runs the verified save, stops the game and waits for
+                # the watchdog to relaunch it.
                 $name = [string]$taskNames['scheduled_restart']
                 if ((Get-TaskState -Name $name) -eq 'Running') { throw 'A restart is already counting down.' }
                 $state = Get-TaskState -Name $InstantRestartTask

@@ -13,10 +13,7 @@ param(
     [string]$LogPath = 'C:\HollowValley\Logs\scheduled-restart.log',
     # Off unless the scheduled task passes -Countdown or the machine env is exactly true.
     # The 10-minute warning always runs. This only adds the 5- and 1-minute warnings.
-    [switch]$Countdown,
-    # Owner console "Restart now": no warnings or wait, and only while the
-    # server is empty. Re-checks the player list itself before saving.
-    [switch]$Immediate
+    [switch]$Countdown
 )
 
 $ErrorActionPreference = 'Stop'
@@ -164,32 +161,6 @@ function Send-RconCommand {
     }
 }
 
-function Get-OnlinePlayerCount {
-    # Read-only RCON getplayerdata. Throws when the list can't be confirmed.
-    $connection = New-RconConnection -TimeoutMs 5000
-    try {
-        [byte[]]$packet = @([byte]0x02, [byte]0x77, [byte]0x00)
-        $connection.Stream.Write($packet, 0, $packet.Length)
-        $connection.Stream.Flush()
-        $connection.Stream.ReadTimeout = 1500
-        [byte[]]$buffer = New-Object byte[] 65536
-        $text = New-Object System.Text.StringBuilder
-        $deadline = (Get-Date).AddSeconds(4)
-        while ((Get-Date) -lt $deadline -and $text.ToString() -notmatch 'PlayerDataEnd') {
-            try { $read = $connection.Stream.Read($buffer, 0, $buffer.Length) } catch { break }
-            if ($read -le 0) { break }
-            [void]$text.Append([System.Text.Encoding]::GetEncoding(28591).GetString($buffer, 0, $read))
-        }
-        $all = $text.ToString()
-        $count = @($all -split "`n" | Where-Object { $_.Trim().StartsWith('Name:') }).Count
-        if ($count -eq 0 -and $all -notmatch 'PlayerDataEnd') { throw 'Could not confirm the player list.' }
-        return $count
-    } finally {
-        try { $connection.Stream.Dispose() } catch {}
-        try { $connection.Client.Dispose() } catch {}
-    }
-}
-
 function Test-RconReady {
     try {
         $connection = New-RconConnection -TimeoutMs 4000
@@ -237,19 +208,6 @@ try {
         Write-Log '5-minute and 1-minute restart warnings are enabled for this run.'
     }
 
-    if ($Immediate) {
-        Write-Log 'Instant restart requested from the owner console.'
-        # A cancelled instant restart is not a restart failure: log it and stop.
-        try { $online = Get-OnlinePlayerCount } catch {
-            Write-Log "Instant restart cancelled: $($_.Exception.Message)"
-            exit 0
-        }
-        if ($online -gt 0) {
-            Write-Log "Instant restart cancelled: $online player(s) online."
-            exit 0
-        }
-        Write-Log 'Server is empty: skipping warnings.'
-    } else {
     # 11:51 / 23:51 - warn exactly once. A warning failure is recorded but does
     # not itself make a safe save/restart impossible.
     Send-CountdownAnnouncement -Minutes 10 -TelemetryEvent 'warning_sent' -Text 'Server is restarting in 10 minutes, please find a safe place whilst the restart takes place.'
@@ -266,7 +224,6 @@ try {
         Start-Sleep -Seconds 50
     } else {
         Start-Sleep -Seconds 590
-    }
     }
 
     # ~12:00:50 - save first. Never stop the game process if save cannot be sent

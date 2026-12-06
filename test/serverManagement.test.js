@@ -266,18 +266,21 @@ test("agent v0.3 keeps fixed allowlists for RCON, Game.ini and EventAI", () => {
   assert.doesNotMatch(script, /Invoke-Expression|\biex\b|Stop-Process|Restart-Computer|Start-Process/i);
 });
 
-test("instant restart only runs on an empty server and keeps the stop in the restart script", () => {
+test("instant restart only runs on an empty server and keeps the stop out of the agent", () => {
   const agent = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
-  const restart = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-AutoRestart.ps1"), "utf8");
+  const instant = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-InstantRestart.ps1"), "utf8");
   const action = agent.slice(agent.indexOf("'restart_now' {"), agent.indexOf("'save' {"));
   assert.match(action, /Get-HVOnlineCount/);
   assert.match(action, /\$online -gt 0\) \{ throw/);
   assert.match(action, /Start-ScheduledTask -TaskName \$InstantRestartTask/);
   const installer = fs.readFileSync(path.join(__dirname, "..", "scripts/install-instant-restart-task.ps1"), "utf8");
-  assert.match(installer, /-Immediate"/);
+  assert.match(installer, /HollowValley-InstantRestart\.ps1/);
   assert.doesNotMatch(installer, /New-ScheduledTaskTrigger/, "instant restart task never runs on a schedule");
-  const immediate = restart.slice(restart.indexOf("if ($Immediate) {"), restart.indexOf("Send-RestartTelemetry -Event 'save_requested'"));
-  assert.match(immediate, /Get-OnlinePlayerCount/);
-  assert.match(immediate, /player\(s\) online/);
-  assert.ok(restart.indexOf("if ($Immediate) {") < restart.indexOf("Send-RconCommand -Code ([byte]0x50)"), "empty check happens before the save");
+  const firstCheck = instant.indexOf("$online = Get-OnlinePlayerCount");
+  const save = instant.indexOf("-File $SaveScript");
+  const stop = instant.indexOf("Stop-Process");
+  assert.ok(firstCheck > 0 && firstCheck < save, "empty check before the save");
+  assert.ok(instant.indexOf("$online = Get-OnlinePlayerCount", save) > save && instant.indexOf("$online = Get-OnlinePlayerCount", save) < stop, "checked again after the save");
+  assert.match(instant, /if \(\$online -ne 0\)/, "unknown player list after the save cancels");
+  assert.doesNotMatch(instant, /Start-Process|Invoke-Expression|0x50/, "relaunch is left to the watchdog; save uses the verified save script");
 });
