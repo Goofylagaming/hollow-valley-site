@@ -1,96 +1,198 @@
 (() => {
   "use strict";
 
-  // Every tool the admin hub and operations page already offer, in one place.
-  // Native sections render here; the rest load the existing page in a frame
+  // ---------------------------------------------------------------- structure
+  // Sections on the left, their pages in the middle column, the page on the right.
+  // Native pages render here; the rest load the existing admin page in a frame,
   // so their own permission checks and actions keep working unchanged.
+  const ICONS = {
+    overview: '<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>',
+    server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+    players: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+    growth: '<path d="M3 17 9 11l4 4 8-8M15 7h6v6"/>',
+    events: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    fun: '<rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 11v3M5.5 12.5h3M15 12h.01M18 13.5h.01"/>',
+    chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.3A8 8 0 1 1 21 12z"/>',
+    site: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    money: '<path d="M12 2v20M17 6.5C17 4.6 14.8 3.5 12 3.5S7 4.6 7 6.5 9.2 9.6 12 10.5s5 1.9 5 4-2.2 3.5-5 3.5-5-1.1-5-3"/>',
+    page: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
+    action: '<path d="m9 18 6-6-6-6"/>',
+  };
+  const svg = (name) => `<svg viewBox="0 0 24 24">${ICONS[name] || ICONS.page}</svg>`;
+
   const SECTIONS = [
-    { group: "Server" },
-    { id: "overview", label: "Overview", icon: "◎", native: "hvc-overview" },
-    { id: "controls", label: "Server controls", icon: "⏻", native: "hvc-controls" },
-    { id: "server", label: "Server management", icon: "⚙", url: "/admin/server" },
-    { id: "operations", label: "Operations & health", icon: "♥", url: "/adminoperations" },
-    { id: "chat", label: "In-game chat", icon: "✉", url: "/adminoperations#game-chat" },
-    { id: "incidents", label: "Incidents", icon: "!", url: "/adminincidents" },
-    { group: "Players" },
-    { id: "player-actions", label: "Player actions", icon: "☺", native: "hvc-playeractions" },
-    { id: "players", label: "Live players", icon: "●", url: "/adminlive" },
-    { id: "records", label: "Player records & tools", icon: "☰", url: "/admin" },
-    { id: "restore", label: "Dino restore", icon: "↺", url: "/adminrestore" },
-    { id: "supporters", label: "Supporters", icon: "★", url: "/adminsupporters" },
-    { id: "support", label: "Support tickets", icon: "?", url: "/adminsupport" },
-    { id: "reports", label: "Reports", icon: "⚑", url: "/adminreports" },
+    { group: "Your server" },
+    { id: "s-overview", label: "Overview", icon: "overview", pages: [
+      { id: "overview", label: "Overview", view: "v-overview" },
+    ] },
+    { id: "s-server", label: "Server", icon: "server", pages: [
+      { id: "controls", label: "Controls", view: "v-controls" },
+      { id: "management", label: "Management", url: "/admin/server" },
+      { id: "operations", label: "Operations & health", url: "/adminoperations" },
+      { id: "incidents", label: "Incidents", url: "/adminincidents" },
+    ] },
+    { id: "s-players", label: "Players", icon: "players", pages: [
+      { id: "players", label: "Players", view: "v-players" },
+      { id: "live", label: "Live players", url: "/adminlive" },
+      { id: "records", label: "Records & tools", url: "/admin" },
+      { id: "restore", label: "Dino restore", url: "/adminrestore" },
+      { id: "support", label: "Support tickets", url: "/adminsupport" },
+      { id: "reports", label: "Reports", url: "/adminreports" },
+    ] },
     { group: "Gameplay" },
-    { id: "growth-ai", label: "Growth & AI", icon: "↗", native: "hvc-growthai" },
-    { id: "ai-event", label: "AI event", icon: "☄", native: "hvc-aievent" },
-    { id: "growth", label: "Growth test tools", icon: "⚗", url: "/adminoperations#growth-controls" },
-    { id: "bodydrop", label: "Body drop", icon: "⇣", url: "/adminoperations#ops-global-bodydrop-toggle" },
-    { id: "species-events", label: "Species coin events", icon: "◆", url: "/adminoperations#species-events" },
-    { id: "territory", label: "Territory Wars", icon: "⚔", url: "/adminterritorywars" },
-    { id: "event-rewards", label: "Event rewards", icon: "✦", url: "/events#event-admin-panel" },
-    { id: "arcade", label: "Valley Arcade", icon: "♠", url: "/admin/arcade" },
-    { id: "skins", label: "Skins", icon: "✎", url: "/skins" },
+    { id: "s-growth", label: "Growth & AI", icon: "growth", pages: [
+      { id: "growth-ai", label: "Growth & AI", view: "v-growth-ai" },
+      { id: "growth-tools", label: "Growth test tools", url: "/adminoperations#growth-controls" },
+      { id: "bodydrop", label: "Body drop", url: "/adminoperations#ops-global-bodydrop-toggle" },
+    ] },
+    { id: "s-events", label: "Events", icon: "events", pages: [
+      { id: "ai-event", label: "AI event", view: "v-ai-event" },
+      { id: "species-events", label: "Species coin events", url: "/adminoperations#species-events" },
+      { id: "event-rewards", label: "Event rewards", url: "/events#event-admin-panel" },
+      { id: "territory", label: "Territory Wars", url: "/adminterritorywars" },
+    ] },
+    { id: "s-fun", label: "Arcade & skins", icon: "fun", pages: [
+      { id: "arcade", label: "Valley Arcade", url: "/admin/arcade" },
+      { id: "skins", label: "Skins", url: "/skins" },
+    ] },
     { group: "Community" },
-    { id: "comms", label: "Discord & HerbyBot", icon: "✆", url: "/admincomms" },
-    { id: "announcements", label: "Feature announcements", icon: "✸", url: "/adminoperations#feature-announcements" },
-    { id: "updates", label: "Site updates", icon: "✚", url: "/adminupdates" },
-    { id: "roadmap", label: "Roadmap ideas", icon: "◇", url: "/adminroadmap" },
-    { id: "rules", label: "Rules", icon: "§", url: "/adminrules" },
-    { id: "activity", label: "Activity", icon: "≈", url: "/adminactivity" },
-    { group: "Owner" },
-    { id: "finance", label: "Finance", icon: "$", url: "/admin/finance" },
+    { id: "s-chat", label: "Chat & Discord", icon: "chat", pages: [
+      { id: "chat", label: "In-game chat", url: "/adminoperations#game-chat" },
+      { id: "comms", label: "Discord & HerbyBot", url: "/admincomms" },
+      { id: "announcements", label: "Feature announcements", url: "/adminoperations#feature-announcements" },
+    ] },
+    { id: "s-site", label: "Website", icon: "site", pages: [
+      { id: "updates", label: "Site updates", url: "/adminupdates" },
+      { id: "roadmap", label: "Roadmap ideas", url: "/adminroadmap" },
+      { id: "rules", label: "Rules", url: "/adminrules" },
+      { id: "activity", label: "Activity", url: "/adminactivity" },
+    ] },
+    { id: "s-money", label: "Supporters & finance", icon: "money", pages: [
+      { id: "supporters", label: "Supporters", url: "/adminsupporters" },
+      { id: "finance", label: "Finance", url: "/admin/finance" },
+    ] },
   ];
-  const NATIVE_VIEWS = SECTIONS.filter((s) => s.native).map((s) => s.native);
-  const byId = new Map(SECTIONS.filter((s) => s.id).map((s) => [s.id, s]));
+  const PAGES = new Map();
+  for (const s of SECTIONS) for (const p of s.pages || []) PAGES.set(p.id, { ...p, section: s });
+  const NATIVE = [...PAGES.values()].filter((p) => p.view).map((p) => p.view);
 
   const $ = (id) => document.getElementById(id);
-  const nav = $("hvc-nav");
-  const frame = $("hvc-frame");
-  const side = $("hvc-side");
-  const menu = $("hvc-menu");
+  const text = (el, v) => { if (el) el.textContent = v == null || v === "" ? "–" : String(v); };
+  const el = (tag, cls, content) => { const e = document.createElement(tag); if (cls) e.className = cls; if (content != null) e.textContent = content; return e; };
+  const shell = document.querySelector(".shell");
+  const frame = $("frame");
 
-  function text(el, value) { if (el) el.textContent = value == null || value === "" ? "—" : String(value); }
+  if (/HollowValleyConsole/.test(navigator.userAgent)) document.documentElement.classList.add("in-app");
 
-  for (const section of SECTIONS) {
-    if (section.group) {
-      const h = document.createElement("div");
-      h.className = "hvc-group";
-      h.textContent = section.group;
-      nav.appendChild(h);
-      continue;
-    }
-    const a = document.createElement("a");
-    a.className = "hvc-link";
-    a.href = "#" + section.id;
-    a.dataset.section = section.id;
-    const icon = document.createElement("i");
-    icon.textContent = section.icon;
-    a.append(icon, document.createTextNode(section.label));
-    nav.appendChild(a);
+  // ---------------------------------------------------------------- navigation
+  const nav = $("nav");
+  for (const s of SECTIONS) {
+    if (s.group) { nav.appendChild(el("div", "nav-group", s.group)); continue; }
+    const b = el("button", "nav-link");
+    b.type = "button";
+    b.dataset.section = s.id;
+    b.title = s.label;
+    b.innerHTML = svg(s.icon) + `<span></span><em>${s.pages.length > 1 ? s.pages.length : ""}</em>`;
+    b.querySelector("span").textContent = s.label;
+    b.addEventListener("click", () => { location.hash = s.pages[0].id; });
+    nav.appendChild(b);
   }
 
-  // Strip the public site chrome from framed pages so they sit inside the console.
-  frame.addEventListener("load", () => {
-    try {
-      const doc = frame.contentDocument;
-      if (!doc || doc.getElementById("hvc-embed-style")) return;
-      const style = doc.createElement("style");
-      style.id = "hvc-embed-style";
-      style.textContent = "#nav-slot,.topbar,footer{display:none!important}.app-shell{box-shadow:none!important}";
-      doc.head.appendChild(style);
-      // Links that leave the admin area open in a new tab, not inside the frame.
-      doc.addEventListener("click", (event) => {
-        const link = event.target.closest && event.target.closest("a[href]");
-        if (!link || link.target) return;
-        const url = new URL(link.href, location.href);
-        if (url.origin !== location.origin) { link.target = "_blank"; link.rel = "noopener"; }
-      });
-    } catch { /* cross-origin page: leave it as is */ }
-    scrollFrameToHash();
+  let current = null;
+  function renderSubnav() {
+    const s = current.section;
+    const q = $("subnav-filter").value.trim().toLowerCase();
+    text($("subnav-title"), s.label);
+    text($("subnav-count"), s.pages.length + (s.pages.length === 1 ? " page" : " pages"));
+    const list = $("subnav-list");
+    list.textContent = "";
+    const shown = s.pages.filter((p) => !q || p.label.toLowerCase().includes(q));
+    for (const p of shown) {
+      const li = el("li");
+      const a = el("a");
+      a.href = "#" + p.id;
+      if (p.id === current.id) a.className = "active";
+      a.append(el("span", null, p.label), el("small", null, p.view ? "Live" : "Page"));
+      li.appendChild(a);
+      list.appendChild(li);
+    }
+    if (!shown.length) list.appendChild(el("li", "none", "No matching pages"));
+  }
+
+  function show(id) {
+    const page = PAGES.get(id) || PAGES.get("overview");
+    const changedSection = !current || current.section !== page.section;
+    current = page;
+    if (changedSection) $("subnav-filter").value = "";
+    for (const b of nav.querySelectorAll(".nav-link")) b.classList.toggle("active", b.dataset.section === page.section.id);
+    renderSubnav();
+    text($("top-page"), page.label);
+    document.title = page.label + " | Hollow Valley Console";
+    for (const v of NATIVE) $(v).hidden = v !== page.view;
+    $("v-frame").hidden = Boolean(page.view);
+    if (page.view) {
+      refresh();
+    } else if (frame.dataset.src !== page.url) {
+      const samePage = (frame.dataset.src || "").split("#")[0] === page.url.split("#")[0];
+      frame.dataset.src = page.url;
+      if (samePage && frame.contentWindow) {
+        try { frame.contentWindow.location.hash = page.url.split("#")[1] || ""; } catch { /* ignore */ }
+        scrollFrameToHash();
+      } else {
+        $("frame-loading").hidden = false;
+        frame.src = page.url;
+      }
+    }
+    $("content").scrollTop = 0;
+    shell.classList.remove("open");
+    $("menu-btn").setAttribute("aria-expanded", "false");
+  }
+  const route = () => show(location.hash.replace(/^#/, "") || "overview");
+  window.addEventListener("hashchange", route);
+  $("subnav-filter").addEventListener("input", renderSubnav);
+  $("subnav-filter").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { const a = $("subnav-list").querySelector("a"); if (a) location.hash = a.getAttribute("href").slice(1); }
+  });
+  $("menu-btn").addEventListener("click", () => {
+    const open = shell.classList.toggle("open");
+    $("menu-btn").setAttribute("aria-expanded", String(open));
+  });
+  $("refresh-btn").addEventListener("click", () => {
+    if (current?.view) refresh(true);
+    else { $("frame-loading").hidden = false; try { frame.contentWindow.location.reload(); } catch { frame.src = frame.dataset.src; } }
   });
 
-  // Admin pages reveal their panels only after the access check finishes, so
-  // wait for the target panel to become visible before scrolling to it.
+  // ---------------------------------------------------------------- framed pages
+  // Dress the existing admin pages in the console's colours and hide the public
+  // site's header and footer so they sit inside the console.
+  const EMBED_CSS = `
+    #nav-slot,.topbar,footer,.site-footer,.site-header{display:none!important}
+    html,body{background:#0a0b0d!important}
+    body{padding-top:0!important}
+    .app-shell{box-shadow:none!important;border:0!important;background:transparent!important}
+    ::-webkit-scrollbar{width:10px;height:10px}
+    ::-webkit-scrollbar-thumb{background:#24272e;border-radius:10px;border:2px solid #0a0b0d}
+    ::-webkit-scrollbar-track{background:transparent}`;
+  frame.addEventListener("load", () => {
+    $("frame-loading").hidden = true;
+    try {
+      const doc = frame.contentDocument;
+      if (doc && !doc.getElementById("hvc-embed-style")) {
+        const style = doc.createElement("style");
+        style.id = "hvc-embed-style";
+        style.textContent = EMBED_CSS;
+        doc.head.appendChild(style);
+        doc.addEventListener("click", (event) => {
+          const link = event.target.closest && event.target.closest("a[href]");
+          if (!link || link.target) return;
+          const url = new URL(link.href, location.href);
+          if (url.origin !== location.origin) { link.target = "_blank"; link.rel = "noopener"; }
+        });
+        doc.addEventListener("keydown", paletteShortcut);
+      }
+    } catch { /* not our page: leave it */ }
+    scrollFrameToHash();
+  });
   let scrollTimer = null;
   function scrollFrameToHash() {
     clearInterval(scrollTimer);
@@ -101,195 +203,164 @@
         const win = frame.contentWindow;
         const hash = win.location.hash.slice(1);
         if (!hash) { clearInterval(scrollTimer); return; }
-        const el = win.document.getElementById(decodeURIComponent(hash));
-        if (el && el.getClientRects().length) {
-          el.scrollIntoView({ block: "start" });
-          clearInterval(scrollTimer);
-        }
+        const target = win.document.getElementById(decodeURIComponent(hash));
+        if (target && target.getClientRects().length) { target.scrollIntoView({ block: "start" }); clearInterval(scrollTimer); }
       } catch { clearInterval(scrollTimer); }
       if (tries > 40) clearInterval(scrollTimer);
     }, 150);
   }
 
-  function show(id) {
-    const section = byId.get(id) || byId.get("overview");
-    for (const link of nav.querySelectorAll(".hvc-link")) {
-      link.classList.toggle("active", link.dataset.section === section.id);
-    }
-    text($("hvc-title"), section.label);
-    document.title = section.label + " | Hollow Valley Console";
-    const open = $("hvc-open");
-    for (const view of NATIVE_VIEWS) $(view).hidden = view !== section.native;
-    if (section.native) {
-      $("hvc-frame-view").hidden = true;
-      open.hidden = true;
-      refreshOverview();
-    } else {
-      $("hvc-frame-view").hidden = false;
-      open.hidden = false;
-      open.href = section.url;
-      if (frame.dataset.src !== section.url) {
-        const samePage = (frame.dataset.src || "").split("#")[0] === section.url.split("#")[0];
-        frame.dataset.src = section.url;
-        if (samePage && frame.contentWindow) {
-          // Same page, different panel: jump without reloading it.
-          try { frame.contentWindow.location.hash = section.url.split("#")[1] || ""; } catch {}
-          scrollFrameToHash();
-        } else {
-          frame.src = section.url;
-        }
-      }
-    }
-    side.classList.remove("open");
-    menu.setAttribute("aria-expanded", "false");
+  // ---------------------------------------------------------------- toasts + modal
+  function toast(message, kind) {
+    const t = el("div", "toast" + (kind ? " " + kind : ""));
+    t.append(el("i"), el("span", null, message));
+    $("toasts").appendChild(t);
+    setTimeout(() => t.remove(), kind === "bad" ? 12000 : 7000);
+    while ($("toasts").childElementCount > 4) $("toasts").firstChild.remove();
   }
 
-  function route() { show(location.hash.replace(/^#/, "") || "overview"); }
-  window.addEventListener("hashchange", route);
-  document.addEventListener("click", (event) => {
-    const go = event.target.closest && event.target.closest("[data-go]");
-    if (go) { event.preventDefault(); location.hash = go.dataset.go; }
+  // Electron has no window.prompt, so every confirmation uses this dialog.
+  let modalDone = null;
+  function ask({ title, body, input = false, placeholder = "", value = "", match = null, ok = "Confirm", danger = false }) {
+    return new Promise((resolve) => {
+      if (modalDone) modalDone(null);
+      text($("modal-title"), title);
+      const b = $("modal-body");
+      b.textContent = "";
+      if (body) b.append(body);
+      if (match) { b.append(" Type "); b.append(el("b", null, match)); b.append(" to confirm."); }
+      const inp = $("modal-input");
+      inp.hidden = !(input || match);
+      inp.value = value;
+      inp.placeholder = match || placeholder;
+      inp.maxLength = 200;
+      const okBtn = $("modal-ok");
+      okBtn.textContent = ok;
+      okBtn.className = "btn " + (danger ? "danger" : "primary");
+      const check = () => { okBtn.disabled = Boolean(match) && inp.value.trim().toUpperCase() !== match; };
+      inp.oninput = check;
+      check();
+      $("modal").hidden = false;
+      setTimeout(() => (inp.hidden ? okBtn : inp).focus(), 20);
+      modalDone = (result) => { $("modal").hidden = true; modalDone = null; resolve(result); };
+    });
+  }
+  $("modal-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if ($("modal-ok").disabled || !modalDone) return;
+    modalDone($("modal-input").hidden ? true : $("modal-input").value.trim());
   });
-  menu.addEventListener("click", () => {
-    const open = side.classList.toggle("open");
-    menu.setAttribute("aria-expanded", String(open));
+  $("modal-cancel").addEventListener("click", () => modalDone && modalDone(null));
+  $("modal").addEventListener("mousedown", (e) => { if (e.target === $("modal") && modalDone) modalDone(null); });
+
+  // ---------------------------------------------------------------- Ctrl+K palette
+  const ACTIONS = [
+    { label: "Save world", hint: "Action", run: () => runAction("save") },
+    { label: "Restart with warnings", hint: "Action", run: () => runAction("restart") },
+    { label: "Wipe corpses", hint: "Action", run: () => runAction("wipe_corpses") },
+    { label: "Message everyone in game", hint: "Action", run: () => announcePrompt() },
+    { label: "Start AI event", hint: "Action", run: () => { location.hash = "ai-event"; setTimeout(() => $("ev-minutes").focus(), 60); } },
+    { label: "Stop AI event", hint: "Action", run: () => runAction("aievent_stop") },
+    { label: "Change growth rate", hint: "Action", run: () => { location.hash = "growth-ai"; } },
+    { label: "Change AI density", hint: "Action", run: () => { location.hash = "growth-ai"; } },
+  ];
+  let paletteItems = [];
+  let paletteIndex = 0;
+  function openPalette() {
+    $("palette").hidden = false;
+    $("palette-input").value = "";
+    renderPalette();
+    $("palette-input").focus();
+  }
+  const closePalette = () => { $("palette").hidden = true; };
+  function renderPalette() {
+    const q = $("palette-input").value.trim().toLowerCase();
+    const pages = [...PAGES.values()].map((p) => ({ label: p.label, hint: p.section.label, icon: p.section.icon, run: () => { location.hash = p.id; } }));
+    const players = livePlayers.map((p) => ({ label: p.name || p.steamId, hint: "Player · " + (p.species || "online"), icon: "players",
+      run: () => { location.hash = "players"; setTimeout(() => pickPlayer(p.steamId), 60); } }));
+    const all = [...pages, ...ACTIONS.map((a) => ({ ...a, icon: "action" })), ...players];
+    const rank = (i) => (i.label.toLowerCase().startsWith(q) ? 0 : i.label.toLowerCase().split(/\W+/).some((w) => w.startsWith(q)) ? 1 : 2);
+    paletteItems = (q ? all.filter((i) => (i.label + " " + i.hint).toLowerCase().includes(q)).sort((a, b) => rank(a) - rank(b)) : all).slice(0, 40);
+    paletteIndex = 0;
+    drawPalette();
+  }
+  function drawPalette() {
+    const list = $("palette-list");
+    list.textContent = "";
+    paletteItems.forEach((item, i) => {
+      const li = el("li", i === paletteIndex ? "on" : "");
+      li.innerHTML = svg(item.icon);
+      li.append(el("span", null, item.label), el("small", null, item.hint));
+      li.addEventListener("mouseenter", () => { paletteIndex = i; for (const n of list.children) n.classList.remove("on"); li.classList.add("on"); });
+      li.addEventListener("click", () => { closePalette(); item.run(); });
+      list.appendChild(li);
+    });
+    if (!paletteItems.length) list.appendChild(el("li", "none", "Nothing matches"));
+    const on = list.querySelector(".on");
+    if (on) on.scrollIntoView({ block: "nearest" });
+  }
+  $("palette-input").addEventListener("input", renderPalette);
+  $("palette-input").addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); paletteIndex = Math.min(paletteIndex + 1, paletteItems.length - 1); drawPalette(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); paletteIndex = Math.max(paletteIndex - 1, 0); drawPalette(); }
+    else if (e.key === "Enter") { e.preventDefault(); const item = paletteItems[paletteIndex]; if (item) { closePalette(); item.run(); } }
   });
+  $("palette").addEventListener("mousedown", (e) => { if (e.target === $("palette")) closePalette(); });
+  $("search-open").addEventListener("click", openPalette);
+  function paletteShortcut(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("palette").hidden ? openPalette() : closePalette(); return; }
+    if (e.key === "Escape") { if (!$("palette").hidden) closePalette(); else if (modalDone) modalDone(null); return; }
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "") || (e.target && e.target.isContentEditable);
+    if (e.key === "/" && !typing && e.currentTarget === document) { e.preventDefault(); $("subnav-filter").focus(); }
+  }
+  document.addEventListener("keydown", paletteShortcut);
+
+  // ---------------------------------------------------------------- data
+  let mgmt = null;
+  let live = null;
+  let livePlayers = [];
+  let selected = null;
+  const AI_SPECIES = ["Boar", "Compsognathus", "Deer", "Goat", "Pterodactylus", "Seaturtle", "Rabbit", "Crab", "Chicken", "Frog", "Piranha", "Turtle"];
+  const GROWTH_STEPS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 
   async function getJson(url) {
     const res = await fetch(url, { credentials: "same-origin", cache: "no-store" });
     if (!res.ok) throw new Error(url + " " + res.status);
     return res.json();
   }
-
-  function pill(id, state, label) {
-    const el = $(id);
-    if (!el) return;
-    el.classList.remove("ok", "bad", "warn");
-    if (state) el.classList.add(state);
-    el.querySelector("span").textContent = label;
-  }
-
-  function duration(fromIso) {
-    const ms = Date.now() - Date.parse(fromIso);
+  function since(iso) {
+    const ms = Date.now() - Date.parse(iso);
     if (!Number.isFinite(ms) || ms < 0) return null;
     const m = Math.floor(ms / 60000);
     const h = Math.floor(m / 60);
-    return h ? `${h}h ${m % 60}m` : `${m}m`;
+    const d = Math.floor(h / 24);
+    return d ? `${d}d ${h % 24}h` : h ? `${h}h ${m % 60}m` : `${m}m`;
   }
-
-  function renderPlayers(view) {
-    const body = $("ov-player-rows");
-    body.textContent = "";
-    const players = Array.isArray(view?.players) ? view.players : [];
-    if (!players.length) {
-      const tr = body.insertRow();
-      const td = tr.insertCell();
-      td.colSpan = 4;
-      td.textContent = view?.server?.online ? "Nobody online right now." : "Player feed unavailable.";
-      return;
-    }
-    for (const p of players.slice(0, 40)) {
-      const tr = body.insertRow();
-      tr.insertCell().textContent = p.name || p.steamId || "Unknown";
-      tr.insertCell().textContent = (p.species || "—") + (p.isPrime ? " · Prime" : "");
-      tr.insertCell().textContent = p.growthPercent == null ? "—" : p.growthPercent + "%";
-      tr.insertCell().textContent = p.session?.trackedMinutes == null ? "—" : p.session.trackedMinutes + " min";
-    }
-  }
-
-  function renderManagement(m) {
-    const list = $("ov-tasks");
-    list.textContent = "";
-    const tasks = m?.snapshot?.tasks || {};
-    const names = m?.taskNames || {};
-    const keys = Object.keys(names);
-    if (!keys.length) {
-      const li = document.createElement("li");
-      li.textContent = "No task data yet.";
-      list.appendChild(li);
-    }
-    for (const key of keys) {
-      const li = document.createElement("li");
-      const name = document.createElement("span");
-      name.textContent = names[key];
-      const state = document.createElement("b");
-      const value = tasks[key] || "Unknown";
-      state.textContent = value;
-      state.className = value === "Running" || value === "Ready" ? "hvc-state-ok"
-        : value === "Missing" ? "hvc-state-bad" : "hvc-state-muted";
-      li.append(name, state);
-      list.appendChild(li);
-    }
-    const log = m?.snapshot?.logs?.restart;
-    $("ov-restart-log").textContent = Array.isArray(log) && log.length ? log.join("\n") : "No restart log lines reported.";
-
-    const server = m?.snapshot?.server || {};
-    text($("ov-uptime"), server.startedAt ? duration(server.startedAt) : "—");
-    text($("ov-uptime-detail"), server.startedAt ? "Since " + new Date(server.startedAt).toLocaleString() : "Game process start");
-    if (m?.connected) {
-      text($("ov-agent"), "Connected");
-      text($("ov-agent-detail"), `Heartbeat ${m.ageSeconds ?? "?"}s ago · ${m.writesEnabled ? "actions on" : "read-only"}`);
-      pill("hvc-pill-agent", "ok", "VPS agent: connected");
-    } else {
-      text($("ov-agent"), m?.featureEnabled === false ? "Disabled" : "Offline");
-      text($("ov-agent-detail"), m?.receivedAt ? "Last heartbeat " + new Date(m.receivedAt).toLocaleString() : "No heartbeat received");
-      pill("hvc-pill-agent", "bad", "VPS agent: offline");
-    }
-  }
+  const setDot = (id, state) => { const d = $(id); if (d) d.className = "dot" + (state ? " " + state : ""); };
 
   let loading = false;
-  async function refreshOverview() {
+  async function refresh(manual) {
     if (loading) return;
     loading = true;
-    const [live, management] = await Promise.allSettled([
-      getJson("/api/admin-operations/live-players"),
-      getJson("/api/admin/server-management"),
-    ]);
+    $("refresh-btn").classList.add("spin");
+    const [l, m] = await Promise.allSettled([getJson("/api/admin-operations/live-players"), getJson("/api/admin/server-management")]);
     loading = false;
-
-    if (live.status === "fulfilled") {
-      const s = live.value.server || {};
-      const count = s.playerCount ?? 0;
-      const max = s.maxPlayers ? " / " + s.maxPlayers : "";
-      text($("ov-server"), s.online ? "Online" : "Offline");
-      text($("ov-server-detail"), s.checkedAt ? "Checked " + new Date(s.checkedAt).toLocaleTimeString() + (s.delayed ? " · delayed" : "") : "—");
-      text($("ov-players"), count + max);
-      text($("ov-players-detail"), live.value.presence?.enabled ? "Presence tracking on" : "Presence tracking off");
-      pill("hvc-pill-server", s.online ? "ok" : "bad", "Server: " + (s.online ? "online" : "offline"));
-      pill("hvc-pill-players", s.online ? "ok" : "", "Players: " + count + max);
-      renderPlayers(live.value);
-    } else {
-      text($("ov-server"), "Unknown");
-      text($("ov-server-detail"), "Player feed unavailable");
-      pill("hvc-pill-server", "warn", "Server: unknown");
-      renderPlayers(null);
-    }
-
-    if (management.status === "fulfilled") renderManagement(management.value);
-    else renderManagement(null);
-    mgmt = management.status === "fulfilled" ? management.value : null;
-    livePlayers = live.status === "fulfilled" ? (live.value.players || []) : [];
-    renderConsole();
-
-    text($("ov-updated"), "Updated " + new Date().toLocaleTimeString() + " · refreshes every 30 seconds");
+    $("refresh-btn").classList.remove("spin");
+    live = l.status === "fulfilled" ? l.value : null;
+    mgmt = m.status === "fulfilled" ? m.value : null;
+    livePlayers = Array.isArray(live?.players) ? live.players : [];
+    render();
+    if (manual) toast("Refreshed.");
   }
 
-  // ------------------------------------------------------------ console actions
-  let mgmt = null;
-  let livePlayers = [];
-  const AI_SPECIES = ["Boar", "Compsognathus", "Deer", "Goat", "Pterodactylus", "Seaturtle", "Rabbit", "Crab", "Chicken", "Frog", "Piranha", "Turtle"];
-
-  function toast(message, kind) {
-    const el = $("hvc-toast");
-    el.textContent = message;
-    el.className = "hvc-toast" + (kind ? " " + kind : "");
-    el.hidden = false;
-    clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => { el.hidden = true; }, kind === "bad" ? 12000 : 8000);
+  function gameState() {
+    if (live) return { online: Boolean(live.server?.online), source: "feed" };
+    const count = mgmt?.connected ? mgmt.snapshot?.server?.processCount : null;
+    return Number.isInteger(count) ? { online: count === 1, source: "agent" } : { online: null, source: null };
   }
 
   function blockedReason() {
-    if (!mgmt) return "Console status is unavailable. Refresh the page.";
+    if (!mgmt) return "Console status is unavailable. Press refresh.";
     if (!mgmt.featureEnabled) return "Server management is switched off on the website (HV_MANAGEMENT_ENABLED).";
     if (!mgmt.connected) return "The VPS agent is offline, so actions can't be sent. Check the \"Hollow Valley Server Management Agent - Production\" task on the VPS.";
     if (!mgmt.writeGates?.render) return "Actions are switched off on the website (HV_MANAGEMENT_WRITES_ENABLED).";
@@ -299,131 +370,233 @@
     return null;
   }
 
-  function renderConsole() {
-    const reason = blockedReason();
-    for (const el of document.querySelectorAll("[data-console-banner]")) {
-      el.hidden = !reason;
-      el.textContent = reason || "";
-    }
-    for (const view of ["hvc-controls", "hvc-playeractions", "hvc-growthai", "hvc-aievent"]) {
-      for (const b of $(view).querySelectorAll("button:not(#pa-refresh)")) {
-        if (!b.dataset.slay) b.disabled = Boolean(reason);
-      }
-    }
-
+  function render() {
     const settings = mgmt?.snapshot?.settings || {};
-    text($("ga-growth-now"), "Now: " + (settings.growthMultiplier == null ? "—" : settings.growthMultiplier + "x"));
-    text($("ga-density-now"), "Now: " + (settings.aiDensity ?? "—"));
-    text($("ga-spawn-now"), "Now: " + (settings.spawnAi == null ? "—" : settings.spawnAi ? "on" : "off")
-      + (settings.aiSpawnInterval == null ? "" : ", every " + settings.aiSpawnInterval + "s"));
-    if (settings.growthMultiplier != null && !$("ga-growth").dataset.touched) $("ga-growth").value = String(settings.growthMultiplier);
-    if (settings.aiDensity != null && !$("ga-density").dataset.touched) $("ga-density").value = String(settings.aiDensity);
-    if (settings.aiSpawnInterval != null && !$("ga-interval").dataset.touched) $("ga-interval").value = String(settings.aiSpawnInterval);
-    const classes = $("ga-classes");
-    if (!classes.childElementCount) {
-      for (const name of AI_SPECIES) {
-        const label = document.createElement("label");
-        const box = document.createElement("input");
-        box.type = "checkbox";
-        box.value = name;
-        label.append(box, document.createTextNode(name));
-        classes.appendChild(label);
-      }
-      for (const name of settings.disabledAiClasses || []) {
-        const box = classes.querySelector(`input[value="${name}"]`);
-        if (box) box.checked = true;
-      }
+    const game = gameState();
+    const count = livePlayers.length;
+    const max = live?.server?.maxPlayers ?? settings.maxPlayers ?? null;
+
+    // top bar
+    text($("server-name"), settings.serverName || "Hollow Valley");
+    text($("ov-name"), settings.serverName || "Hollow Valley");
+    text($("count-pill-n"), live ? count + (max ? " / " + max : "") : game.online ? "Online" : game.online === false ? "Offline" : "–");
+    $("count-pill").className = "count-pill" + (game.online ? " ok" : game.online === false ? " bad" : "");
+
+    // status cards
+    setDot("ov-game-dot", game.online ? "ok" : game.online === false ? "bad" : "warn");
+    text($("ov-game"), game.online ? "Game online" : game.online === false ? "Game offline" : "Game unknown");
+    text($("ov-game-sub"), live?.server?.checkedAt
+      ? "Checked " + new Date(live.server.checkedAt).toLocaleTimeString() + (live.server.delayed ? " · delayed" : "")
+      : game.source === "agent" ? "From the VPS agent · player feed down" : "Player feed unavailable");
+    if (mgmt?.connected) {
+      setDot("ov-agent-dot", mgmt.consoleReady ? "ok" : "warn");
+      text($("ov-agent"), "VPS agent connected");
+      text($("ov-agent-sub"), `Heartbeat ${mgmt.ageSeconds ?? "?"}s ago · ${mgmt.consoleReady ? "controls on" : "read-only"}${mgmt.snapshot?.agentVersion ? " · v" + mgmt.snapshot.agentVersion.replace(/^v/, "") : ""}`);
+    } else {
+      setDot("ov-agent-dot", "bad");
+      text($("ov-agent"), mgmt?.featureEnabled === false ? "VPS agent disabled" : "VPS agent offline");
+      text($("ov-agent-sub"), mgmt?.receivedAt ? "Last heartbeat " + new Date(mgmt.receivedAt).toLocaleString() : "No heartbeat received");
     }
 
+    // stat strips
+    const started = mgmt?.snapshot?.server?.startedAt;
+    text($("ov-uptime"), started ? since(started) : null);
+    text($("ov-growth"), settings.growthMultiplier == null ? null : settings.growthMultiplier + "x");
+    text($("ov-max"), max);
+    text($("ov-now"), live ? count : null);
+    text($("ov-prime"), live ? livePlayers.filter((p) => p.isPrime).length : null);
+    text($("ov-linked"), live?.accounts?.available ? livePlayers.filter((p) => p.account?.discord).length : null);
+    text($("ov-density"), settings.aiDensity);
+    text($("ov-spawning"), settings.spawnAi == null ? null : settings.spawnAi ? "On" : "Off");
     const ev = mgmt?.snapshot?.eventAi || {};
-    text($("ev-mod"), "EventAI: " + (mgmt?.snapshot?.eventAi ? (ev.modEnabled ? "loaded" : "not enabled in mods.txt") : "—"));
-    text($("ev-wild-now"), "Now: " + (ev.wildEnabled == null ? "—" : (ev.wildEnabled ? "on" : "off")
-      + (ev.wildBudget == null ? "" : ", budget " + ev.wildBudget)
-      + (ev.wildFlank == null ? "" : ", flanking " + (ev.wildFlank ? "on" : "off"))));
-    if (ev.wildBudget != null && !$("ev-budget").dataset.touched) $("ev-budget").value = String(ev.wildBudget);
-    $("ev-last").textContent = (ev.lastAction || []).join("\n") || "—";
+    text($("ov-packs"), ev.wildEnabled == null ? null : ev.wildEnabled ? "On" : "Off");
 
-    const anchor = $("ev-anchor");
-    const keep = anchor.value;
-    anchor.textContent = "";
-    if (!livePlayers.length) anchor.add(new Option("No players online", ""));
-    for (const p of livePlayers) {
-      anchor.add(new Option(`${p.name || p.steamId} (${p.species || "?"})`, p.steamId));
-    }
-    if (keep && [...anchor.options].some((o) => o.value === keep)) anchor.value = keep;
-
+    renderTerminal();
+    renderOverviewPlayers();
+    renderTasks();
     renderJobs();
-    renderPlayerActions();
+    renderPlayers();
+    renderGrowthAi(settings);
+    renderEvent(ev);
+
+    const reason = blockedReason();
+    for (const b of document.querySelectorAll("[data-banner]")) { b.hidden = !reason; b.textContent = reason || ""; }
+    for (const view of NATIVE) {
+      for (const b of $(view).querySelectorAll("button[data-action], .ctl[data-action], #v-growth-ai button, #v-ai-event button, #pa-kick, #pa-event, form button[type=submit]")) {
+        if (b.closest("#pa-tabs, #pa-who, .seg#pa-online") || b.id === "pa-slay") continue;
+        b.disabled = Boolean(reason);
+      }
+    }
+    updatePicked();
+  }
+
+  function renderTerminal() {
+    const term = $("ov-term");
+    const logs = mgmt?.snapshot?.logs || {};
+    const lines = [...(logs.console || []), ...(logs.restart || [])].slice(-14);
+    const jobs = (mgmt?.jobs || []).filter((j) => j.target === "console").slice(0, 6).reverse();
+    term.textContent = "";
+    for (const j of jobs) {
+      const span = el("span", j.state === "succeeded" ? "t-ok" : ["failed", "unknown"].includes(j.state) ? "t-bad" : "t-dim");
+      span.textContent = `[${new Date(j.createdAt).toLocaleTimeString()}] ${j.label || j.action}: ${j.state}${j.result ? " · " + j.result : ""}\n`;
+      term.appendChild(span);
+    }
+    for (const line of lines) term.appendChild(document.createTextNode(line + "\n"));
+    if (!term.childNodes.length) term.textContent = mgmt?.connected ? "No console activity yet." : "Waiting for the VPS agent…";
+    term.scrollTop = term.scrollHeight;
+  }
+
+  function playerCell(p) {
+    const d = el("div", "pname");
+    d.append(el("i"), el("span", null, p.name || p.steamId || "Unknown"));
+    return d;
+  }
+  function speciesText(td, p) {
+    td.textContent = p.species || "–";
+    if (p.isPrime) td.appendChild(el("span", "tag", "Prime"));
+  }
+  function emptyRow(body, cols, msg) {
+    const td = body.insertRow().insertCell();
+    td.colSpan = cols;
+    td.className = "empty";
+    td.textContent = msg;
+  }
+
+  function renderOverviewPlayers() {
+    const body = $("ov-players");
+    body.textContent = "";
+    if (!livePlayers.length) return emptyRow(body, 4, live ? "Nobody online right now." : "Player feed unavailable.");
+    for (const p of livePlayers.slice(0, 12)) {
+      const tr = body.insertRow();
+      tr.insertCell().appendChild(playerCell(p));
+      speciesText(tr.insertCell(), p);
+      tr.insertCell().textContent = p.growthPercent == null ? "–" : p.growthPercent + "%";
+      tr.insertCell().textContent = p.session?.trackedMinutes == null ? "–" : p.session.trackedMinutes + " min";
+    }
+  }
+
+  function renderTasks() {
+    const list = $("ov-tasks");
+    list.textContent = "";
+    const tasks = mgmt?.snapshot?.tasks || {};
+    const names = mgmt?.taskNames || {};
+    const keys = Object.keys(names);
+    if (!keys.length) { list.appendChild(el("li", "empty", "No task data yet.")); return; }
+    for (const key of keys) {
+      const li = el("li");
+      const value = tasks[key] || "Unknown";
+      const dot = el("i", "dot " + (value === "Running" || value === "Ready" ? "ok" : value === "Missing" ? "bad" : ""));
+      const state = el("b", value === "Running" || value === "Ready" ? "st-ok" : value === "Missing" ? "st-bad" : "st-muted", value);
+      li.append(dot, el("span", null, names[key]), state);
+      list.appendChild(li);
+    }
   }
 
   function renderJobs() {
     const body = $("ctl-jobs");
     body.textContent = "";
     const jobs = (mgmt?.jobs || []).filter((j) => j.target === "console").slice(0, 15);
-    if (!jobs.length) {
-      const td = body.insertRow().insertCell();
-      td.colSpan = 4;
-      td.textContent = "No console actions yet.";
-      return;
-    }
+    if (!jobs.length) return emptyRow(body, 4, "No console actions yet.");
     for (const j of jobs) {
       const tr = body.insertRow();
       tr.insertCell().textContent = new Date(j.createdAt).toLocaleString();
       tr.insertCell().textContent = j.label || j.action;
       const st = tr.insertCell();
       st.textContent = j.state;
-      st.className = j.state === "succeeded" ? "hvc-state-ok" : j.state === "failed" || j.state === "unknown" ? "hvc-state-bad"
-        : j.state === "expired" ? "hvc-state-muted" : "hvc-state-run";
-      tr.insertCell().textContent = j.result || "";
+      st.className = j.state === "succeeded" ? "st-ok" : ["failed", "unknown"].includes(j.state) ? "st-bad" : j.state === "expired" ? "st-muted" : "st-run";
+      const r = tr.insertCell();
+      r.className = "wrap";
+      r.textContent = j.result || "";
     }
   }
 
-  function renderPlayerActions() {
+  // ---------------------------------------------------------------- players page
+  let who = "one";
+  function renderPlayers() {
+    text($("pa-count"), livePlayers.length);
+    const q = $("pa-filter").value.trim().toLowerCase();
     const body = $("pa-rows");
     body.textContent = "";
-    if (!livePlayers.length) {
-      const td = body.insertRow().insertCell();
-      td.colSpan = 5;
-      td.textContent = "Nobody online, or the player feed is unavailable.";
-      return;
-    }
-    const blocked = Boolean(blockedReason());
-    for (const p of livePlayers) {
+    if (selected && !livePlayers.some((p) => p.steamId === selected)) selected = null;
+    const rows = livePlayers.filter((p) => !q || [p.name, p.steamId, p.species].some((v) => String(v || "").toLowerCase().includes(q)));
+    if (!rows.length) return emptyRow(body, 5, livePlayers.length ? "No players match." : live ? "Nobody online right now." : "Player feed unavailable.");
+    for (const p of rows) {
       const tr = body.insertRow();
-      tr.insertCell().textContent = p.name || "Unknown";
-      tr.insertCell().textContent = p.steamId;
-      tr.insertCell().textContent = (p.species || "—") + (p.isPrime ? " · Prime" : "");
-      tr.insertCell().textContent = p.growthPercent == null ? "—" : p.growthPercent + "%";
-      const cell = tr.insertCell();
-      const wrap = document.createElement("div");
-      wrap.className = "hvc-actions";
-      const mk = (label, fn, danger, agent) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "hvc-btn hvc-small" + (danger ? " hvc-danger" : "");
-        b.textContent = label;
-        if (!agent) b.dataset.slay = "1";
-        b.disabled = agent && blocked;
-        b.addEventListener("click", fn);
-        wrap.appendChild(b);
-      };
-      mk("Message", () => {
-        const message = prompt(`Private message to ${p.name || p.steamId}:`);
-        if (message) runAction("direct_message", { steamId: p.steamId, message });
-      }, false, true);
-      mk("Kick", () => {
-        const reason = prompt(`Kick ${p.name || p.steamId}? Reason shown to them:`, "Kicked by an admin");
-        if (reason !== null) runAction("kick", { steamId: p.steamId, reason: reason || "Kicked by an admin" });
-      }, true, true);
-      mk("Slay", () => slay(p), true, false);
-      mk("AI event here", () => { location.hash = "ai-event"; setTimeout(() => { $("ev-anchor").value = p.steamId; }, 50); }, false, true);
-      cell.appendChild(wrap);
+      tr.dataset.steam = p.steamId;
+      if (p.steamId === selected) tr.className = "sel";
+      tr.insertCell().appendChild(playerCell(p));
+      const sid = tr.insertCell(); sid.className = "mono"; sid.textContent = p.steamId;
+      speciesText(tr.insertCell(), p);
+      tr.insertCell().textContent = p.growthPercent == null ? "–" : p.growthPercent + "%";
+      tr.insertCell().textContent = p.session?.trackedMinutes == null ? "–" : p.session.trackedMinutes + " min";
     }
   }
+  function pickPlayer(steamId) {
+    selected = selected === steamId ? null : steamId;
+    who = "one";
+    for (const b of $("pa-who").querySelectorAll("button")) b.classList.toggle("on", b.dataset.who === "one");
+    renderPlayers();
+    updatePicked();
+  }
+  const selectedPlayer = () => livePlayers.find((p) => p.steamId === selected) || null;
+  function updatePicked() {
+    const p = selectedPlayer();
+    const out = $("pa-picked");
+    out.textContent = "";
+    if (who === "all") out.append("Everyone online (" + livePlayers.length + ")");
+    else if (p) { out.append("Selected: "); out.append(el("b", null, p.name || p.steamId)); }
+    else out.append("Pick a player in the list above");
+    const allMode = who === "all";
+    const tab = $("pa-tabs").querySelector(".on")?.dataset.tab;
+    $("pa-msg").placeholder = allMode ? "Message everyone in game" : "Private message to the selected player";
+    $("pa-kick").hidden = allMode; $("pa-slay").hidden = allMode;
+    $("pa-event").textContent = allMode ? "Pick one player to anchor the event" : "Start an AI event near this player";
+
+  }
+  $("pa-rows").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-steam]"); if (tr) pickPlayer(tr.dataset.steam); });
+  $("pa-filter").addEventListener("input", renderPlayers);
+  $("pa-tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tab]");
+    if (!b) return;
+    for (const x of $("pa-tabs").children) x.classList.toggle("on", x === b);
+    for (const body of document.querySelectorAll("#v-players .tab-body")) body.hidden = body.dataset.body !== b.dataset.tab;
+    updatePicked();
+  });
+  $("pa-who").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-who]");
+    if (!b) return;
+    who = b.dataset.who;
+    for (const x of $("pa-who").children) x.classList.toggle("on", x === b);
+    updatePicked();
+  });
+  const needPlayer = () => { const p = selectedPlayer(); if (!p) toast("Pick a player in the list first.", "bad"); return p; };
+  $("pa-msg-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const message = $("pa-msg").value.trim();
+    if (!message) return;
+    if (who === "all") { if (await runAction("announce", { message })) $("pa-msg").value = ""; return; }
+    const p = needPlayer();
+    if (p && await runAction("direct_message", { steamId: p.steamId, message })) $("pa-msg").value = "";
+  });
+  $("pa-kick").addEventListener("click", async () => {
+    const p = needPlayer();
+    if (!p) return;
+    const reason = await ask({ title: `Kick ${p.name || p.steamId}?`, body: "They can rejoin straight away. This reason is shown to them.", input: true, value: "Kicked by an admin", ok: "Kick", danger: true });
+    if (reason === null) return;
+    runAction("kick", { steamId: p.steamId, reason: reason || "Kicked by an admin" }, { confirmed: true });
+  });
+  $("pa-slay").addEventListener("click", () => { const p = needPlayer(); if (p) slay(p); });
+  $("pa-event").addEventListener("click", () => {
+    const p = who === "one" ? needPlayer() : null;
+    if (who === "all") { toast("An AI event spawns near one player. Pick one first.", "bad"); return; }
+    if (!p) return;
+    location.hash = "ai-event";
+    setTimeout(() => { $("ev-anchor").value = p.steamId; $("ev-minutes").focus(); }, 60);
+  });
 
   async function slay(p) {
-    const typed = prompt(`Slay ${p.name || p.steamId}'s ${p.species || "dinosaur"}? Type SLAY to confirm.`);
-    if (typed !== "SLAY") { if (typed !== null) toast("Slay cancelled: confirmation didn't match.", "bad"); return; }
+    const ok = await ask({ title: `Slay ${p.name || p.steamId}?`, body: `Kills their ${p.species || "dinosaur"} right away.`, match: "SLAY", ok: "Slay", danger: true });
+    if (!ok) return;
     try {
       const res = await fetch("/api/admin-operations/slay", {
         method: "POST", credentials: "same-origin",
@@ -433,18 +606,117 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Slay failed.");
       toast(`Slay sent for ${p.name || p.steamId}.`, "ok");
-    } catch (error) {
-      toast(error.message, "bad");
-    }
+    } catch (error) { toast(error.message, "bad"); }
   }
 
-  async function runAction(action, params = {}) {
+  // ---------------------------------------------------------------- growth & AI
+  let growthPick = null;
+  function renderGrowthAi(settings) {
+    const seg = $("ga-growth-seg");
+    if (!seg.childElementCount) {
+      for (const v of GROWTH_STEPS) {
+        const b = el("button", null, v + "x");
+        b.type = "button";
+        b.dataset.value = String(v);
+        b.addEventListener("click", () => { growthPick = v; paintGrowth(settings.growthMultiplier); });
+        seg.appendChild(b);
+      }
+    }
+    paintGrowth(settings.growthMultiplier);
+    text($("ga-growth-now"), "Now " + (settings.growthMultiplier == null ? "–" : settings.growthMultiplier + "x"));
+    text($("ga-density-now"), "Now " + (settings.aiDensity ?? "–"));
+    text($("ga-spawn-now"), "Now " + (settings.spawnAi == null ? "–" : settings.spawnAi ? "on" : "off") + (settings.aiSpawnInterval == null ? "" : ", every " + settings.aiSpawnInterval + "s"));
+    $("ga-spawn-on").classList.toggle("on", settings.spawnAi === true);
+    $("ga-spawn-off").classList.toggle("on", settings.spawnAi === false);
+    if (settings.aiDensity != null && !$("ga-density").dataset.touched) { $("ga-density").value = String(Math.min(2, settings.aiDensity)); paintDensity(); }
+    if (settings.aiSpawnInterval != null && !$("ga-interval").dataset.touched) $("ga-interval").value = String(settings.aiSpawnInterval);
+    const classes = $("ga-classes");
+    if (!classes.childElementCount) {
+      const blocked = new Set(settings.disabledAiClasses || []);
+      for (const name of AI_SPECIES) {
+        const b = el("button", "pill-btn" + (blocked.has(name) ? " on" : ""), name);
+        b.type = "button";
+        b.dataset.species = name;
+        b.setAttribute("aria-pressed", String(blocked.has(name)));
+        b.addEventListener("click", () => { const on = b.classList.toggle("on"); b.setAttribute("aria-pressed", String(on)); });
+        classes.appendChild(b);
+      }
+    }
+  }
+  function paintGrowth(now) {
+    const pick = growthPick ?? now;
+    for (const b of $("ga-growth-seg").children) {
+      const v = Number(b.dataset.value);
+      b.classList.toggle("on", v === pick);
+      b.classList.toggle("live", v === now);
+    }
+  }
+  const paintDensity = () => { $("ga-density-out").textContent = Number($("ga-density").value).toFixed(1); };
+  $("ga-density").addEventListener("input", () => { $("ga-density").dataset.touched = "1"; paintDensity(); });
+  $("ga-interval").addEventListener("input", () => { $("ga-interval").dataset.touched = "1"; });
+  $("ga-growth-apply").addEventListener("click", () => {
+    const value = growthPick ?? mgmt?.snapshot?.settings?.growthMultiplier;
+    if (value == null) { toast("Pick a growth rate first.", "bad"); return; }
+    runAction("set_growth", { value });
+  });
+  $("ga-density-apply").addEventListener("click", () => runAction("set_ai_density", { value: Number($("ga-density").value) }));
+  $("ga-spawn-on").addEventListener("click", () => runAction("set_ai_spawning", { enabled: true }));
+  $("ga-spawn-off").addEventListener("click", () => runAction("set_ai_spawning", { enabled: false }));
+  $("ga-interval-form").addEventListener("submit", (e) => { e.preventDefault(); runAction("set_ai_spawn_interval", { seconds: Number($("ga-interval").value) }); });
+  $("ga-classes-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const picked = [...$("ga-classes").querySelectorAll(".pill-btn.on")].map((b) => b.dataset.species);
+    const extra = $("ga-classes-extra").value.split(",").map((x) => x.trim()).filter(Boolean);
+    runAction("disable_ai_classes", { classes: [...new Set([...picked, ...extra])] });
+  });
+
+  // ---------------------------------------------------------------- AI event
+  function renderEvent(ev) {
+    const has = Boolean(mgmt?.snapshot?.eventAi);
+    text($("ev-mod"), "EventAI " + (has ? (ev.modEnabled ? "loaded" : "not enabled") : "–"));
+    $("ev-mod").className = "chip" + (has && ev.modEnabled ? " ok" : "");
+    text($("ev-wild-now"), "Now " + (ev.wildEnabled == null ? "–" : (ev.wildEnabled ? "on" : "off") + (ev.wildBudget == null ? "" : ", budget " + ev.wildBudget)));
+    for (const b of document.querySelectorAll("[data-wild=on],[data-wild=off]")) b.classList.toggle("on", ev.wildEnabled === (b.dataset.wild === "on"));
+    for (const b of document.querySelectorAll("[data-flank]")) b.classList.toggle("on", ev.wildFlank === (b.dataset.flank === "true"));
+    if (ev.wildBudget != null && !$("ev-budget").dataset.touched) $("ev-budget").value = String(ev.wildBudget);
+    $("ev-last").textContent = (ev.lastAction || []).join("\n") || "Nothing yet.";
+    const anchor = $("ev-anchor");
+    const keep = anchor.value || selected || "";
+    anchor.textContent = "";
+    if (!livePlayers.length) anchor.add(new Option("No players online", ""));
+    else anchor.add(new Option("Choose a player", ""));
+    for (const p of livePlayers) anchor.add(new Option(`${p.name || p.steamId} (${p.species || "?"})`, p.steamId));
+    if (keep && [...anchor.options].some((o) => o.value === keep)) anchor.value = keep;
+  }
+  $("ev-budget").addEventListener("input", () => { $("ev-budget").dataset.touched = "1"; });
+  $("ev-budget-form").addEventListener("submit", (e) => { e.preventDefault(); runAction("wild_ai", { mode: "budget", value: Number($("ev-budget").value) }); });
+  $("ev-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const anchorSteamId = $("ev-anchor").value;
+    if (!anchorSteamId) { toast("Pick an online player to spawn the event near.", "bad"); return; }
+    const params = { minutes: Number($("ev-minutes").value), interval: Number($("ev-interval").value),
+      perWave: Number($("ev-perwave").value), cap: Number($("ev-cap").value), anchorSteamId };
+    const who = livePlayers.find((p) => p.steamId === anchorSteamId);
+    const ok = await ask({ title: "Start the AI event?",
+      body: `${params.perWave} Rex every ${params.interval}s for ${params.minutes} min near ${who?.name || anchorSteamId}, at most ${params.cap} alive.`,
+      ok: "Start event", danger: true });
+    if (ok) runAction("aievent_start", params);
+  });
+
+  // ---------------------------------------------------------------- actions
+  async function announcePrompt() {
+    const message = await ask({ title: "Message everyone", body: "Shown to every player in game.", input: true, placeholder: "Your message", ok: "Send" });
+    if (message) runAction("announce", { message });
+  }
+
+  async function runAction(action, params = {}, opts = {}) {
+    const reason = blockedReason();
+    if (reason) { toast(reason, "bad"); return false; }
     const spec = mgmt?.consoleActions?.[action];
     let confirmation;
     if (spec?.confirm) {
-      const typed = prompt(`${spec.label}: type ${spec.confirm} to confirm.`);
-      if (typed === null) return;
-      if (typed.trim().toUpperCase() !== spec.confirm) { toast("Cancelled: confirmation didn't match.", "bad"); return; }
+      const ok = await ask({ title: spec.label + "?", body: opts.confirmed ? "Last check." : "", match: spec.confirm, ok: spec.label, danger: true });
+      if (!ok) return false;
       confirmation = spec.confirm;
     }
     try {
@@ -457,8 +729,10 @@
       if (!res.ok) throw new Error(data.error || "The action was refused.");
       toast(`${spec?.label || action}: sent, waiting for the VPS…`);
       watchJob(data.job);
+      return true;
     } catch (error) {
       toast(error.message, "bad");
+      return false;
     }
   }
 
@@ -469,11 +743,11 @@
       try {
         const res = await fetch("/api/admin/server-management/jobs/" + encodeURIComponent(job.id), { credentials: "same-origin", cache: "no-store" });
         if (!res.ok) continue;
-        const current = (await res.json()).job;
-        if (current.state === "succeeded") { toast(`${label}: ${current.result || "done"}`, "ok"); refreshOverview(); return; }
-        if (["failed", "expired", "unknown"].includes(current.state)) {
-          toast(`${label} ${current.state}: ${current.result || "the VPS agent didn't pick it up in time."}`, "bad");
-          refreshOverview();
+        const cur = (await res.json()).job;
+        if (cur.state === "succeeded") { toast(`${label}: ${cur.result || "done"}`, "ok"); refresh(); return; }
+        if (["failed", "expired", "unknown"].includes(cur.state)) {
+          toast(`${label} ${cur.state}: ${cur.result || "the VPS agent didn't pick it up in time."}`, "bad");
+          refresh();
           return;
         }
       } catch { /* keep waiting */ }
@@ -481,46 +755,27 @@
     toast(`${label}: still waiting. Check Recent console actions.`, "bad");
   }
 
-  document.addEventListener("click", (event) => {
-    const btn = event.target.closest && event.target.closest("[data-action]");
-    if (btn && !btn.disabled) { event.preventDefault(); runAction(btn.dataset.action); }
-    const wild = event.target.closest && event.target.closest("[data-wild]");
-    if (wild && !wild.disabled) runAction("wild_ai", { mode: wild.dataset.wild });
-    const flank = event.target.closest && event.target.closest("[data-flank]");
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest ? e.target : null;
+    if (!t) return;
+    const go = t.closest("[data-go]");
+    if (go) { e.preventDefault(); location.hash = go.dataset.go; return; }
+    const btn = t.closest("[data-action]");
+    if (btn && !btn.disabled) { e.preventDefault(); runAction(btn.dataset.action); return; }
+    const wild = t.closest("[data-wild]");
+    if (wild && !wild.disabled) { runAction("wild_ai", { mode: wild.dataset.wild }); return; }
+    const flank = t.closest("[data-flank]");
     if (flank && !flank.disabled) runAction("wild_ai", { mode: "flank", enabled: flank.dataset.flank === "true" });
   });
-  for (const id of ["ga-growth", "ga-density", "ga-interval", "ev-budget"]) {
-    $(id).addEventListener("input", () => { $(id).dataset.touched = "1"; });
-  }
-  $("ctl-announce-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const message = $("ctl-announce").value.trim();
-    if (message) runAction("announce", { message }).then(() => { $("ctl-announce").value = ""; });
-  });
-  $("ga-growth-form").addEventListener("submit", (e) => { e.preventDefault(); runAction("set_growth", { value: Number($("ga-growth").value) }); });
-  $("ga-density-form").addEventListener("submit", (e) => { e.preventDefault(); runAction("set_ai_density", { value: Number($("ga-density").value) }); });
-  $("ga-interval-form").addEventListener("submit", (e) => { e.preventDefault(); runAction("set_ai_spawn_interval", { seconds: Number($("ga-interval").value) }); });
-  $("ga-spawn-on").addEventListener("click", () => runAction("set_ai_spawning", { enabled: true }));
-  $("ga-spawn-off").addEventListener("click", () => runAction("set_ai_spawning", { enabled: false }));
-  $("ga-classes-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const picked = [...$("ga-classes").querySelectorAll("input:checked")].map((b) => b.value);
-    const extra = $("ga-classes-extra").value.split(",").map((x) => x.trim()).filter(Boolean);
-    runAction("disable_ai_classes", { classes: [...new Set([...picked, ...extra])] });
-  });
-  $("ev-budget-form").addEventListener("submit", (e) => { e.preventDefault(); runAction("wild_ai", { mode: "budget", value: Number($("ev-budget").value) }); });
-  $("ev-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const anchorSteamId = $("ev-anchor").value;
-    if (!anchorSteamId) { toast("Pick an online player to spawn the event near.", "bad"); return; }
-    runAction("aievent_start", {
-      minutes: Number($("ev-minutes").value), interval: Number($("ev-interval").value),
-      perWave: Number($("ev-perwave").value), cap: Number($("ev-cap").value), anchorSteamId,
+  for (const [form, input] of [["ov-announce-form", "ov-announce"], ["ctl-announce-form", "ctl-announce"]]) {
+    $(form).addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const message = $(input).value.trim();
+      if (message && await runAction("announce", { message })) $(input).value = "";
     });
-  });
-  $("pa-refresh").addEventListener("click", () => refreshOverview());
+  }
 
-  setInterval(() => { if (NATIVE_VIEWS.some((v) => !$(v).hidden)) refreshOverview(); }, 30000);
+  setInterval(() => { if (current?.view && !document.hidden) refresh(); }, 20000);
   route();
-  if (!byId.get(location.hash.slice(1))?.native) refreshOverview();
+  if (!current?.view) refresh();
 })();
