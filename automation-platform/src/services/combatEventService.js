@@ -377,6 +377,11 @@ function ingestEvent(input, { env = process.env } = {}) {
     } catch (error) {
       console.warn('[bounty]', error.message);
     }
+    try {
+      require('./crateExtrasService').recordKill(saved);
+    } catch (error) {
+      console.warn('[crate-earn]', error.message);
+    }
     return { duplicate: false, event: saved, questChallenges: trackQuestChallenges(saved) };
   } catch (error) {
     try { db.exec('ROLLBACK'); } catch {}

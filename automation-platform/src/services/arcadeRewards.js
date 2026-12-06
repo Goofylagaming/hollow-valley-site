@@ -98,7 +98,14 @@ function validateReward(r) {
   } else if (r.type==='dinosaur') {
     if (!/^[A-Za-z][A-Za-z0-9_-]{1,63}$/.test(r.species)) throw new Error('Invalid dinosaur species');
     Object.assign(out,{species:r.species,growthPercent:integer(r.growthPercent,1,100)});
-  } else throw new Error('Only coins, skins and dinosaur entitlements are supported');
+  } else if (r.type==='fragments') {
+    if (!families.includes(r.family)) throw new Error('Choose a fragment family');
+    Object.assign(out,{family:r.family,amount:integer(r.amount,1,100)});
+  } else if (r.type==='crate') {
+    // A bonus crate of another family, opened separately.
+    if (!families.includes(r.family)) throw new Error('Choose a bonus crate family');
+    out.family=r.family;
+  } else throw new Error('Only coins, skins, dinosaur entitlements, fragments and bonus crates are supported');
   return out;
 }
 function configure(actor,input,expectedVersion) {
@@ -207,6 +214,8 @@ function open(steam,key,crateId,now=Date.now()) {
       }
     }
     if(reward.type==='coins') credit(id,reward.amount,crateId);
+    if(reward.type==='fragments') addFragments(id,reward.family,reward.amount);
+    if(reward.type==='crate') reward.bonusCrateId=grantCrate(id,reward.family,`bonus:${crateId}`,now);
     if(reward.type==='dinosaur') {
       reward.entitlementId=randomUUID();
       db.prepare('INSERT INTO arcade_entitlements(id,steam_id,reward_json,created_at) VALUES (?,?,?,?)')
@@ -238,6 +247,28 @@ function grant(actor,steam,key,{kind,family,amount,source},now=Date.now()) {
     return result;
   },now);
 }
+// Buy a crate with Valley Coin. The debit, the crate and the receipt commit
+// together; a repeated request key returns the first result.
+function purchase(steam,key,family,price,now=Date.now()) {
+  if(!families.includes(family))throw new Error('Unknown crate family');
+  integer(price,1,10000000);
+  return operation(steam,`buy:${key}`,'purchase',{family,price},id=>{
+    const wallet=db.prepare('SELECT balance FROM economy_wallets WHERE steam_id=?').get(id);
+    if(Number(wallet.balance)<price){const e=new Error('Not enough Valley Coin');e.code='INSUFFICIENT_FUNDS';throw e;}
+    const crateId=grantCrate(id,family,'purchase',now);
+    db.prepare('UPDATE economy_wallets SET balance=balance-?,updated_at=CURRENT_TIMESTAMP WHERE steam_id=?').run(price,id);
+    db.prepare(`INSERT INTO economy_wallet_ledger(id,steam_id,amount,kind,reason,idempotency_key,reference_type,reference_id)
+      VALUES (?,?,?,'crate_purchase',?,?,'arcade_crate',?)`).run(randomUUID(),id,-price,`Bought a ${family} crate`,`crate-buy:${crateId}`,crateId);
+    return {crateId,family,price};
+  },now);
+}
+// Crates earned outside the Arcade (playtime, kills, quests, supporter
+// months). The caller's key makes each award happen once.
+function earn(steam,key,family,source,now=Date.now()) {
+  if(!['playtime','kills','quest','supporter','event','achievement'].includes(source))throw new Error('Unknown crate source');
+  if(!families.includes(family))throw new Error('Unknown crate family');
+  return operation(steam,`earn:${key}`,'earn',{family,source},id=>({crateId:grantCrate(id,family,source,now),family,source}),now);
+}
 function state(steam,now=Date.now()) {
   const id=economy.validateSteamId(steam);schema();assertOpen();
   const c=config(),day=arcade.dayKey(now);
@@ -264,4 +295,4 @@ function adminState() {
     totals:db.prepare('SELECT count(*) AS earned, count(opened_at) AS opened FROM arcade_crates').get(),
     coinsAwarded:db.prepare("SELECT coalesce(sum(amount),0) AS total FROM economy_wallet_ledger WHERE kind='arcade_crate'").get().total};
 }
-module.exports={enabled,schema,config,configure,state,adminState,daily,open,craft,grant,consumePlay,rewardRound,weighted,odds};
+module.exports={enabled,schema,config,configure,state,adminState,daily,open,craft,grant,purchase,earn,families,consumePlay,rewardRound,weighted,odds};
