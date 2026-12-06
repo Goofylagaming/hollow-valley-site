@@ -259,9 +259,14 @@
       pill("hvc-pill-players", s.online ? "ok" : "", "Players: " + count + max);
       renderPlayers(live.value);
     } else {
-      text($("ov-server"), "Unknown");
-      text($("ov-server-detail"), "Player feed unavailable");
-      pill("hvc-pill-server", "warn", "Server: unknown");
+      // Fall back to the VPS agent's process check when the player feed is down.
+      const m = management.status === "fulfilled" ? management.value : null;
+      const count = m?.connected ? m.snapshot?.server?.processCount : null;
+      const known = Number.isInteger(count);
+      text($("ov-server"), known ? (count === 1 ? "Online" : "Offline") : "Unknown");
+      text($("ov-server-detail"), known ? "From the VPS agent · player feed unavailable" : "Player feed unavailable");
+      pill("hvc-pill-server", known ? (count === 1 ? "ok" : "bad") : "warn",
+        "Server: " + (known ? (count === 1 ? "online" : "offline") : "unknown"));
       renderPlayers(null);
     }
 
