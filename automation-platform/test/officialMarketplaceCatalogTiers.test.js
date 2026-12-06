@@ -23,12 +23,12 @@ function loadFixture() {
     store,
     catalog,
     cleanup() {
-      store.db.close();
       delete require.cache[storePath];
       delete require.cache[policyPath];
       delete require.cache[catalogPath];
       if (previousDb === undefined) delete process.env.AUTOMATION_DB_PATH;
       else process.env.AUTOMATION_DB_PATH = previousDb;
+      store.db.close();
       fs.rmSync(dir, { recursive: true, force: true });
     },
   };

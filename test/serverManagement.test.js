@@ -177,3 +177,130 @@ test("management agent source cannot execute arbitrary commands or restart game"
   assert.match(script, /combat_forwarder/);
   assert.doesNotMatch(script, /Invoke-Expression|Stop-Process|Restart-Computer|Set-Content.*Game\.ini/i);
 });
+
+test("owner console actions are validated, confirmed, and leased with clean parameters", async (t) => {
+  const server = await listen(createApp());
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const url = base(server);
+  db.prepare("DELETE FROM hv_management_jobs").run();
+  db.prepare("DELETE FROM hv_management_status").run();
+  const cookie = await ownerCookie(url);
+  const send = (body, extra = {}) => fetch(url + "/api/admin/server-management/console", {
+    method: "POST",
+    headers: { Cookie: cookie, Origin: url, "Content-Type": "application/json", "X-HV-Owner-Action": "console-v1", ...extra },
+    body: JSON.stringify(body),
+  });
+  const postStatus = (snapshot) => fetch(url + "/api/binarylane-management/status", {
+    method: "POST", headers: agentHeaders(), body: JSON.stringify(snapshot),
+  });
+  const snapshot = {
+    agentVersion: "v0.3-console", allowTaskWrites: true, consoleActions: false,
+    server: { pid: 1, processCount: 1 }, tasks: { scheduled_restart: "Ready" },
+    settings: { growthMultiplier: 2, spawnAi: true, aiDensity: 2, aiSpawnInterval: 30, disabledAiClasses: ["Boar", "bad name!"] },
+    eventAi: { modEnabled: true, wildEnabled: false, wildBudget: 6, wildFlank: true, lastAction: ["token=SECRET"] },
+  };
+
+  // Unauthenticated, wrong header and cross-origin requests never queue.
+  assert.equal((await fetch(url + "/api/admin/server-management/console", { method: "POST" })).status, 404);
+  assert.equal((await send({ action: "save" }, { "X-HV-Owner-Action": "enable-start-v1" })).status, 403);
+  assert.equal((await send({ action: "save" }, { Origin: "https://evil.example" })).status, 403);
+
+  assert.equal((await send({ action: "save" })).status, 409, "agent offline");
+  assert.equal((await postStatus(snapshot)).status, 200);
+  assert.equal((await send({ action: "save" })).status, 409, "old agent without console actions");
+  assert.equal((await postStatus({ ...snapshot, consoleActions: true })).status, 200);
+
+  const overview = await (await fetch(url + "/api/admin/server-management", { headers: { Cookie: cookie } })).json();
+  assert.equal(overview.consoleReady, true);
+  assert.deepEqual(overview.snapshot.settings.disabledAiClasses, ["Boar"]);
+  assert.doesNotMatch(JSON.stringify(overview.snapshot.eventAi), /SECRET/);
+  assert.equal(overview.consoleActions.restart.confirm, "RESTART");
+
+  assert.equal((await send({ action: "run_powershell" })).status, 400);
+  assert.equal((await send({ action: "restart" })).status, 400, "restart needs confirmation");
+  assert.equal(overview.consoleActions.restart_now.confirm, "RESTART NOW");
+  assert.equal((await send({ action: "restart_now", confirmation: "RESTART" })).status, 400, "instant restart needs its own confirmation");
+  assert.equal((await send({ action: "set_growth", params: { value: 9 } })).status, 400);
+  assert.equal((await send({ action: "set_growth", params: { value: 2.3 } })).status, 400);
+  assert.equal((await send({ action: "announce", params: { message: "line\nbreak" } })).status, 400);
+  assert.equal((await send({ action: "kick", params: { steamId: "123" }, confirmation: "KICK" })).status, 400);
+  assert.equal((await send({ action: "aievent_start", params: { minutes: 5, interval: 30, perWave: 9, cap: 8, anchorSteamId: "76561198038977506" } })).status, 400);
+
+  const ok = await send({ action: "aievent_start", params: { minutes: "5", interval: 30, perWave: 2, cap: 8, anchorSteamId: "76561198038977506", extra: "x" } });
+  assert.equal(ok.status, 202);
+  const job = (await ok.json()).job;
+  assert.deepEqual(job.params, { minutes: 5, interval: 30, perWave: 2, cap: 8, anchorSteamId: "76561198038977506" });
+  assert.equal((await send({ action: "aievent_start", params: job.params })).status, 409, "one pending per action");
+
+  const kick = await send({ action: "kick", params: { steamId: "76561198000000001", reason: "AFK, idle" }, confirmation: "KICK" });
+  assert.equal(kick.status, 202);
+  assert.equal((await kick.json()).job.params.reason, "AFK  idle", "commas removed from RCON arguments");
+
+  const leased = (await (await fetch(url + "/api/binarylane-management/next", { headers: agentHeaders() })).json()).job;
+  assert.equal(leased.action, "aievent_start");
+  assert.equal(leased.target, "console");
+  assert.deepEqual(leased.params, job.params);
+
+  const done = await fetch(url + "/api/binarylane-management/jobs/" + leased.id + "/result", {
+    method: "POST", headers: agentHeaders(),
+    body: JSON.stringify({ leaseToken: leased.leaseToken, state: "succeeded", message: "EventAI: wave started" }),
+  });
+  assert.equal(done.status, 200);
+  const status = await (await fetch(url + "/api/admin/server-management/jobs/" + leased.id, { headers: { Cookie: cookie } })).json();
+  assert.equal(status.job.state, "succeeded");
+  assert.equal(status.job.result, "EventAI: wave started");
+  assert.equal(status.job.leaseToken, undefined);
+  assert.equal((await send({ action: "aievent_start", params: job.params })).status, 429, "cooldown after a run");
+
+  assert.equal((await postStatus({ ...snapshot, consoleActions: true, tasks: { scheduled_restart: "Running" } })).status, 200);
+  assert.equal((await send({ action: "restart", confirmation: "RESTART" })).status, 409, "restart already counting down");
+});
+
+test("agent v0.3 keeps fixed allowlists for RCON, Game.ini and EventAI", () => {
+  const script = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
+  assert.match(script, /\$allowed = @\(0x10, 0x11, 0x13, 0x22, 0x30, 0x91, 0x92\)/);
+  assert.match(script, /GrowthMultiplier = /);
+  assert.match(script, /Rejected: Game\.ini key not in the allowlist/);
+  assert.match(script, /'\^\[A-Za-z0-9\]\{1,20\}\$'/, "EventAI arguments are alphanumeric tokens only");
+  assert.match(script, /Copy-Item -LiteralPath \$GameIniPath -Destination \$backup/, "Game.ini is backed up first");
+  assert.doesNotMatch(script, /Invoke-Expression|\biex\b|Stop-Process|Restart-Computer|Start-Process/i);
+});
+
+test("instant restart only runs on an empty server and keeps the stop out of the agent", () => {
+  const agent = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
+  const instant = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-InstantRestart.ps1"), "utf8");
+  const action = agent.slice(agent.indexOf("'restart_now' {"), agent.indexOf("'save' {"));
+  assert.match(action, /Get-HVOnlineCount/);
+  assert.match(action, /\$online -gt 0\) \{ throw/);
+  assert.match(action, /Start-ScheduledTask -TaskName \$InstantRestartTask/);
+  const installer = fs.readFileSync(path.join(__dirname, "..", "scripts/install-instant-restart-task.ps1"), "utf8");
+  assert.match(installer, /HollowValley-InstantRestart\.ps1/);
+  assert.doesNotMatch(installer, /New-ScheduledTaskTrigger/, "instant restart task never runs on a schedule");
+  const firstCheck = instant.indexOf("$online = Get-OnlinePlayerCount");
+  const save = instant.indexOf("-File $SaveScript");
+  const stop = instant.indexOf("Stop-Process");
+  assert.ok(firstCheck > 0 && firstCheck < save, "empty check before the save");
+  assert.ok(instant.indexOf("$online = Get-OnlinePlayerCount", save) > save && instant.indexOf("$online = Get-OnlinePlayerCount", save) < stop, "checked again after the save");
+  assert.match(instant, /if \(\$online -ne 0\)/, "unknown player list after the save cancels");
+  assert.doesNotMatch(instant, /Start-Process|Invoke-Expression|0x50/, "relaunch is left to the watchdog; save uses the verified save script");
+});
+
+test("console AI spawn at a saved point is allowlisted on both sides", () => {
+  const { CONSOLE_ACTIONS, normalizeHeartbeat } = require("../server/services/serverManagement");
+  const spawn = CONSOLE_ACTIONS.ai_spawn;
+  assert.deepEqual(spawn.params({ species: "rex", anchor: "test1", count: "2", growth: 75, extra: "x" }),
+    { species: "rex", anchor: "test1", count: 2, growth: 75 });
+  for (const bad of [
+    { species: "allo", anchor: "test1", count: 1, growth: 100 },
+    { species: "rex", anchor: "a b", count: 1, growth: 100 },
+    { species: "rex", anchor: "test1", count: 7, growth: 100 },
+    { species: "rex", anchor: "test1", count: 1, growth: 0.75 },
+  ]) assert.throws(() => spawn.params(bad));
+  const snap = normalizeHeartbeat({ eventAi: { modEnabled: true, anchors: ["test1", "test1", "bad name", "x".repeat(21), "Base2"] } });
+  assert.deepEqual(snap.eventAi.anchors, ["test1", "Base2"]);
+  const script = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
+  const action = script.slice(script.indexOf("'ai_spawn' {"), script.indexOf("'aievent_status' {"));
+  assert.match(action, /Rejected: species not in the allowlist/);
+  assert.match(action, /'anchorspawn', \$species, \$anchorName, \$count, \$growth/);
+  assert.doesNotMatch(action, /-Admin/, "anchorspawn uses the normal bridge inbox");
+});

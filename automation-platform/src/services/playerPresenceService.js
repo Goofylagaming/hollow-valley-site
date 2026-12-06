@@ -92,7 +92,7 @@ function buildJoinMessage(player = {}) {
     .slice(0, 48) || 'survivor';
   const template = String(
     process.env.JOIN_MESSAGE_TEMPLATE ||
-    'Welcome to Hollow Valley, {player}! Join us at discord.gg/herbydeathsquadgames'
+    'Welcome to Hollow Valley, {player}! Join us at https://discord.gg/hollowvalley'
   ).replace(/[\x00\r\n]/g, ' ').trim();
 
   const message = template.replaceAll('{player}', safeName).replace(/\s+/g, ' ').trim();
@@ -330,6 +330,7 @@ function normalizeExternalPlayers(input) {
       stamina: finiteOrNull(player.stamina ?? player.Stamina),
       hunger: finiteOrNull(player.hunger ?? player.Hunger),
       thirst: finiteOrNull(player.thirst ?? player.Thirst),
+      ...require('./playerMilestoneStore').telemetry(player),
       isPrime: player.isPrime === true || player.PrimeElder === true || String(player.PrimeElder || '').toLowerCase() === 'true',
       mutations: normalizeMutations(player.mutations ?? player.Mutations),
       location: normalizeLocation(player.location ?? player.Location),
@@ -412,6 +413,8 @@ async function ingestExternalPresenceSnapshot(input = {}) {
     const reconciliation = reconcilePresence(players, sampledAt);
     require("./valleyLegacyService").recordSnapshot(players, sampledAt);
     const primeTracking = recordPrimeSnapshot(players, sampledAt);
+    require('./playerMilestoneService').recordSnapshot(players, sampledAt);
+    require('./privateMessageService').onPresence(players);
     const sample = recordPresenceSample(players, sampledAt);
     prunePresenceSamples({
       retentionHours: Number(process.env.PLAYER_PRESENCE_RETENTION_HOURS || 24 * 31),
@@ -517,6 +520,8 @@ async function samplePresence({ force = false } = {}) {
     let primeTracking = { skipped: true, reason: 'cached-or-external-source' };
     if (freshEvidence) {
       const characters = new Map((snapshot.characters || []).map(p => [String(p.steamId), p]));
+      require('./playerMilestoneService').recordSnapshot(players.map(p => ({ ...characters.get(p.steamId), ...p })), observedAt);
+      require('./privateMessageService').onPresence(players);
       const observations = players.map(p => ({
         ...characters.get(p.steamId), ...p,
       }));

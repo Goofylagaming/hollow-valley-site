@@ -123,6 +123,7 @@ test("event feed is freshness-checked and strips Discord IDs, RSVP identities an
 test("public read-only API hides raw presence and reports independently unavailable integrations",async()=>{
   const oldStatus=status.getDisplayState,oldActivity=automation.getMapActivity;
   const oldEvents=automation.getDiscordScheduledEvents;
+  const oldKills=automation.getPublicKillFeed;
   try{
     status.getDisplayState=()=>({configured:true,stale:false,online:true,playerCount:3,
       maxPlayers:100,lastChecked:new Date().toISOString(),players:[{steamId:A}]});
@@ -132,6 +133,16 @@ test("public read-only API hides raw presence and reports independently unavaila
       topSpecies:[{species:"Triceratops",samplePlayerCount:2}],
     });
     automation.getDiscordScheduledEvents=async()=>{throw new Error("Discord unavailable");};
+    automation.getPublicKillFeed=async()=>({
+      enabled:true,
+      cards:[
+        {type:"hollow-valley-kill-feed",version:1,occurredAt:new Date().toISOString(),
+          summary:"Goofy killed Heart.",killer:{name:"Goofy",species:"Tyrannosaurus",growthPercent:78},
+          victim:{name:"Heart"}},
+        {type:"hollow-valley-kill-feed",version:1,occurredAt:new Date().toISOString(),summary:"secret",
+          killer:{name:"Hunter",steamId:A},victim:{name:"Grazer"},loggedPosition:{x:1,y:2,z:3}},
+      ],
+    });
     await withServer(async base=>{
       const reply=await fetch(base+"/api/community-activity");
       assert.equal(reply.status,200);
@@ -142,13 +153,18 @@ test("public read-only API hides raw presence and reports independently unavaila
       assert.equal(data.activity.available,true);
       assert.equal(data.events.available,false);
       assert.equal(data.inGamePartyVerificationAvailable,false);
-      assert.doesNotMatch(JSON.stringify(data),/TOP_SECRET|steamId|coords|password/);
+      assert.equal(data.killFeed.enabled,true);
+      assert.equal(data.killFeed.cards.length,1);
+      assert.equal(data.killFeed.cards[0].summary,"Goofy killed Heart.");
+      assert.equal(data.killFeed.cards[0].killer.growthPercent,78);
+      assert.doesNotMatch(JSON.stringify(data),/TOP_SECRET|steamId|coords|password|loggedPosition|7656119/);
       const detail=await fetch(base+"/api/community-activity/pack-context");
       assert.equal(detail.status,401);
     });
   }finally{
     status.getDisplayState=oldStatus;
     automation.getMapActivity=oldActivity;automation.getDiscordScheduledEvents=oldEvents;
+    automation.getPublicKillFeed=oldKills;
   }
 });
 

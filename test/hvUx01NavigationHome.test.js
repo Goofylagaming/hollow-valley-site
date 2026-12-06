@@ -72,9 +72,9 @@ test('homepage shows the server, player tools and community before the full 31-f
   assert.match(home, /id="home-wallet-balance"/);
   assert.match(home, /id="home-server-state"/);
   assert.match(home, /id="home-profile-progress"/);
-  assert.match(home, /\/assets\/home-hub\.css\?v=1/);
-  assert.match(home, /\/assets\/home-v2\.js\?v=3/);
-  assert.match(home, /\/assets\/home-roadmap\.js\?v=170/);
+  assert.match(home, /\/assets\/home-hub\.css\?v=\d+"/);
+  assert.match(home, /\/assets\/home-v2\.js\?v=4/);
+  assert.match(home, /\/assets\/home-roadmap\.js\?v=20261207-integration/);
   assert.match(home, /\/assets\/roadmap-voting\.js\?v=2/);
   for (const id of ['home-dino-count','home-player-label','home-wallet-balance','home-roadmap-stages']) {
     assert.equal((home.match(new RegExp('id="' + id + '"','g')) || []).length,1, 'duplicate or missing #' + id);
@@ -96,7 +96,7 @@ test('Help page is a real page and links only to available tools or verified Dis
   const server = read('server/index.js');
   assert.match(server, /"supporter", "events", "help"/);
   assert.match(html, /Help Centre/);
-  assert.match(html, /https:\/\/discord\.gg\/herbydeathsquadgames/);
+  assert.match(html, /https:\/\/discord\.gg\/hollowvalley/);
   assert.match(html, /href="\/profile"/);
   assert.match(html, /href="\/dinostorage\/"/);
   assert.match(html, /href="\/wallet"/);

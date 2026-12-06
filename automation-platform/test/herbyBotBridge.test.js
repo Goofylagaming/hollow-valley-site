@@ -86,6 +86,66 @@ test('HerbyBot bridge polls, sends and acknowledges without creating another cli
   }
 });
 
+test('kill feed delivery posts an embed and refuses cards that carry a Steam ID', async () => {
+  const sent = [];
+  const client = {
+    isReady: () => true,
+    channels: {
+      fetch: async () => ({
+        isTextBased: () => true,
+        send: async (payload) => {
+          sent.push(payload);
+          return { id: 'discord-kill-1' };
+        },
+      }),
+    },
+  };
+  const previous = process.env.DISCORD_KILL_FEED_CHANNEL_ID;
+  process.env.DISCORD_KILL_FEED_CHANNEL_ID = '155000000000000001';
+  const card = {
+    type: 'hollow-valley-kill-feed',
+    version: 1,
+    occurredAt: '2026-10-02T20:45:11.960Z',
+    summary: 'Goofy killed Heart Eternal.',
+    killer: { name: 'Goofy', species: 'Tyrannosaurus', growthPercent: 78, discordName: 'goofy' },
+    victim: { name: 'Heart Eternal', species: 'Diabloceratops', growthPercent: 26 },
+  };
+  try {
+    const result = await deliverEvent(client, {
+      id: 'kill-1',
+      destination: 'kill-feed',
+      message: JSON.stringify(card),
+      nonce: 'killfeed:abc12345',
+    });
+    assert.equal(result.channelId, '155000000000000001');
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].content, undefined);
+    assert.equal(sent[0].embeds[0].title, 'Hollow Valley kill');
+    assert.equal(sent[0].embeds[0].color, 0x1B4D3E);
+    assert.match(sent[0].embeds[0].fields[0].value, /Goofy/);
+    assert.match(sent[0].embeds[0].fields[0].value, /78% growth/);
+    assert.match(sent[0].embeds[0].fields[1].value, /Diabloceratops/);
+    assert.equal(sent[0].embeds[0].image, undefined);
+    assert.equal(sent[0].embeds[0].thumbnail, undefined);
+    assert.doesNotMatch(JSON.stringify(sent[0]), /7656119|steamId|loggedPosition/);
+    assert.deepEqual(sent[0].allowedMentions, { parse: [] });
+
+    await assert.rejects(
+      () => deliverEvent(client, {
+        id: 'kill-2',
+        destination: 'kill-feed',
+        message: JSON.stringify({ ...card, killer: { name: 'Goofy', steamId: '76561198000001001' } }),
+        nonce: 'killfeed:abc12346',
+      }),
+      /not safe to post/
+    );
+    assert.equal(sent.length, 1);
+  } finally {
+    if (previous === undefined) delete process.env.DISCORD_KILL_FEED_CHANNEL_ID;
+    else process.env.DISCORD_KILL_FEED_CHANNEL_ID = previous;
+  }
+});
+
 test('HerbyBot bridge consumes old game chat events without sending to Discord', async () => {
   const calls = [];
   const client = {

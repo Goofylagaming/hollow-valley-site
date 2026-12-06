@@ -11,8 +11,41 @@
     return Number.isFinite(n) ? n.toLocaleString() : "—";
   }
 
+  // Server status does not depend on the signed-in summaries, so it loads
+  // straight away instead of waiting behind dashboard, wallet and progression.
+  function setServerStateClass(online) {
+    const state = $("home-server-state");
+    state?.classList.toggle("online", online);
+    state?.classList.toggle("offline", !online);
+  }
+
+  async function loadServerStatus() {
+    try {
+      const status = await window.HDS.api("/api/server-status");
+      const dot = $("home-server-dot");
+      if (status?.configured && status?.online && !status?.stale) {
+        dot?.classList.remove("offline");
+        setServerStateClass(true);
+        setText("home-server-state", "ONLINE");
+        setText("home-player-count", `${Number(status.playerCount || 0)} / ${Number(status.maxPlayers || 0) || "—"}`);
+        setText("home-map-players", `${Number(status.playerCount || 0)} online`);
+      } else {
+        dot?.classList.add("offline");
+        setServerStateClass(false);
+        setText("home-server-state", status?.stale ? "STATUS DELAYED" : status?.configured ? "OFFLINE" : "STATUS UNAVAILABLE");
+        setText("home-player-count", "— / —");
+        setText("home-map-players", "Server status unavailable");
+      }
+    } catch (err) {
+      $("home-server-dot")?.classList.add("offline");
+      setServerStateClass(false);
+      setText("home-server-state", "STATUS UNAVAILABLE");
+    }
+  }
+
   async function loadHome() {
     if (!window.HDS) return;
+    const serverStatus = loadServerStatus();
 
     try {
       const me = await window.HDS.loadMe();
@@ -63,24 +96,7 @@
       console.warn("[home-v2] player summary unavailable", err);
     }
 
-    try {
-      const status = await window.HDS.api("/api/server-status");
-      const dot = $("home-server-dot");
-      if (status?.configured && status?.online && !status?.stale) {
-        dot?.classList.remove("offline");
-        setText("home-server-state", "ONLINE");
-        setText("home-player-count", `${Number(status.playerCount || 0)} / ${Number(status.maxPlayers || 0) || "—"}`);
-        setText("home-map-players", `${Number(status.playerCount || 0)} online`);
-      } else {
-        dot?.classList.add("offline");
-        setText("home-server-state", status?.stale ? "STATUS DELAYED" : status?.configured ? "OFFLINE" : "STATUS UNAVAILABLE");
-        setText("home-player-count", "— / —");
-        setText("home-map-players", "Server status unavailable");
-      }
-    } catch (err) {
-      $("home-server-dot")?.classList.add("offline");
-      setText("home-server-state", "STATUS UNAVAILABLE");
-    }
+    await serverStatus;
   }
 
   document.addEventListener("DOMContentLoaded", loadHome);

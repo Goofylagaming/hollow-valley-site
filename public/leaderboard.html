@@ -17,6 +17,7 @@
         <p class="overline green">RANKINGS</p>
         <h1>Leaderboard.</h1>
         <p class="section-intro">Kills, deaths and K:D are tracked from the authoritative combat feed from The Isle. Daily rankings reset at midnight Brisbane time; weekly rankings run Monday to Sunday.</p>
+        <p id="leaderboard-bounty-link" hidden><a class="small-button" href="/bounties.html">Bounty Board →</a></p>
       </section>
       <section class="roster-section">
         <div class="filter-row" role="group" aria-label="Leaderboard tabs">
@@ -36,7 +37,14 @@
     </main>
     <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
   </div>
-  <script src="assets/common.js?v=21"></script>
-  <script src="assets/leaderboard.js?v=7"></script>
+  <script src="assets/common.js?v=2026112001"></script>
+  <script src="assets/leaderboard.js?v=9"></script>
+  <script>
+    // Show the Bounty Board link only while bounties are on.
+    fetch("/api/bounties", { credentials: "same-origin" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => { if (data?.state?.enabled) document.getElementById("leaderboard-bounty-link").hidden = false; })
+      .catch(() => {});
+  </script>
 </body>
 </html>

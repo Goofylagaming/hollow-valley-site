@@ -27,6 +27,16 @@ const progression = require('../services/progressionService');
 
 const router = express.Router();
 router.use(requireWebsiteToken);
+router.get('/milestones/:steamId', (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  try { res.json(require('../services/playerMilestoneService').feed(validateSteamId(req.params.steamId), req.query.after)); }
+  catch { res.status(400).json({ error: 'Unable to read player notifications' }); }
+});
+router.post('/milestones/:steamId/preferences', (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  try { res.json({ preferences: require('../services/playerMilestoneService').get().setPreferences(validateSteamId(req.params.steamId), req.body) }); }
+  catch { res.status(400).json({ error: 'Invalid player notification settings' }); }
+});
 router.use('/premium-skins', require('./premiumSkinsRoutes'));
 router.use('/skin-promos', require('./skinPromoRoutes'));
 router.use('/skin-gifts', require('./skinGiftRoutes'));
@@ -49,6 +59,8 @@ router.get('/server-snapshot', async (_req, res) => {
       maxPlayers: snapshot.maxPlayers ?? null,
       checkedAt: snapshot.checkedAt || null,
       cached: Boolean(snapshot.cached),
+      stale: snapshot.stale === true,
+      source: typeof snapshot.source === "string" ? snapshot.source : null,
       error: snapshot.error || null,
     });
   } catch (error) {
@@ -170,6 +182,7 @@ router.post('/progression/link', (req, res) => {
     const link = progression.linkDiscordIdentity({
       steamId,
       discordId: req.body?.discordId,
+      discordName: req.body?.discordName,
     });
     res.json({ ok: true, link, profile: progression.getProfile(steamId) });
   } catch (error) {
@@ -334,9 +347,31 @@ router.get('/marketplace/health', (_req, res) => {
   return res.json({available:true,...require('../services/marketplaceHealthService').readMarketplaceHealth(economy.db)});
 });
 
-router.get('/marketplace/catalog', (_req, res) => {
+router.get('/marketplace/catalog', (req, res) => {
   officialCatalog.seedOfficialCatalog();
-  res.json({ catalog: economy.listCatalog({ activeOnly: true }) });
+  const deals = require('../services/dinoShopDealsService');
+  const catalog = deals.decorate(economy.listCatalog({ activeOnly: true }), { supporterTier: req.query.supporterTier || null });
+  res.json({ catalog, deals: { enabled: deals.config().enabled, sales: deals.config().enabled ? deals.activeSales() : [] } });
+});
+
+// Staff: Dino Shop sales and limited stock. The website restricts these to admins.
+router.get('/marketplace/deals', (_req, res) => {
+  res.json(require('../services/dinoShopDealsService').staffState());
+});
+
+router.post('/marketplace/deals/:action', (req, res) => {
+  const deals = require('../services/dinoShopDealsService');
+  const b = req.body || {};
+  try {
+    switch (req.params.action) {
+      case 'sale': return res.json(deals.createSale({ name: b.name, scope: b.scope, target: b.target, percent: b.percent, startsAt: b.startsAt || Date.now(), endsAt: b.endsAt, createdBy: b.staffSteamId || null }));
+      case 'end-sale': return res.json(deals.endSale(b.saleId));
+      case 'stock': return res.json(deals.setStock(b.catalogId, b.remaining));
+      default: return res.sendStatus(404);
+    }
+  } catch (error) {
+    return res.status(Number.isInteger(error.status) ? error.status : 400).json(error.payload || { error: error.message });
+  }
 });
 
 router.put('/marketplace/catalog/:catalogId', (req, res) => {
@@ -374,6 +409,7 @@ router.post('/marketplace/catalog/:catalogId/buy', async (req, res) => {
       steamId,
       catalogId,
       idempotencyKey,
+      supporterTier: req.body?.supporterTier || null,
     }), (value) => ({
       orderId: value.order?.id || null,
       duplicate: Boolean(value.duplicate),
@@ -642,6 +678,7 @@ router.post('/skins/from-stored', async (req, res) => {
       slot: req.body?.slot,
       name: req.body?.name,
       idempotencyKey: req.body?.idempotencyKey,
+      supporterTier: req.body?.supporterTier || null,
     }), (value) => ({
       presetId: value.preset?.id || null,
       species: value.preset?.species || null,
@@ -754,6 +791,7 @@ router.post('/skins/:presetId/buy', async (req, res) => {
       steamId,
       presetId: req.params.presetId,
       idempotencyKey: req.body?.idempotencyKey,
+      supporterTier: req.body?.supporterTier || null,
     }), (value) => ({
       presetId: value.preset?.id || null,
       duplicate: Boolean(value.duplicate),
@@ -785,7 +823,7 @@ router.post('/skins/wear-retry', async (req, res) => {
     const steamId = validateSteamId(req.body?.steamId);
     const result = await audit.run('website', 'skin_live_wear_retry', {
       steamId,
-    }, async () => skinWear.retryLastWear(steamId), (value) => ({
+    }, async () => skinWear.retryLastWear(steamId, { supporterTier: req.body?.supporterTier || null }), (value) => ({
       presetId: value.preset?.id || null,
       requestId: value.requestId || null,
       confirmed: Boolean(value.confirmed),
@@ -834,6 +872,7 @@ router.post('/skins/:presetId/wear', async (req, res) => {
     }, async () => skinWear.wearPreset({
       steamId,
       presetId: req.params.presetId,
+      supporterTier: req.body?.supporterTier || null,
     }), (value) => ({
       presetId: value.preset?.id || null,
       requestId: value.requestId || null,
@@ -878,6 +917,7 @@ router.post('/skins/:presetId/apply', async (req, res) => {
       steamId,
       slot: req.body?.slot,
       presetId: req.params.presetId,
+      supporterTier: req.body?.supporterTier || null,
     }), (value) => ({
       presetId: value.preset?.id || null,
       slot: value.slot,

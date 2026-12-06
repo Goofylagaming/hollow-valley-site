@@ -3,6 +3,7 @@ const path = require('node:path');
 
 const EVENTS = new Set([
   'warning_sent',
+  'countdown_sent',
   'save_requested',
   'save_succeeded',
   'shutdown_requested',

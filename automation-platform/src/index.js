@@ -40,6 +40,7 @@ const { startOfficialMarketplaceFulfillment } = require('./services/officialMark
 const { startDiscordAutomation } = require('./services/discordAutomationService');
 const { startScheduler } = require('./services/schedulerService');
 const { startSafeLogRestartWarnings } = require('./services/safeLogRestartWarningService');
+const { startRestartCountdown } = require('./services/restartCountdownService');
 const { startServerMonitor } = require('./services/serverMonitorService');
 const playerPresence = require('./services/playerPresenceService');
 const serverHealthHistory = require('./services/serverHealthHistoryService');
@@ -206,11 +207,14 @@ app.use('/api/admin', (_req, res, next) => {
 
 app.use('/api/website/legacy', require('./routes/valleyLegacyRoutes'));
 app.use('/api/website/territory-results', require('./routes/websiteTerritoryResultRoutes'));
-app.use('/api/website/group-treasury', require('./routes/websiteGroupTreasuryRoutes'));
+app.use('/api/website/territory-combat', require('./routes/websiteTerritoryCombatRoutes'));
+app.use('/api/website/territory-holder-rewards', require('./routes/websiteTerritoryRewardRoutes'));
+app.use('/api/website/territory-season-archives', require('./routes/websiteTerritorySeasonRoutes'));
 app.use('/api/website/title-evidence', require('./routes/websiteTitleEvidenceRoutes'));
+app.use('/api/admin/achievement-reviews', require('./routes/achievementReviewRoutes'));
+app.use('/api/website/group-treasury', require('./routes/websiteGroupTreasuryRoutes'));
 app.use('/api/website/season-track', require('./routes/websiteSeasonTrackRoutes'));
 require('./services/seasonTrackService').start();
-app.use('/api/admin/achievement-reviews', require('./routes/achievementReviewRoutes'));
 app.use('/api/admin/incident-marketplace', require('./routes/incidentMarketplaceAdminRoutes').createIncidentMarketplaceRouter({db:require('./services/economyStore').db}));
 app.use('/api/admin/incident-operations', require('./routes/incidentOperationsAdminRoutes').createIncidentOperationsRouter({readContext:input=>store.readIncidentOperations(input)}));
 app.use('/api/admin/spectator', require('./routes/adminSpectatorRoutes').createAdminSpectatorRouter({read:input=>store.readAdminSpectator(input)}));
@@ -238,6 +242,41 @@ app.use('/api/website', (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
 }, websiteCombatRoutes);
+
+app.use('/api/website', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, require('./routes/websiteSelfSlayRoutes'));
+
+app.use('/api/website', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, require('./routes/websiteTeleportRoutes'));
+
+app.use('/api/website', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, require('./routes/websiteAuctionRoutes'));
+
+app.use('/api/website', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, require('./routes/websiteBountyRoutes'));
+
+app.use('/api/website', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, require('./routes/websitePointsRoutes'));
+
+app.use('/api/website', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, require('./routes/websitePrivateMessageRoutes'));
+
+app.use('/api/website', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, require('./routes/websiteSupporterPerksRoutes'));
 
 app.use('/api/website/territory-wars', (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
@@ -299,10 +338,14 @@ if (require.main === module) {
   backgroundTimers.push(startDinoStorageReconciler());
   backgroundTimers.push(startDinoStorageStaleSweeper());
   backgroundTimers.push(startDinoMarketplaceReconciler());
+  backgroundTimers.push(require('./services/auctionService').startAuctionSettler());
+  backgroundTimers.push(require('./services/bountyService').startBountyExpirer());
   backgroundTimers.push(startOfficialMarketplaceFulfillment());
+  backgroundTimers.push(require('./services/arcadeDinoDelivery').start());
   backgroundTimers.push(startDiscordAutomation());
   backgroundTimers.push(startScheduler());
   backgroundTimers.push(startSafeLogRestartWarnings());
+  backgroundTimers.push(startRestartCountdown());
   backgroundTimers.push(startServerMonitor());
   backgroundTimers.push(playerPresence.startPlayerPresence());
   backgroundTimers.push(serverHealthHistory.startServerHealthHistory());

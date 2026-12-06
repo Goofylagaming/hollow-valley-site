@@ -373,6 +373,21 @@ function acknowledgeOutboxEvent(id, deliveredAt = new Date().toISOString()) {
   return getOutboxEvent(current.id);
 }
 
+function cancelPendingOutboxNonce(nonce, error = 'Cancelled before delivery') {
+  const name = String(nonce || '').trim();
+  if (!name) return 0;
+  const result = db.prepare(`
+    UPDATE herbybot_outbox
+    SET status = 'failed',
+        claimed_at = NULL,
+        lease_until = NULL,
+        last_error = ?,
+        updated_at = datetime('now')
+    WHERE nonce = ? AND status = 'pending'
+  `).run(String(error || 'Cancelled before delivery').slice(0, 500), name);
+  return result.changes;
+}
+
 function failOutboxEvent(id, error, { terminal = false } = {}) {
   const current = getOutboxEvent(id);
   if (!current) return null;
@@ -468,6 +483,7 @@ module.exports = {
   listOutboxEvents,
   claimOutboxEvents,
   acknowledgeOutboxEvent,
+  cancelPendingOutboxNonce,
   failOutboxEvent,
   getOutboxSummary,
   getState,

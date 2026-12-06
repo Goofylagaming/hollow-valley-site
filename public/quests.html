@@ -68,9 +68,29 @@
             <p class="section-intro quest-section-intro">Verified server activity completes these automatically. No manual claiming.</p>
           </div>
 
+          <div id="quest-streak" class="quest-board-note" hidden></div>
+
           <div class="quest-list" id="quest-list">
             <p class="section-intro">Loading quests…</p>
           </div>
+
+          <section id="quest-messages-staff" class="quest-board-note" hidden>
+            <div>
+              <strong>Private in-game messages (staff)</strong>
+              <p>Quest messages are sent by the game mod straight to one player's chat box or screen, never by RCON. Tests go only to your own account, and you must be in-game.</p>
+              <p id="quest-messages-state">Loading…</p>
+              <div class="form-row">
+                <select id="quest-messages-style" aria-label="Message style">
+                  <option value="auto">Chat line, else notification</option>
+                  <option value="chat">Chat line only</option>
+                  <option value="notify">Notification only</option>
+                </select>
+                <button class="small-button" id="quest-messages-test" type="button">Send me a test</button>
+                <button class="small-button" id="quest-messages-probe" type="button">Probe game functions</button>
+              </div>
+              <p id="quest-messages-result" aria-live="polite"></p>
+            </div>
+          </section>
 
           <div class="quest-board-note">
             <span class="quest-note-dot"></span>
@@ -135,8 +155,8 @@
     </main>
     <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
   </div>
-  <script src="/assets/common.js?v=22"></script>
-  <script src="/assets/quests.js?v=8"></script>
+  <script src="/assets/common.js?v=2026112001"></script>
+  <script src="/assets/quests.js?v=10"></script>
   <script src="/assets/dynamic-challenges.js?v=5"></script>
   <script src="/assets/season-track.js?v=8"></script>
 </body>

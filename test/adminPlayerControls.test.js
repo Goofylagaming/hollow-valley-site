@@ -26,25 +26,44 @@ test("Admin Slay uses a dedicated audited AdminActions path", () => {
   assert.match(websiteRoutes, /req\.body\?\.confirm[^\n]+SLAY/);
 });
 
-test("CommandBridge v006.6 routes admin_slay only to AdminActions", () => {
+test("CommandBridge v006.9 routes admin_slay, self_slay, teleport_to and private messages only to AdminActions", () => {
   const lua = read("server-mods/CommandBridge/Scripts/main.lua");
-  assert.match(lua, /CommandBridge v006\.6/);
-  assert.match(lua, /MOD_VERSION = "v006\.6"/);
+  assert.match(lua, /CommandBridge v006\.9/);
+  assert.match(lua, /MOD_VERSION = "v006\.9"/);
   assert.match(lua, /AdminActions\/Saved\/inbox\.ndjson/);
   assert.match(lua, /verb == "admin_slay"/);
   assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"slay"\}\)/);
+  assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"self_slay"\}\)/);
+  assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"teleport_to", target\}\)/);
+  assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"private_message", hex, style\}\)/);
+  assert.match(lua, /string\.match\(hex, "\^\[0-9a-f\]\+\$"\)/);
+  assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"message_probe"\}\)/);
 });
 
-test("AdminActions v001 resolves Steam target and applies zero health", () => {
+test("AdminActions v008 resolves Steam target, applies zero health, teleports and messages privately", () => {
   const lua = read("server-mods/AdminActions/Scripts/main.lua");
-  assert.match(lua, /AdminActions v001/);
-  assert.match(lua, /MOD_VERSION = "v001"/);
+  assert.match(lua, /AdminActions v008/);
+  assert.match(lua, /MOD_VERSION = "v008"/);
   assert.match(lua, /GetControllerBySteamId\(steam\)/);
   assert.match(lua, /K2_GetPawn\(\)/);
+  assert.match(lua, /SetSmited\(\)/);
   assert.match(lua, /SetHealth\(0\)/);
   assert.match(lua, /ForceNetUpdate\(\)/);
   assert.match(lua, /"source":"AdminActions"/);
+  // v005 probes lightning-related names but does not call these unverified helpers.
   assert.doesNotMatch(lua, /SpawnLightning|TriggerLightning|LightningStrike/);
+  // v006 self_slay reuses the zero-health path and skips the smite effect.
+  assert.match(lua, /verb == "self_slay" then\s+return cmdSlay\(steam, \{ playerInitiated = true \}\)/);
+  assert.match(lua, /if not opts\.playerInitiated then\s+smited, smiteErr = pcall\(function\(\) pawn:SetSmited\(\) end\)/);
+  // v007 teleport_to moves the player next to the target and refuses self-targets.
+  assert.match(lua, /verb == "teleport_to" then\s+return cmdTeleportTo\(steam, tokens\[2\]\)/);
+  assert.match(lua, /K2_TeleportTo\(dest, rotation\)/);
+  assert.match(lua, /You cannot teleport to yourself\./);
+  // v008 private_message uses the game's own client functions, never RCON.
+  assert.match(lua, /verb == "private_message" then\s+return cmdPrivateMessage\(steam, tokens\[2\], tokens\[3\]\)/);
+  assert.match(lua, /auto = \{"SendNewChatMessage", "ClientShowNotification"\}/);
+  assert.match(lua, /unfamiliar parameter/);
+  assert.doesNotMatch(lua, /rcon/i);
 });
 
 test("Admin Hub renders connected player controls and requires browser confirmation", () => {

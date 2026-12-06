@@ -3,9 +3,17 @@ const { requireAdmin } = require("../middleware/requireAuth");
 const automation = require("../services/automationWebsiteClient");
 const dinoRequestAdmin = require("../services/dinoStorageRequestAdminClient");
 const { db } = require("../db");
+const { buildLivePlayersView, loadWebsiteAccounts } = require("../services/livePlayersView");
 const playableSpecies = require("../data/species.json").filter((item) => item.releasedInEvrima !== false);
 const speciesIndex = new Map(playableSpecies.map((item) => [String(item.id), item]));
 
+const { validateSchedule } = require('../../automation-platform/src/services/eventSchedule');
+// Keep event eligibility separate from shop/storage eligibility.
+if (!speciesIndex.has('kentrosaurus')) {
+  const kentro = { id: 'kentrosaurus', name: 'Kentrosaurus' };
+  playableSpecies.push(kentro);
+  speciesIndex.set(kentro.id, kentro);
+}
 const router = express.Router();
 
 function mapAutomationError(error, fallback) {
@@ -128,6 +136,61 @@ router.get("/players", async (_req, res) => {
     const mapped = mapAutomationError(error, "Could not load connected players.");
     return res.status(mapped.status).json(mapped.body);
   }
+});
+
+router.get("/live-players", async (_req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  let snapshot;
+  try {
+    snapshot = await automation.getServerSnapshot();
+  } catch (error) {
+    const mapped = mapAutomationError(error, "Could not load live players.");
+    return res.status(mapped.status).json(mapped.body);
+  }
+
+  let sessions = [];
+  let presenceAvailable = true;
+  let presenceEnabled = true;
+  try {
+    const presence = await automation.getAdminPresence({ limit: 200, activeOnly: true });
+    if (presence?.summary && presence.summary.enabled === false) {
+      presenceEnabled = false;
+    } else {
+      sessions = Array.isArray(presence?.sessions) ? presence.sessions : [];
+    }
+  } catch {
+    presenceAvailable = false;
+    presenceEnabled = false;
+  }
+
+  const steamIds = [];
+  const seen = new Set();
+  for (const entry of [
+    ...(Array.isArray(snapshot?.players) ? snapshot.players : []),
+    ...(Array.isArray(snapshot?.characters) ? snapshot.characters : []),
+  ]) {
+    const steamId = snapshotSteamId(entry);
+    if (!/^\d{17}$/.test(steamId) || seen.has(steamId)) continue;
+    seen.add(steamId);
+    steamIds.push(steamId);
+  }
+
+  let accounts = [];
+  let accountsAvailable = true;
+  try {
+    accounts = loadWebsiteAccounts(db, steamIds);
+  } catch {
+    accountsAvailable = false;
+  }
+
+  return res.json(buildLivePlayersView({
+    snapshot,
+    sessions,
+    accounts,
+    presenceAvailable,
+    presenceEnabled,
+    accountsAvailable,
+  }));
 });
 
 router.get("/player-records/:steamId", async (req, res) => {
@@ -376,8 +439,8 @@ router.post("/species-coin-events", async (req, res) => {
   const inputBonuses = input.speciesBonuses == null
     ? [{ species: input.species, coinsPerMinute: input.coinsPerMinute }]
     : input.speciesBonuses;
-  if (!Array.isArray(inputBonuses) || inputBonuses.length < 1 || inputBonuses.length > 20) {
-    return res.status(400).json({ error: "Choose 1–20 playable dinosaurs for this event." });
+  if (!Array.isArray(inputBonuses) || inputBonuses.length < 1 || inputBonuses.length > 21) {
+    return res.status(400).json({ error: "Choose 1–21 playable dinosaurs for this event." });
   }
   const seen = new Set();
   const speciesBonuses = [];
@@ -398,8 +461,8 @@ router.post("/species-coin-events", async (req, res) => {
     speciesBonuses.push({ species: species.id, coinsPerMinute: coins });
   }
   speciesBonuses.sort((a, b) => a.species.localeCompare(b.species));
-  if (!Number.isSafeInteger(input.durationMinutes) || input.durationMinutes < 5 || input.durationMinutes > 720) {
-    return res.status(400).json({ error: "Duration must be 5–720 minutes." });
+  try { validateSchedule(input); } catch (error) {
+    return res.status(400).json({ error: error.message });
   }
   if (input.growthMultiplier !== undefined && input.growthMultiplier !== null) {
     return res.status(400).json({ error: "Species-specific growth is not available until a game-side override is verified." });
@@ -425,6 +488,9 @@ router.post("/species-coin-events", async (req, res) => {
       coinsPerMinute: speciesBonuses[0].coinsPerMinute,
       speciesBonuses,
       durationMinutes: input.durationMinutes,
+      scheduleMode: input.scheduleMode,
+      endsAt: input.endsAt,
+      timezone: input.timezone,
       startsAt: input.startsAt || undefined,
       requestId: input.requestId,
       autoAnnounce: input.autoAnnounce !== false,

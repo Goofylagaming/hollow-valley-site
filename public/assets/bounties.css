@@ -1,0 +1,3 @@
+/* Bounty board. Shares the auction layout helpers in auctions.css. */
+.bounty-card .bounty-total { font-size: 1.6rem; font-weight: 700; margin: 4px 0 6px; }
+.bounty-card.is-you { outline: 2px solid var(--red, #d9534f); }

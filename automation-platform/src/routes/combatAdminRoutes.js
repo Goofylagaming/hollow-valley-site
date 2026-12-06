@@ -2,6 +2,7 @@ const express = require('express');
 const { requireAdminToken } = require('../middleware/adminAuth');
 const audit = require('../services/auditService');
 const combatEvents = require('../services/combatEventService');
+const killFeed = require('../services/killFeedService');
 
 const router = express.Router();
 router.use(requireAdminToken);
@@ -9,6 +10,14 @@ router.get('/report-context', (req,res)=>{
   res.set('Cache-Control','private, no-store');
   try{return res.json(combatEvents.reportContext(req.query));}
   catch(error){const status=[400,503].includes(error.status)?error.status:503;return res.status(status).json({error:status===400?'A valid report time and participants are required.':'Report context is unavailable.'});}
+});
+
+router.get('/kills', (req, res) => {
+  try {
+    res.json(killFeed.staffList({ limit: req.query.limit }));
+  } catch (error) {
+    res.status(400).json({ error: 'Unable to read kill feed details.' });
+  }
 });
 
 router.post('/reset-stats', async (req, res) => {

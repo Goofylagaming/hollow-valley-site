@@ -52,6 +52,23 @@ const HOUR_MS = 60 * 60 * 1000;
 if (!db.prepare('PRAGMA table_info(combat_events)').all().some(c => c.name === 'victim_species')) {
   db.exec('ALTER TABLE combat_events ADD COLUMN victim_species TEXT');
 }
+for (const [column, type] of [
+  ['killer_species_label', 'TEXT'],
+  ['killer_growth', 'REAL'],
+  ['killer_gender', 'TEXT'],
+  ['victim_species_label', 'TEXT'],
+  ['victim_growth', 'REAL'],
+  ['victim_gender', 'TEXT'],
+]) {
+  if (!db.prepare('PRAGMA table_info(combat_events)').all().some(c => c.name === column)) {
+    db.exec(`ALTER TABLE combat_events ADD COLUMN ${column} ${type}`);
+  }
+}
+for (const column of ['killer_x', 'killer_y', 'killer_z', 'victim_x', 'victim_y', 'victim_z']) {
+  if (!db.prepare('PRAGMA table_info(combat_events)').all().some(c => c.name === column)) {
+    db.exec(`ALTER TABLE combat_events ADD COLUMN ${column} REAL`);
+  }
+}
 const DAY_MS = 24 * HOUR_MS;
 for (const [name, type] of [['killer_species', 'TEXT'], ['victim_growth', 'REAL'], ['event_location', 'TEXT']]) {
   if (!db.prepare('PRAGMA table_info(combat_events)').all().some(column => column.name === name)) db.exec(`ALTER TABLE combat_events ADD COLUMN ${name} ${type}`);
@@ -101,6 +118,24 @@ function cleanName(value) {
   return name ? name.slice(0, 80) : null;
 }
 
+function cleanSpeciesLabel(value) {
+  const name = String(value || '').replace(/[\x00-\x1f\x7f]/g, '').trim().replace(/\s+/g, ' ');
+  if (!/^[A-Za-z][A-Za-z0-9' _-]{0,39}$/.test(name)) return null;
+  return name;
+}
+
+function cleanGender(value) {
+  const gender = String(value || '').trim();
+  return /^[A-Za-z]{3,16}$/.test(gender) ? gender : null;
+}
+
+function cleanGrowth(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0 || number > 1.5) return null;
+  return Math.round(number * 1e6) / 1e6;
+}
+
 function validateOccurredAt(value) {
   const time = new Date(value);
   if (!Number.isFinite(time.getTime())) {
@@ -110,6 +145,17 @@ function validateOccurredAt(value) {
     throw feedError('COMBAT_EVENT_INVALID', 'Combat event occurredAt is too far in the future.');
   }
   return time.toISOString();
+}
+
+function finiteCoord(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function readLocation(value) {
+  if (!value || typeof value !== 'object') return { x: null, y: null, z: null };
+  return { x: finiteCoord(value.x), y: finiteCoord(value.y), z: finiteCoord(value.z) };
 }
 
 function normalizeEvent(input = {}, env = process.env) {
@@ -124,6 +170,8 @@ function normalizeEvent(input = {}, env = process.env) {
   }
   const victimSteamId = validateSteamId(input.victimSteamId);
   const killerSteamId = validateSteamId(input.killerSteamId, { optional: true });
+  const killerLocation = readLocation(input.killerLocation);
+  const victimLocation = readLocation(input.victimLocation);
   return {
     id: validateEventId(input.eventId || input.id),
     occurredAt: validateOccurredAt(input.occurredAt),
@@ -133,9 +181,16 @@ function normalizeEvent(input = {}, env = process.env) {
     victimName: cleanName(input.victimName),
     victimSpecies: canonicalCombatSpecies(input.victimSpecies),
     killerSpecies: killerSteamId ? canonicalCombatSpecies(input.killerSpecies) : null,
-    victimGrowth: input.victimGrowth ?? null,
     eventLocation,
+    victimSpeciesLabel: cleanSpeciesLabel(input.victimSpecies),
+    victimGrowth: cleanGrowth(input.victimGrowth),
+    victimGender: cleanGender(input.victimGender),
+    killerSpeciesLabel: cleanSpeciesLabel(input.killerSpecies),
+    killerGrowth: cleanGrowth(input.killerGrowth),
+    killerGender: cleanGender(input.killerGender),
     source: sourceName(env),
+    killerLocation,
+    victimLocation,
   };
 }
 
@@ -172,6 +227,7 @@ function sameEvent(row, event) {
     row.victim_steam_id === event.victimSteamId &&
     (row.victim_name || null) === event.victimName &&
     compatibleSpecies(row, event) &&
+    compatibleDetails(row, event) &&
     row.source === event.source;
 }
 
@@ -180,8 +236,45 @@ function compatibleSpecies(row, event) {
   // original evidence. Two contradictory known species still fail closed.
   return (!row.victim_species || !event.victimSpecies || row.victim_species === event.victimSpecies) &&
     (!row.killer_species || !event.killerSpecies || row.killer_species === event.killerSpecies) &&
-    (row.victim_growth == null || event.victimGrowth == null || row.victim_growth === event.victimGrowth) &&
     (!row.event_location || !event.eventLocation || row.event_location === event.eventLocation);
+}
+
+function blankDetail(value) {
+  return value === null || value === undefined || value === '';
+}
+
+function compatibleDetail(stored, incoming) {
+  if (blankDetail(stored) || blankDetail(incoming)) return true;
+  return stored === incoming;
+}
+
+function compatibleGrowth(stored, incoming) {
+  if (blankDetail(stored) || blankDetail(incoming)) return true;
+  const left = Number(stored);
+  const right = Number(incoming);
+  return Number.isFinite(left) && Number.isFinite(right) && Math.abs(left - right) < 0.00001;
+}
+
+function speciesKey(value) {
+  if (blankDetail(value)) return null;
+  return canonicalCombatSpecies(value) || value;
+}
+
+function compatibleSpeciesLabel(stored, incoming) {
+  if (blankDetail(stored) || blankDetail(incoming)) return true;
+  return speciesKey(stored) === speciesKey(incoming);
+}
+
+function compatibleDetails(row, event) {
+  // A later replay may omit growth or species. That does not fill the gap
+  // and does not count as a different kill. Two known values that disagree do.
+  // Labels that canonicalize to the same species are the same evidence.
+  return compatibleSpeciesLabel(row.killer_species_label, event.killerSpeciesLabel)
+    && compatibleSpeciesLabel(row.victim_species_label, event.victimSpeciesLabel)
+    && compatibleDetail(row.killer_gender, event.killerGender)
+    && compatibleDetail(row.victim_gender, event.victimGender)
+    && compatibleGrowth(row.killer_growth, event.killerGrowth)
+    && compatibleGrowth(row.victim_growth, event.victimGrowth);
 }
 
 function upsertPlayer(steamId, displayName) {
@@ -198,12 +291,17 @@ function upsertPlayer(steamId, displayName) {
 function trackQuestChallenges(row) {
   if (!row) return { skipped: true, duplicate: false, completed: [] };
   try {
-    return questChallenges.recordCombatEvent({
+    const result = questChallenges.recordCombatEvent({
       id: row.id,
       occurredAt: row.occurred_at,
       killerSteamId: row.killer_steam_id,
       victimSteamId: row.victim_steam_id,
     });
+    if (result?.completed?.length) {
+      try { require('./questsV2Service').grantDueCrates(row.killer_steam_id); }
+      catch (error) { console.warn('[quest-streak-crate]', error.message); }
+    }
+    return result;
   } catch (error) {
     console.warn('[quest-combat]', error.message);
     return { skipped: true, duplicate: false, completed: [], error: error.message };
@@ -227,6 +325,9 @@ function ingestEvent(input, { env = process.env } = {}) {
     if (!compatibleSpecies(semanticExisting, event)) {
       throw feedError('COMBAT_EVENT_CONFLICT', 'Combat occurrence already exists with different species evidence.');
     }
+    if (!compatibleDetails(semanticExisting, event)) {
+      throw feedError('COMBAT_EVENT_CONFLICT', 'Combat occurrence already exists with different combat evidence.');
+    }
     return { duplicate: true, event: semanticExisting, questChallenges: trackQuestChallenges(semanticExisting) };
   }
 
@@ -244,14 +345,19 @@ function ingestEvent(input, { env = process.env } = {}) {
       if (!compatibleSpecies(semanticRaced, event)) {
         throw feedError('COMBAT_EVENT_CONFLICT', 'Combat occurrence already exists with different species evidence.');
       }
+      if (!compatibleDetails(semanticRaced, event)) {
+        throw feedError('COMBAT_EVENT_CONFLICT', 'Combat occurrence already exists with different combat evidence.');
+      }
       db.exec('COMMIT');
       return { duplicate: true, event: semanticRaced, questChallenges: trackQuestChallenges(semanticRaced) };
     }
 
     db.prepare(`
       INSERT INTO combat_events
-        (id, occurred_at, killer_steam_id, killer_name, victim_steam_id, victim_name, source, victim_species, killer_species, victim_growth, event_location)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, occurred_at, killer_steam_id, killer_name, victim_steam_id, victim_name, source, victim_species, killer_species, event_location,
+         killer_x, killer_y, killer_z, victim_x, victim_y, victim_z,
+         killer_species_label, killer_growth, killer_gender, victim_species_label, victim_growth, victim_gender)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       event.id,
       event.occurredAt,
@@ -262,8 +368,19 @@ function ingestEvent(input, { env = process.env } = {}) {
       event.source,
       event.victimSpecies,
       event.killerSpecies,
+      event.eventLocation,
+      event.killerLocation?.x ?? null,
+      event.killerLocation?.y ?? null,
+      event.killerLocation?.z ?? null,
+      event.victimLocation?.x ?? null,
+      event.victimLocation?.y ?? null,
+      event.victimLocation?.z ?? null,
+      event.killerSpeciesLabel,
+      event.killerGrowth,
+      event.killerGender,
+      event.victimSpeciesLabel,
       event.victimGrowth,
-      event.eventLocation
+      event.victimGender
     );
 
     upsertPlayer(event.victimSteamId, event.victimName);
@@ -273,6 +390,26 @@ function ingestEvent(input, { env = process.env } = {}) {
 
     db.exec('COMMIT');
     const saved = getEvent(event.id);
+    try {
+      require('./killFeedService').recordCombatRow(saved);
+    } catch (error) {
+      console.warn('[kill-feed]', error.message);
+    }
+    try {
+      require('./bountyService').recordKill(saved);
+    } catch (error) {
+      console.warn('[bounty]', error.message);
+    }
+    try {
+      require('./crateExtrasService').recordKill(saved);
+    } catch (error) {
+      console.warn('[crate-earn]', error.message);
+    }
+    try {
+      require('./valleyPointsService').recordKill(saved);
+    } catch (error) {
+      console.warn('[valley-points]', error.message);
+    }
     return { duplicate: false, event: saved, questChallenges: trackQuestChallenges(saved) };
   } catch (error) {
     try { db.exec('ROLLBACK'); } catch {}
@@ -450,6 +587,61 @@ function leaderboard({ hours = 24 * 31, period = null, limit = 100, nowMs = Date
   };
 }
 
+function locationFrom(row, prefix) {
+  const x = row[`${prefix}_x`];
+  const y = row[`${prefix}_y`];
+  const z = row[`${prefix}_z`];
+  if (![x, y].every((value) => value === null || value === undefined || Number.isFinite(Number(value)))) return null;
+  if (x === null || x === undefined || y === null || y === undefined) return null;
+  return { x: Number(x), y: Number(y), z: z === null || z === undefined ? null : Number(z) };
+}
+
+function listForTerritory({ since, limit = 100 } = {}) {
+  const safeLimit = Math.max(1, Math.min(250, Number(limit) || 100));
+  const after = since ? validateOccurredAt(since) : null;
+  const rows = after
+    ? db.prepare(`
+        SELECT * FROM combat_events
+        WHERE datetime(occurred_at) > datetime(?)
+        ORDER BY occurred_at ASC, id ASC
+        LIMIT ?
+      `).all(after, safeLimit)
+    : db.prepare(`
+        SELECT * FROM combat_events
+        ORDER BY occurred_at ASC, id ASC
+        LIMIT ?
+      `).all(safeLimit);
+  return {
+    events: rows.map((row) => ({
+      id: row.id,
+      eventId: row.id,
+      occurredAt: row.occurred_at,
+      killerSteamId: row.killer_steam_id,
+      killerName: row.killer_name,
+      victimSteamId: row.victim_steam_id,
+      victimName: row.victim_name,
+      victimSpecies: row.victim_species,
+      killerLocation: locationFrom(row, 'killer'),
+      victimLocation: locationFrom(row, 'victim'),
+    })),
+  };
+}
+
+// Most recent recorded kill the player took part in, as killer or victim.
+// The game log records deaths, not hits, so this cannot see a fight that has
+// not produced a kill yet.
+function lastInvolvementAt(steamId) {
+  const steam = String(steamId || '');
+  if (!/^\d{17}$/.test(steam)) return null;
+  const row = db.prepare(`
+    SELECT MAX(occurred_at) AS last
+    FROM combat_events
+    WHERE killer_steam_id = ? OR victim_steam_id = ?
+  `).get(steam, steam);
+  const ms = Date.parse(row?.last || '');
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
 function reportContext(input){
   return require('./reportContextService').createReportContextSource({combatDb:db,readChat:()=>require('./chatFeedService').list({limit:500})}).read(input);
 }
@@ -457,11 +649,13 @@ function reportContext(input){
 module.exports = {
   reportContext,
   enabled,
+  lastInvolvementAt,
   configured,
   sourceName,
   state,
   normalizeEvent,
   ingestEvent,
+  listForTerritory,
   getPlayerReset,
   resetPlayerStats,
   brisbaneCalendarWindow,

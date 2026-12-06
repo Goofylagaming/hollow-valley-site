@@ -6,9 +6,9 @@ const { db } = require("../db");
 
 const MAX_VOTES = 3;
 const VOTABLE_FEATURE_IDS = Object.freeze([
-  // Features already in development leave the voting pool; all historical votes remain stored.
-  5, 6,
-  28, 30,
+  // Features in development leave idea voting; historical votes remain stored.
+  // #5 Dynamic Bounties entered development on 6 Dec 2026.
+  6, 28,
 ]);
 const eligible = new Set(VOTABLE_FEATURE_IDS);
 

@@ -1,3 +1,4 @@
+const closeFixtureDatabases = require("../test-support/closeFixtureDatabases");
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
@@ -43,6 +44,7 @@ test('old active Random Events migrate with NO ping and preserve all stored sett
     else process.env.AUTOMATION_DB_PATH = originalPath;
     if (originalGate === undefined) delete process.env.SPECIES_COIN_EVENTS_ENABLED;
     else process.env.SPECIES_COIN_EVENTS_ENABLED = originalGate;
+    closeFixtureDatabases(directory);
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
@@ -51,6 +53,10 @@ test('old active Random Events migrate with NO ping and preserve all stored sett
   assert.ok(fields.some(field => field.name === 'announce_route'));
   assert.ok(fields.some(field => field.name === 'species_bonuses_json'), 'additive multi-species field exists');
   const current = events.listEvents({ nowMs: start + 1000 }).events[0];
+  assert.equal(current.scheduleMode, 'duration');
+  assert.equal(current.timezone, null);
+  assert.equal(current.startsAt, new Date(start).toISOString());
+  assert.equal(current.endsAt, new Date(end).toISOString());
   assert.equal(current.id, id);
   assert.equal(current.title, 'PT Test');
   assert.equal(current.coinsPerMinute, 300);
