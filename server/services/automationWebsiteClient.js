@@ -277,6 +277,11 @@ function listBounties(viewerSteamId = null) {
   return call(`/bounties${query}`);
 }
 
+function getHeatBoard(viewerSteamId = null) {
+  const query = viewerSteamId ? `?viewer=${encodeURIComponent(validateSteamId(viewerSteamId))}` : '';
+  return call(`/heat${query}`);
+}
+
 function searchBountyTargets(query) {
   return call(`/bounties/targets?q=${encodeURIComponent(String(query || '').slice(0, 64))}`);
 }
@@ -1144,3 +1149,4 @@ module.exports.postTerritoryVictory = payload => call('/territory-results', {met
 module.exports.postTerritoryHolderRewards = payload => call('/territory-holder-rewards', { method: 'POST', body: payload });
 module.exports.postTerritorySeasonArchive = payload => call('/territory-season-archives', { method: 'POST', body: payload });
 module.exports.dailyLogin = (action, body) => call('/admin-wallet/daily-login/' + action, { method:'POST', body });
+module.exports.getHeatBoard = getHeatBoard;

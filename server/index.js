@@ -36,6 +36,7 @@ const teleportRouter = require("./routes/teleport");
 const privateMessagesRouter = require("./routes/privateMessages");
 const auctionsRouter = require("./routes/auctions");
 const bountiesRouter = require("./routes/bounties");
+const heatRouter = require("./routes/heat");
 const pointsRouter = require("./routes/points");
 const serverStatusRouter = require("./routes/serverStatus");
 const eventsRouter = require("./routes/events");
@@ -337,6 +338,7 @@ function createApp() {
   app.use("/api/private-messages", privateMessagesRouter);
   app.use("/api/auctions", auctionsRouter);
   app.use("/api/bounties", bountiesRouter);
+  app.use("/api/heat", heatRouter);
   app.use("/api/points", pointsRouter);
   app.use("/api/server-status", serverStatusRouter);
   app.use("/api/events", eventsRouter);

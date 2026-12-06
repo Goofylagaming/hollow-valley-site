@@ -8,7 +8,8 @@ const MAX_VOTES = 3;
 const VOTABLE_FEATURE_IDS = Object.freeze([
   // Features in development leave idea voting; historical votes remain stored.
   // #5 Dynamic Bounties entered development on 6 Dec 2026.
-  6, 28,
+  // #6 Heat / Wanted System entered development on 7 Dec 2026.
+  28,
 ]);
 const eligible = new Set(VOTABLE_FEATURE_IDS);
 

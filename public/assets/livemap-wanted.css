@@ -1,0 +1,10 @@
+#tracker-wanted { pointer-events: none; z-index: 11; }
+.wanted-zone { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.wanted-zone .wanted-ring { width: 64px; height: 64px; border-radius: 50%; border: 2px dashed rgba(255, 59, 92, .85); background: rgba(255, 59, 92, .14); animation: wanted-pulse 2.4s ease-in-out infinite; }
+.wanted-zone.l2 .wanted-ring { border-color: rgba(239, 138, 60, .85); background: rgba(239, 138, 60, .12); }
+.wanted-zone.l3 .wanted-ring { border-color: rgba(229, 83, 61, .85); background: rgba(229, 83, 61, .13); }
+.wanted-zone .wanted-label { font: 700 11px/1.2 system-ui, sans-serif; color: #fff; background: rgba(0, 0, 0, .7); padding: 2px 6px; border-radius: 4px; white-space: nowrap; text-align: center; }
+.wanted-zone .wanted-label small { display: block; font-weight: 500; opacity: .8; }
+.layer-swatch.wanted { background: rgba(255, 59, 92, .5); border: 1px dashed #ff3b5c; }
+@keyframes wanted-pulse { 50% { transform: scale(1.15); opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .wanted-zone .wanted-ring { animation: none; } }

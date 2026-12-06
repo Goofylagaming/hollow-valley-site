@@ -258,6 +258,11 @@ app.use('/api/website', (_req, res, next) => {
 app.use('/api/website', (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
+}, require('./routes/websiteHeatRoutes'));
+
+app.use('/api/website', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
 }, require('./routes/websitePointsRoutes'));
 
 app.use('/api/website', (_req, res, next) => {
@@ -332,6 +337,7 @@ if (require.main === module) {
   backgroundTimers.push(startDinoMarketplaceReconciler());
   backgroundTimers.push(require('./services/auctionService').startAuctionSettler());
   backgroundTimers.push(require('./services/bountyService').startBountyExpirer());
+  backgroundTimers.push(require('./services/heatService').startHeatSweeper());
   backgroundTimers.push(startOfficialMarketplaceFulfillment());
   backgroundTimers.push(require('./services/arcadeDinoDelivery').start());
   backgroundTimers.push(startDiscordAutomation());
