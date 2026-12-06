@@ -26,21 +26,24 @@ test("Admin Slay uses a dedicated audited AdminActions path", () => {
   assert.match(websiteRoutes, /req\.body\?\.confirm[^\n]+SLAY/);
 });
 
-test("CommandBridge v006.8 routes admin_slay, self_slay and teleport_to only to AdminActions", () => {
+test("CommandBridge v006.9 routes admin_slay, self_slay, teleport_to and private messages only to AdminActions", () => {
   const lua = read("server-mods/CommandBridge/Scripts/main.lua");
-  assert.match(lua, /CommandBridge v006\.8/);
-  assert.match(lua, /MOD_VERSION = "v006\.8"/);
+  assert.match(lua, /CommandBridge v006\.9/);
+  assert.match(lua, /MOD_VERSION = "v006\.9"/);
   assert.match(lua, /AdminActions\/Saved\/inbox\.ndjson/);
   assert.match(lua, /verb == "admin_slay"/);
   assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"slay"\}\)/);
   assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"self_slay"\}\)/);
   assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"teleport_to", target\}\)/);
+  assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"private_message", hex, style\}\)/);
+  assert.match(lua, /string\.match\(hex, "\^\[0-9a-f\]\+\$"\)/);
+  assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"message_probe"\}\)/);
 });
 
-test("AdminActions v007 resolves Steam target, applies zero health and teleports", () => {
+test("AdminActions v008 resolves Steam target, applies zero health, teleports and messages privately", () => {
   const lua = read("server-mods/AdminActions/Scripts/main.lua");
-  assert.match(lua, /AdminActions v007/);
-  assert.match(lua, /MOD_VERSION = "v007"/);
+  assert.match(lua, /AdminActions v008/);
+  assert.match(lua, /MOD_VERSION = "v008"/);
   assert.match(lua, /GetControllerBySteamId\(steam\)/);
   assert.match(lua, /K2_GetPawn\(\)/);
   assert.match(lua, /SetSmited\(\)/);
@@ -56,6 +59,11 @@ test("AdminActions v007 resolves Steam target, applies zero health and teleports
   assert.match(lua, /verb == "teleport_to" then\s+return cmdTeleportTo\(steam, tokens\[2\]\)/);
   assert.match(lua, /K2_TeleportTo\(dest, rotation\)/);
   assert.match(lua, /You cannot teleport to yourself\./);
+  // v008 private_message uses the game's own client functions, never RCON.
+  assert.match(lua, /verb == "private_message" then\s+return cmdPrivateMessage\(steam, tokens\[2\], tokens\[3\]\)/);
+  assert.match(lua, /auto = \{"SendNewChatMessage", "ClientShowNotification"\}/);
+  assert.match(lua, /unfamiliar parameter/);
+  assert.doesNotMatch(lua, /rcon/i);
 });
 
 test("Admin Hub renders connected player controls and requires browser confirmation", () => {

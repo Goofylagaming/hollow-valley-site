@@ -66,8 +66,34 @@ function teleportPlayer({ steamId, targetSteamId }) {
   });
 }
 
+// A private chat line or notification for one player, sent by the game mod
+// (never RCON). The text is hex-encoded so it passes the bridge untouched.
+function sendPrivateMessage({ steamId, text, style = 'auto' }) {
+  const body = String(text || '').replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 220);
+  if (!body) throw new Error('A message is required');
+  if (!['auto', 'chat', 'notify'].includes(style)) throw new Error('Message style must be auto, chat or notify');
+  return runImmediateCommand({
+    verb: 'private_message',
+    steamId: validateSteamId(steamId),
+    tokens: [Buffer.from(body, 'utf8').toString('hex'), style],
+    timeoutMs: 7000,
+  });
+}
+
+// Lists the game's chat and notification functions for one connected player.
+function probePrivateMessages({ steamId }) {
+  return runImmediateCommand({
+    verb: 'message_probe',
+    steamId: validateSteamId(steamId),
+    tokens: [],
+    timeoutMs: 10000,
+  });
+}
+
 module.exports = {
   validateSteamId,
+  sendPrivateMessage,
+  probePrivateMessages,
   runImmediateCommand,
   slayPlayer,
   selfSlayPlayer,

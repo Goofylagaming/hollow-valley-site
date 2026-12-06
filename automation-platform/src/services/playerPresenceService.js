@@ -411,6 +411,7 @@ async function ingestExternalPresenceSnapshot(input = {}) {
     require("./valleyLegacyService").recordSnapshot(players, sampledAt);
     const primeTracking = recordPrimeSnapshot(players, sampledAt);
     require('./playerMilestoneService').recordSnapshot(players, sampledAt);
+    require('./privateMessageService').onPresence(players);
     const sample = recordPresenceSample(players, sampledAt);
     prunePresenceSamples({
       retentionHours: Number(process.env.PLAYER_PRESENCE_RETENTION_HOURS || 24 * 31),
@@ -513,6 +514,7 @@ async function samplePresence({ force = false } = {}) {
     if (snapshot.source !== 'external-presence' && !snapshot.cached) {
       const characters = new Map((snapshot.characters || []).map(p => [String(p.steamId), p]));
       require('./playerMilestoneService').recordSnapshot(players.map(p => ({ ...characters.get(p.steamId), ...p })), snapshot.checkedAt || nowIso);
+      require('./privateMessageService').onPresence(players);
       require("./valleyLegacyService").recordSnapshot(players.map(p => ({
         ...characters.get(p.steamId), ...p,
       })), snapshot.checkedAt || nowIso);

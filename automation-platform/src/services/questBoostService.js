@@ -1,5 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const store = require('./economyStore');
+const v2 = require('./questsV2Service');
 
 const QUESTS = Object.freeze([
   {
@@ -185,6 +186,29 @@ function periodKeys(nowMs = Date.now(), zone = timezone()) {
   return { daily, weekly: `week:${formatYmd(monday)}`, timezone: zone };
 }
 
+// Quests v2 (questsV2Service) narrows the board to featured quests, raises
+// rewards and adds a streak. While it is off these return the originals.
+function activeQuests() {
+  return QUESTS.filter((quest) => v2.isActiveQuest(quest.id));
+}
+
+function effectiveBoost(quest) {
+  return v2.questBoost(quest.id, boostForQuest(quest));
+}
+
+function activeChallenges(metric) {
+  return CHALLENGES
+    .filter((challenge) => v2.isActiveChallenge(challenge.id) && (!metric || challenge.metric === metric))
+    .map((challenge) => ({ ...challenge, rewardCoins: v2.challengeReward(challenge.id, challenge.rewardCoins) }));
+}
+
+function noteCompletions(steamId, keys, completions) {
+  for (const item of completions) {
+    if (item.cadence === 'daily') v2.recordDailyCompletion(steamId, keys.daily);
+    v2.announceCompletion(steamId, item);
+  }
+}
+
 function questDefinitions() {
   return QUESTS.map((quest) => ({
     id: quest.id, title: quest.title, description: quest.description, cadence: quest.cadence,
@@ -225,7 +249,7 @@ function ensureState(steamId, keys) {
 
 function completeEligibleQuests(steamId, state, keys) {
   const achieved = [];
-  for (const quest of QUESTS) {
+  for (const quest of activeQuests()) {
     const periodKey = quest.cadence === 'daily' ? keys.daily : keys.weekly;
     const progressSeconds = quest.cadence === 'daily'
       ? quest.metric === 'consecutive'
@@ -238,12 +262,16 @@ function completeEligibleQuests(steamId, state, keys) {
       WHERE steam_id = ? AND quest_id = ? AND period_key = ?
     `).get(steamId, quest.id, periodKey);
     if (existing) continue;
-    const boostPercent = boostForQuest(quest);
+    const boostPercent = effectiveBoost(quest);
     store.db.prepare(`
       INSERT INTO economy_quest_achievements (steam_id, quest_id, period_key, boost_percent)
       VALUES (?, ?, ?, ?)
     `).run(steamId, quest.id, periodKey, boostPercent);
     achieved.push({ questId: quest.id, title: quest.title, boostPercent, periodKey });
+    noteCompletions(steamId, keys, [{
+      kind: 'boost', id: quest.id, cadence: quest.cadence, periodKey,
+      title: v2.presentQuest(quest).title, rewardText: `+${boostPercent}% coin boost is active.`,
+    }]);
   }
   return achieved;
 }
@@ -397,6 +425,7 @@ function completeChallenge(steamId, challenge, periodKey) {
   return {
     challengeId: challenge.id,
     title: challenge.title,
+    cadence: challenge.cadence,
     rewardCoins: challenge.rewardCoins,
     periodKey,
     duplicatePayout: Boolean(payout.duplicate),
@@ -409,7 +438,7 @@ function updateGrowthChallenges(steamId, player, keys) {
   const species = String(player?.species || '').trim() || null;
   const completed = [];
 
-  for (const challenge of CHALLENGES.filter((item) => item.metric === 'growth')) {
+  for (const challenge of activeChallenges('growth')) {
     const periodKey = challengePeriodKey(challenge, keys);
     if (challengeAchievement(steamId, challenge.id, periodKey)) continue;
     const row = challengeGrowthProgress(steamId, challenge.id, periodKey);
@@ -427,7 +456,7 @@ function updateSpeciesChallenges(steamId, player, elapsedSeconds, keys) {
   if (elapsed <= 0) return [];
   const completed = [];
 
-  for (const challenge of CHALLENGES.filter((item) => item.metric === 'seconds')) {
+  for (const challenge of activeChallenges('seconds')) {
     if (!speciesMatchesGroup(player?.species, challenge.speciesGroup)) continue;
     const periodKey = challengePeriodKey(challenge, keys);
     if (challengeAchievement(steamId, challenge.id, periodKey)) continue;
@@ -461,7 +490,7 @@ function recordCombatEvent(event = {}) {
 
     store.ensureWallet(killerSteamId);
     const completed = [];
-    for (const challenge of CHALLENGES.filter((item) => item.metric === 'kills')) {
+    for (const challenge of activeChallenges('kills')) {
       const periodKey = challengePeriodKey(challenge, keys);
       if (challengeAchievement(killerSteamId, challenge.id, periodKey)) continue;
       const progress = incrementNumericProgress(killerSteamId, challenge.id, periodKey, 1);
@@ -470,6 +499,7 @@ function recordCombatEvent(event = {}) {
       if (completion) completed.push(completion);
     }
 
+    noteChallengeCompletions(killerSteamId, keys, completed);
     store.db.prepare(`
       INSERT INTO economy_challenge_combat_events (event_id, processed_at)
       VALUES (?, datetime('now'))
@@ -482,8 +512,20 @@ function recordCombatEvent(event = {}) {
   }
 }
 
+function noteChallengeCompletions(steamId, keys, completed) {
+  noteCompletions(steamId, keys, completed.map((item) => {
+    const challenge = CHALLENGES.find((entry) => entry.id === item.challengeId);
+    return {
+      kind: 'challenge', id: item.challengeId, cadence: item.cadence, periodKey: item.periodKey,
+      title: challenge ? v2.presentChallenge(challenge).title : item.title,
+      rewardText: `+${Number(item.rewardCoins).toLocaleString('en-AU')} VC paid to your wallet.`,
+    };
+  }));
+}
+
 function getChallengeStatus(steamId, keys) {
-  return CHALLENGES.map((challenge) => {
+  return activeChallenges().map((original) => {
+    const challenge = v2.presentChallenge(original);
     const periodKey = challengePeriodKey(challenge, keys);
     const achievement = challengeAchievement(steamId, challenge.id, periodKey);
     let progressValue = 0;
@@ -566,12 +608,15 @@ function updateQuestProgress(steamId, {
     ...updateGrowthChallenges(id, player, keys),
     ...updateSpeciesChallenges(id, player, elapsed, keys),
   ];
+  noteChallengeCompletions(id, keys, newlyCompletedChallenges);
+  const quests = getQuestStatus(id, { nowMs });
+  v2.remindIfDue(id, quests);
   return {
     state,
     keys,
     newlyAchieved,
     newlyCompletedChallenges,
-    quests: getQuestStatus(id, { nowMs }),
+    quests,
   };
 }
 
@@ -582,7 +627,8 @@ function getQuestStatus(steamId, { nowMs = Date.now() } = {}) {
   const achievements = store.listQuestAchievements(id, { periodKeys: [keys.daily, keys.weekly] });
   const achievementMap = new Map(achievements.map((item) => [item.quest_id, item]));
 
-  const quests = QUESTS.map((quest) => {
+  const quests = activeQuests().map((original) => {
+    const quest = v2.presentQuest(original);
     const periodKey = quest.cadence === 'daily' ? keys.daily : keys.weekly;
     const periodMatches = quest.cadence === 'daily'
       ? state.daily_period_key === keys.daily
@@ -606,7 +652,7 @@ function getQuestStatus(steamId, { nowMs = Date.now() } = {}) {
       completed: Boolean(achievement),
       completedAt: achievement?.achieved_at || null,
       periodKey,
-      boostPercent: achievement ? Number(achievement.boost_percent) : boostForQuest(quest),
+      boostPercent: achievement ? Number(achievement.boost_percent) : effectiveBoost(original),
     };
   });
 
@@ -623,6 +669,8 @@ function getQuestStatus(steamId, { nowMs = Date.now() } = {}) {
     maxTotalBoostPercent: maxTotalBoostPercent(),
     quests,
     challenges: getChallengeStatus(id, keys),
+    v2: v2.enabled(),
+    streak: v2.enabled() ? v2.streakStatus(id, keys.daily) : null,
   };
 }
 
