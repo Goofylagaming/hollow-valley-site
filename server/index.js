@@ -367,6 +367,7 @@ function createApp() {
   app.use("/api/event-teams", require("./routes/eventTeams").createRouter());
   app.use("/api/event-results", require("./routes/eventResults").createRouter());
   app.use("/api/friends", friendsRouter);
+  app.use("/api/companion", require("./routes/companion").createCompanionRouter());
   app.use("/api/roadmap", roadmapCommunityRouter);
   app.use("/api/community-guides", communityGuidesRouter);
   app.use("/api/site-updates", siteUpdatesRouter);
@@ -410,6 +411,11 @@ function createApp() {
   app.all(["/api/park", "/api/playerdata", "/api/redeem", "/api/parked", "/api/admin"], legacyDirectGameApiRetired);
 
   const PAGE_ROUTES = ["death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "voice", "reports", "merch"];
+  // Player companion page (#30): hidden until COMPANION_ENABLED=1.
+  app.get("/companion", (req, res, next) => {
+    if (process.env.COMPANION_ENABLED !== "1") return next();
+    res.sendFile(path.join(__dirname, "..", "public", "companion.html"));
+  });
   for (const page of PAGE_ROUTES) {
     app.get(`/${page}`, (req, res) => {
       res.sendFile(path.join(__dirname, "..", "public", `${page}.html`));

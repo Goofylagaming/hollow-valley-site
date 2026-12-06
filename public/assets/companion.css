@@ -1,0 +1,13 @@
+.hv-companion-main{max-width:1100px;margin:0 auto;padding:1.5rem 1rem}
+.hv-companion-kicker{letter-spacing:.12em;font-size:.75rem;opacity:.7;margin:0}
+.hv-companion-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin-top:1rem}
+.hv-companion-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:1rem}
+.hv-companion-card h2{font-size:1rem;margin:0 0 .5rem}
+.hv-companion-card ul{list-style:none;margin:0 0 .5rem;padding:0}
+.hv-companion-card li{padding:.25rem 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.hv-companion-big{font-size:1.6rem;font-weight:700;margin:.25rem 0}
+.hv-companion-big[data-state=online]{color:#5fd38d}
+.hv-companion-big[data-state=offline]{color:#ff6b6b}
+.hv-companion-links{display:flex;flex-direction:column;gap:.5rem}
+.hv-companion-button{display:block;padding:.55rem .75rem;border-radius:8px;background:rgba(95,211,141,.12);text-decoration:none}
+.hv-companion-foot{opacity:.6;font-size:.8rem;margin-top:1rem}

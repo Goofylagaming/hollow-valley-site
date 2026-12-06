@@ -1,0 +1,49 @@
+"use strict";
+// One small read for the Hollow Valley Companion (#30): server status, the next
+// events and, when signed in, which friends are online. Names only; no Steam IDs.
+const UPCOMING_MS = 24 * 3600000;
+
+function serverPart(state) {
+  if (!state || state.configured === false) return { known: false };
+  return {
+    known: state.stale !== true,
+    online: state.online === true,
+    playerCount: Number.isSafeInteger(state.playerCount) ? state.playerCount : null,
+    maxPlayers: Number.isSafeInteger(state.maxPlayers) ? state.maxPlayers : null,
+    checkedAt: state.lastChecked || null,
+  };
+}
+
+function eventsPart(events, now) {
+  return (Array.isArray(events) ? events : [])
+    .filter((e) => e && typeof e.title === "string" && !["completed", "cancelled"].includes(e.status))
+    .map((e) => ({ id: String(e.id), title: e.title.slice(0, 120), startTime: e.startTime, endTime: e.endTime || null, url: e.url || null, at: Date.parse(e.startTime) }))
+    .filter((e) => Number.isFinite(e.at) && (e.at >= now - 3 * 3600000) && e.at <= now + UPCOMING_MS)
+    .filter((e) => !e.endTime || Date.parse(e.endTime) >= now)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, 5)
+    .map(({ at, ...e }) => ({ ...e, live: at <= now }));
+}
+
+function friendsPart(state) {
+  if (!state) return null;
+  const friends = Array.isArray(state.friends) ? state.friends : [];
+  return {
+    online: friends.filter((f) => f && f.online === true).map((f) => String(f.username || "Friend").slice(0, 64)).sort((a, b) => a.localeCompare(b)),
+    total: friends.length,
+    incomingRequests: Array.isArray(state.incoming) ? state.incoming.length : 0,
+  };
+}
+
+function buildSummary({ status, events, friends, signedIn, now = Date.now() }) {
+  return {
+    version: 1,
+    generatedAt: new Date(now).toISOString(),
+    signedIn: signedIn === true,
+    server: serverPart(status),
+    events: eventsPart(events, now),
+    friends: signedIn ? friendsPart(friends) : null,
+  };
+}
+
+module.exports = { buildSummary };
