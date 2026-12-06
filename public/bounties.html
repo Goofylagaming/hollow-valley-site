@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Hollow Valley bounty board: put Valley Coin on a player's head, or claim it with the next kill.">
+  <title>Bounty Board | Hollow Valley</title>
+  <link rel="stylesheet" href="/assets/styles.css?v=22">
+  <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
+  <link rel="stylesheet" href="/assets/snapshot-ui.css?v=4">
+  <link rel="stylesheet" href="/assets/auctions.css?v=1">
+  <link rel="stylesheet" href="/assets/bounties.css?v=1">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="nav-slot"></div>
+    <main>
+      <section class="page-header">
+        <p class="overline green">COMMUNITY · BOUNTIES</p>
+        <h1>Bounty <span>Board.</span></h1>
+        <p class="section-intro">Put Valley Coin on a player's head. The next player to kill them on the server collects the whole bounty.</p>
+        <p class="auction-rules" id="bounty-rules"></p>
+      </section>
+      <div id="bounty-alert" class="skin-alert" role="status" aria-live="polite" hidden></div>
+      <div id="bounty-closed" class="panel auction-note" hidden>The bounty board is not open yet. Check back soon.</div>
+
+      <div id="bounty-app" hidden>
+        <section class="auction-stats" aria-label="Bounty overview">
+          <div class="summary-tile"><small>OPEN BOUNTIES</small><b id="bounty-open-count">0</b><span>Highest first</span></div>
+          <div class="summary-tile"><small>YOUR KILL STREAK</small><b id="bounty-streak">—</b><span id="bounty-streak-note">Kills since your last death</span></div>
+          <div class="summary-tile"><small>ON YOUR HEAD</small><b id="bounty-mine">—</b><span>Valley Coin</span></div>
+        </section>
+
+        <section class="panel">
+          <div class="list-heading"><span>WANTED</span><span>Paid on the next recorded kill</span></div>
+          <div id="bounty-open" class="auction-grid" aria-live="polite"></div>
+        </section>
+
+        <section class="panel" id="bounty-place-panel" hidden>
+          <div class="list-heading"><span>PLACE A BOUNTY</span><span id="bounty-limits"></span></div>
+          <form id="bounty-search-form" class="auction-form">
+            <label>Find a player by in-game name or Steam ID
+              <input id="bounty-search" minlength="2" maxlength="64" required>
+            </label>
+            <button type="submit" class="small-button">Search</button>
+          </form>
+          <div id="bounty-search-results" class="auction-staff-list"></div>
+          <p class="section-intro auction-small">Your coins are held while the bounty is open and come back to you if nobody claims it before it expires. Anyone who kills the target collects, including you if you placed it.</p>
+        </section>
+
+        <section class="panel">
+          <div class="list-heading"><span>RECENTLY CLAIMED</span><span>Latest payouts</span></div>
+          <div id="bounty-recent" class="auction-staff-list"></div>
+        </section>
+
+        <section class="panel" id="bounty-staff-panel" hidden>
+          <div class="list-heading"><span>STAFF BOUNTIES</span><span>New coins, not refunded if unclaimed</span></div>
+          <p class="section-intro auction-small">Search above, then use a result's "Staff bounty" button. Cancelling refunds player money only.</p>
+          <div id="bounty-staff-list" class="auction-staff-list"></div>
+        </section>
+      </div>
+    </main>
+    <footer><span>© 2026 Hollow Valley</span><span>AUSTRALIAN ISLE SERVER</span><a href="/">Back to top ↑</a></footer>
+  </div>
+  <script src="/assets/common.js?v=2026112001"></script>
+  <script src="/assets/bounties.js?v=1"></script>
+</body>
+</html>

@@ -261,6 +261,46 @@ function cancelAuction(id, { steamId, staffOverride = false }) {
   });
 }
 
+function listBounties(viewerSteamId = null) {
+  const query = viewerSteamId ? `?viewer=${encodeURIComponent(validateSteamId(viewerSteamId))}` : '';
+  return call(`/bounties${query}`);
+}
+
+function searchBountyTargets(query) {
+  return call(`/bounties/targets?q=${encodeURIComponent(String(query || '').slice(0, 64))}`);
+}
+
+function listStaffBounties() {
+  return call('/bounties/staff');
+}
+
+function placeBounty({ steamId, targetSteamId, amount, idempotencyKey }) {
+  return call('/bounties', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), targetSteamId: validateSteamId(targetSteamId), amount, idempotencyKey },
+  });
+}
+
+function placeStaffBounty({ steamId, targetSteamId, amount, note = '', idempotencyKey }) {
+  return call('/bounties/staff', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), targetSteamId: validateSteamId(targetSteamId), amount, note, idempotencyKey },
+  });
+}
+
+function cancelBounty(id, { steamId }) {
+  const bountyId = String(id || '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(bountyId)) {
+    const error = new Error('Bounty not found.');
+    error.status = 404;
+    throw error;
+  }
+  return call(`/bounties/${encodeURIComponent(bountyId)}/cancel`, {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId) },
+  });
+}
+
 function getWallet(steamId) {
   return call(`/wallet/${encodeURIComponent(validateSteamId(steamId))}`);
 }
@@ -1039,6 +1079,12 @@ module.exports = {
   createAuction,
   bidOnAuction,
   cancelAuction,
+  listBounties,
+  searchBountyTargets,
+  listStaffBounties,
+  placeBounty,
+  placeStaffBounty,
+  cancelBounty,
   getAdminRestoreState,
   buildAdminRestoreJson,
   uploadAdminRestore,
