@@ -16,7 +16,7 @@
 <p id="availability-status" role="status"></p>
 </section>
 <div id="admin-content" hidden><p id="totals"></p>
-<section class="arcade-panel"><h2>Reward tables</h2><p>Changes apply to newly earned crates only. Types: coins (amount), skin (presetId, duplicate: convert or reroll, duplicateCoins), dinosaur (species, growthPercent). Every reward needs an id, label and positive integer weight. No paid crates or subscriber RNG perks.</p>
+<section class="arcade-panel"><h2>Reward tables</h2><p>Changes apply to newly earned crates only. Types: coins (amount), skin (presetId, duplicate: convert or reroll, duplicateCoins), dinosaur (species, growthPercent), fragments (family, amount), crate (family: a bonus crate). Every reward needs an id, label and positive integer weight. When the crate shop or supporter crates are switched on, crates can be bought only with earned Valley Coin, and supporters get one crate a month at the same odds as everyone else.</p>
 <form id="config-form"><label>Configuration JSON<textarea id="config" required></textarea></label><button>Validate & save</button></form></section>
 <section class="arcade-panel"><h2>Grant verified earned rewards</h2><form id="grant-form">
 <label>Player Steam ID<input name="steamId" pattern="[0-9]{17}" required></label>

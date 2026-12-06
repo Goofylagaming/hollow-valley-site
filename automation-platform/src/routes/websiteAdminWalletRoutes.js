@@ -167,9 +167,16 @@ router.post('/arcade-rewards/:action', (req,res) => {
       case 'admin': return res.json(rewards.adminState());
       case 'configure': return res.json(rewards.configure(b.actor,b.config,b.expectedVersion));
       case 'grant': return res.json(rewards.grant(b.actor,b.steamId,b.requestKey,b));
+      // Crate shop, supporter crates and earned-crate progress.
+      case 'crates': return res.json(require('../services/crateExtrasService').state(b.steamId,{tier:b.tier}));
+      case 'crate-buy': return res.json(require('../services/crateExtrasService').buy(b.steamId,b.family,b.requestKey));
+      case 'crate-supporter': return res.json(require('../services/crateExtrasService').claimSupporter(b.steamId,b.tier));
       default: return res.sendStatus(404);
     }
-  } catch(error) {return res.status(409).json({error:error.message});}
+  } catch(error) {
+    if(Number.isInteger(error.status))return res.status(error.status).json(error.payload||{error:error.message});
+    return res.status(409).json({error:error.message});
+  }
 });
 
 module.exports = router;

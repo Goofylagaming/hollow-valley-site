@@ -155,6 +155,12 @@ function rewardOnlinePlayers(players, { nowMs = Date.now(), expectedIntervalMs =
           updated_at = datetime('now')
       `).run(steamId, Number(nowMs), remainder, rewardedIntervals);
       db.exec('COMMIT');
+      // Earned Arcade crates count the same continuous online time.
+      try {
+        require('./crateExtrasService').recordPlaytime(steamId, countElapsed, { now: Number(nowMs) });
+      } catch (error) {
+        console.warn('[crate-earn]', error.message);
+      }
     } catch (error) {
       try { db.exec('ROLLBACK'); } catch {}
       throw error;
