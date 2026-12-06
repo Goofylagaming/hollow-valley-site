@@ -223,6 +223,26 @@
           </section>
         </div>
         <section class="card">
+          <div class="card-head"><h2>Spawn at a saved point</h2><span class="chip" id="sp-count">0 points</span></div>
+          <form id="sp-form" class="form">
+            <label>Species or pack<select id="sp-species" required>
+              <option value="rex">Rex</option>
+              <option value="deino">Deinosuchus (needs water nearby)</option>
+              <option value="omni">Omniraptor</option>
+              <option value="rexpack">Rex pack</option>
+              <option value="raptors">Raptor pack</option>
+              <option value="carnopack">Carno pack</option>
+              <option value="mix">Mixed pack</option>
+            </select></label>
+            <label>How many<input id="sp-count-in" type="number" min="1" max="6" value="1" required></label>
+            <label>Growth <small>%</small><input id="sp-growth" type="number" min="25" max="100" step="1" value="100" required></label>
+            <label>Spawn point<select id="sp-anchor" required><option value="">No saved points</option></select></label>
+            <div class="row span"><button type="submit" class="btn danger">Spawn</button></div>
+          </form>
+          <div class="row mt" id="sp-quick"></div>
+          <p class="help">Save a point in game with <code>!aianchor add name</code> (letters and numbers only) where you stand. It shows up here within a minute. EventAI keeps at most 8 alive and spawns one every 5 seconds. Deinos only spawn within 150 m of a saved water point unless <code>!deinoland on</code> is set.</p>
+        </section>
+        <section class="card">
           <div class="card-head"><h2>Last EventAI spawn steps</h2></div>
           <pre class="term" id="ev-last">–</pre>
         </section>
@@ -256,6 +276,6 @@
     </div>
   </div>
 
-  <script src="/assets/console.js?v=6"></script>
+  <script src="/assets/console.js?v=7"></script>
 </body>
 </html>

@@ -284,3 +284,23 @@ test("instant restart only runs on an empty server and keeps the stop out of the
   assert.match(instant, /if \(\$online -ne 0\)/, "unknown player list after the save cancels");
   assert.doesNotMatch(instant, /Start-Process|Invoke-Expression|0x50/, "relaunch is left to the watchdog; save uses the verified save script");
 });
+
+test("console AI spawn at a saved point is allowlisted on both sides", () => {
+  const { CONSOLE_ACTIONS, normalizeHeartbeat } = require("../server/services/serverManagement");
+  const spawn = CONSOLE_ACTIONS.ai_spawn;
+  assert.deepEqual(spawn.params({ species: "rex", anchor: "test1", count: "2", growth: 75, extra: "x" }),
+    { species: "rex", anchor: "test1", count: 2, growth: 75 });
+  for (const bad of [
+    { species: "allo", anchor: "test1", count: 1, growth: 100 },
+    { species: "rex", anchor: "a b", count: 1, growth: 100 },
+    { species: "rex", anchor: "test1", count: 7, growth: 100 },
+    { species: "rex", anchor: "test1", count: 1, growth: 0.75 },
+  ]) assert.throws(() => spawn.params(bad));
+  const snap = normalizeHeartbeat({ eventAi: { modEnabled: true, anchors: ["test1", "test1", "bad name", "x".repeat(21), "Base2"] } });
+  assert.deepEqual(snap.eventAi.anchors, ["test1", "Base2"]);
+  const script = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
+  const action = script.slice(script.indexOf("'ai_spawn' {"), script.indexOf("'aievent_status' {"));
+  assert.match(action, /Rejected: species not in the allowlist/);
+  assert.match(action, /'anchorspawn', \$species, \$anchorName, \$count, \$growth/);
+  assert.doesNotMatch(action, /-Admin/, "anchorspawn uses the normal bridge inbox");
+});
