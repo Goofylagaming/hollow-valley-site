@@ -122,11 +122,11 @@ kbd{padding:1px 6px;border:1px solid var(--line2);border-radius:6px;background:v
 .btn.danger:hover{background:#f46a67}
 .btn.ghost-danger{border-color:var(--red-d);background:transparent;color:#f39a98}
 .btn:disabled,.ctl:disabled,.pill-btn:disabled,.seg button:disabled{opacity:.42;cursor:not-allowed}
-.controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .ctl{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line2);border-radius:var(--r);background:var(--card2);cursor:pointer;text-align:left}
 .ctl:hover:not(:disabled){border-color:#3a3f49;background:#1c1f25}
 .ctl svg{width:22px;height:22px;color:var(--accent)}
-.ctl[data-action="restart"] svg,.ctl[data-action="wipe_corpses"] svg{color:var(--red)}
+.ctl[data-action="restart"] svg,.ctl[data-action="restart_now"] svg,.ctl[data-action="wipe_corpses"] svg{color:var(--red)}
 .ctl[data-go] svg{color:var(--amber)}
 .ctl b{display:block;font-weight:600}
 .ctl small{display:block;margin-top:2px;color:var(--muted);font-size:12px}

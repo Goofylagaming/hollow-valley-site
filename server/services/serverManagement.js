@@ -75,6 +75,7 @@ function consoleNumber(value, label, min, max, { integer = false, step = null } 
 // own matching allowlist and re-validates every parameter before acting.
 const CONSOLE_ACTIONS = Object.freeze({
   restart: { label: "Restart with warnings", confirm: "RESTART", cooldownMs: 15 * 60_000, params: () => ({}) },
+  restart_now: { label: "Restart now (server empty)", confirm: "RESTART NOW", cooldownMs: 5 * 60_000, params: () => ({}) },
   save: { label: "Save world", cooldownMs: 10_000, params: () => ({}) },
   announce: { label: "Server message", cooldownMs: 3_000,
     params: (p) => ({ message: consoleText(p.message, "Message", 200) }) },
@@ -318,7 +319,7 @@ function queueConsoleAction({ action, params, ownerSteamId, confirmation }) {
   expireStaleJobs();
   const pending = db.prepare("SELECT id FROM hv_management_jobs WHERE action=? AND state IN ('queued','running') LIMIT 1").get(action);
   if (pending) reject(`${spec.label} is still pending. Wait for its result.`, 409);
-  if (action === "restart" && health.snapshot?.tasks?.scheduled_restart === "Running") {
+  if ((action === "restart" || action === "restart_now") && health.snapshot?.tasks?.scheduled_restart === "Running") {
     reject("A restart is already counting down.", 409);
   }
   const recent = db.prepare("SELECT id FROM hv_management_jobs WHERE action=? AND created_at_ms >= ? AND state != 'expired' LIMIT 1")
