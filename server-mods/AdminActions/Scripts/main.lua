@@ -1,10 +1,11 @@
--- AdminActions v005
--- Hollow Valley administrator-only live player actions.
+-- AdminActions v006
+-- Hollow Valley live player actions: admin slay, plus player self-slay (v006).
 -- Slay remains the proven zero-health admin action.
 -- v005 adds SetSmited() before the proven zero-health Slay fallback.
+-- v006 adds the self_slay verb: the same zero-health path, no smite effect.
 
 local MOD_NAME    = "AdminActions"
-local MOD_VERSION = "v005"
+local MOD_VERSION = "v006"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -344,7 +345,13 @@ local function runLightningProbe()
     end
 end
 
-local function cmdSlay(steam)
+-- opts.playerInitiated: the player asked to slay their own dinosaur from the
+-- website (self_slay). It skips the smite effect and labels the result so staff
+-- records can tell it apart from an admin slay. Eligibility (cooldown, recent
+-- combat) is decided by the automation service before the command is queued.
+local function cmdSlay(steam, opts)
+    opts = opts or {}
+    local label = opts.playerInitiated and "Self-slay" or "Slay"
     if not validSteamId(steam) then return false, "invalid Steam ID" end
 
     local gm = findGameMode()
@@ -361,8 +368,13 @@ local function cmdSlay(steam)
     local healthBefore = nil
     pcall(function() healthBefore = pawn:GetHealth() end)
 
-    local smited, smiteErr = pcall(function() pawn:SetSmited() end)
-    if smited then
+    local smited, smiteErr = true, nil
+    if not opts.playerInitiated then
+        smited, smiteErr = pcall(function() pawn:SetSmited() end)
+    end
+    if opts.playerInitiated then
+        log(string.format("Self-slay requested by player steam=%s species=%s", steam, species))
+    elseif smited then
         log(string.format(
             "Slay smite fired steam=%s species=%s",
             steam, species
@@ -376,7 +388,7 @@ local function cmdSlay(steam)
 
     local applied, applyErr = pcall(function() pawn:SetHealth(0) end)
     if not applied then
-        return false, "Slay write failed: " .. tostring(applyErr)
+        return false, label .. " write failed: " .. tostring(applyErr)
     end
 
     pcall(function() pawn:ForceNetUpdate() end)
@@ -384,17 +396,19 @@ local function cmdSlay(steam)
     local healthAfter = nil
     pcall(function() healthAfter = pawn:GetHealth() end)
     log(string.format(
-        "Slay applied steam=%s species=%s healthBefore=%s healthAfter=%s",
-        steam, species, tostring(healthBefore), tostring(healthAfter)
+        "%s applied steam=%s species=%s healthBefore=%s healthAfter=%s",
+        label, steam, species, tostring(healthBefore), tostring(healthAfter)
     ))
 
-    return true, string.format("Slay applied to %s%s.", species, growthText)
+    return true, string.format("%s applied to %s%s.", label, species, growthText)
 end
 
 local function handleCommand(steam, tokens)
     local verb = tokens[1] or ""
     if verb == "slay" then
         return cmdSlay(steam)
+    elseif verb == "self_slay" then
+        return cmdSlay(steam, { playerInitiated = true })
     elseif verb == "status" then
         return true, string.format("AdminActions %s | ready", MOD_VERSION)
     end

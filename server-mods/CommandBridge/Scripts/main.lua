@@ -1,4 +1,5 @@
--- CommandBridge v006.6
+-- CommandBridge v006.7
+-- v006.7 routes self_slay (player-initiated) to AdminActions.
 -- Hollow Valley / HDS
 -- Focus: local file bridge for DinoStorage and BodyDrop, with optional HTTP fallback.
 --
@@ -6,7 +7,7 @@
 -- can run curl. It never logs the configured authorization header.
 
 local MOD_NAME = "CommandBridge"
-local MOD_VERSION = "v006.6"
+local MOD_VERSION = "v006.7"
 
 local function log(msg)
     print(string.format("[%s] %s\n", MOD_NAME, tostring(msg)))
@@ -470,6 +471,12 @@ local function dispatchCommand(id, verb, steam, args)
 
     if verb == "admin_slay" then
         local ok, msg = writeToAdminActionsInbox(id, steam, {"slay"})
+        if not ok then emitResult(id, verb, steam, false, msg) end
+        return
+    end
+
+    if verb == "self_slay" then
+        local ok, msg = writeToAdminActionsInbox(id, steam, {"self_slay"})
         if not ok then emitResult(id, verb, steam, false, msg) end
         return
     end

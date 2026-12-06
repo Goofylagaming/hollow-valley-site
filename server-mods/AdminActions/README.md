@@ -2,6 +2,15 @@
 
 Hollow Valley administrator-only live player actions for The Isle: Evrima.
 
+## v006 (in this repository, not yet installed on the VPS)
+
+- adds the `self_slay` verb: a player asks the website to slay their own live dinosaur
+- reuses the v005 zero-health path, skips the `SetSmited()` effect, and labels the result `Self-slay`
+- cooldown and the recent-combat lockout are decided by the automation service before the command is queued
+- needs CommandBridge v006.7, which routes `self_slay` to this mod's inbox
+
+Install both files on the VPS, restart the game server in the normal restart window, then set `SELF_SLAY_ENABLED=true` on the automation service. Until both mods are updated, a self-slay request fails with "unknown verb" and does not start a cooldown.
+
 ## v005 (live on the game server)
 
 This folder matches the AdminActions script that was running on the BinaryLane VPS on 3 December 2026. It is a record of production, not a behaviour change.

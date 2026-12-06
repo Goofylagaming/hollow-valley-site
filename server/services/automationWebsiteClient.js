@@ -177,6 +177,19 @@ function requestBodyDrop({ steamId, dropType }) {
   });
 }
 
+function getSelfSlayState(steamId, { supporter = false } = {}) {
+  const query = supporter ? '?supporter=1' : '';
+  return call(`/self-slay/${encodeURIComponent(validateSteamId(steamId))}${query}`);
+}
+
+function requestSelfSlay({ steamId, supporter = false }) {
+  return call('/self-slay', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), supporter: supporter === true },
+    timeoutMs: 15000,
+  });
+}
+
 function getWallet(steamId) {
   return call(`/wallet/${encodeURIComponent(validateSteamId(steamId))}`);
 }
@@ -943,6 +956,8 @@ module.exports = {
   cancelAdminJob,
   grantAdminPrime,
   slayAdminPlayer,
+  getSelfSlayState,
+  requestSelfSlay,
   getAdminRestoreState,
   buildAdminRestoreJson,
   uploadAdminRestore,

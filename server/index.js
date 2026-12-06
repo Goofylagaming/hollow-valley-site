@@ -31,6 +31,7 @@ const supporterRouter = require("./routes/supporter");
 const stripeWebhookRouter = require("./routes/stripeWebhook");
 const dailyBonusRouter = require("./routes/dailybonus");
 const bodydropRouter = require("./routes/bodydrop");
+const selfSlayRouter = require("./routes/selfSlay");
 const serverStatusRouter = require("./routes/serverStatus");
 const eventsRouter = require("./routes/events");
 const friendsRouter = require("./routes/friends");
@@ -326,6 +327,7 @@ function createApp() {
   app.use("/api/supporter", supporterRouter);
   app.use("/api/daily-bonus", dailyBonusRouter);
   app.use("/api/bodydrop", bodydropRouter);
+  app.use("/api/self-slay", selfSlayRouter);
   app.use("/api/server-status", serverStatusRouter);
   app.use("/api/events", eventsRouter);
   app.use("/api/friends", friendsRouter);

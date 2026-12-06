@@ -28,10 +28,26 @@
           </div>
         </div>
       </section>
+      <section id="self-slay-panel" class="roster-section" hidden>
+        <div class="panel">
+          <p class="overline green">PLAYER TOOLS</p>
+          <h3>Slay my dinosaur</h3>
+          <p class="section-intro">Ends your current dinosaur's life straight away. This cannot be undone. It is blocked for a short time after a recorded fight.</p>
+          <p data-self-slay-status aria-live="polite">Checking…</p>
+          <button type="button" class="small-button danger-button" data-self-slay-button disabled>Slay my dinosaur</button>
+          <div data-self-slay-confirm hidden>
+            <p><strong>Are you sure?</strong> Your current dinosaur will die and cannot be brought back.</p>
+            <button type="button" class="small-button danger-button" data-self-slay-yes>Yes, slay it</button>
+            <button type="button" class="small-button" data-self-slay-no>Cancel</button>
+          </div>
+          <p class="section-intro" data-self-slay-cooldown></p>
+        </div>
+      </section>
     </main>
     <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
   </div>
   <script src="/assets/common.js?v=2026112001"></script>
   <script src="/assets/dinohistory.js?v=2"></script>
+  <script src="/assets/self-slay.js?v=1"></script>
 </body>
 </html>
