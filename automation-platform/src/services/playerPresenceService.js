@@ -464,6 +464,12 @@ async function ingestExternalPresenceSnapshot(input = {}) {
       VALUES (?, ?, ?)
     `).run(sampleId, sampledAt, payloadHash);
 
+    try {
+      require('./compensationService').recordSnapshot(players, sampledAt);
+    } catch (error) {
+      console.warn('[compensation]', error.message);
+    }
+
     externalServerSnapshot.saveSnapshot({
       sampleId,
       sampledAt,

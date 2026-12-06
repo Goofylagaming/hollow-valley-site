@@ -1150,3 +1150,10 @@ module.exports.postTerritoryHolderRewards = payload => call('/territory-holder-r
 module.exports.postTerritorySeasonArchive = payload => call('/territory-season-archives', { method: 'POST', body: payload });
 module.exports.dailyLogin = (action, body) => call('/admin-wallet/daily-login/' + action, { method:'POST', body });
 module.exports.getHeatBoard = getHeatBoard;
+module.exports.getCompensation = ({ steamId, before } = {}) => callAdmin(steamId
+  ? `/compensation?steamId=${encodeURIComponent(validateSteamId(steamId))}&before=${encodeURIComponent(String(before || ''))}`
+  : '/compensation');
+module.exports.grantCompensation = ({ steamId, snapshotId, incidentAt, reason, staffSteamId }) => callAdmin('/compensation', {
+  method: 'POST',
+  body: { steamId: validateSteamId(steamId), snapshotId: Number(snapshotId), incidentAt, reason, staffSteamId: validateSteamId(staffSteamId) },
+});

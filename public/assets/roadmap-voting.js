@@ -103,7 +103,9 @@
       link.href = "/auth/steam?returnTo=%2F";
       status.append(" ", link);
     } else {
-      setMessage(status, used >= ballot.max
+      setMessage(status, !ballot.eligible.size
+        ? "Every roadmap feature is now in development. Send a suggestion below for the next round of voting."
+        : used >= ballot.max
         ? "All three votes are in. You can remove one and vote for another idea."
         : "Choose up to three idea-stage features. Your votes are saved to your Steam account.", false);
     }

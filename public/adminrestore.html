@@ -8,6 +8,12 @@
   <link rel="stylesheet" href="assets/styles.css?v=15">
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=4">
+  <style>
+    .compensation-panel { margin-bottom: 24px; }
+    .compensation-panel .groups-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .compensation-panel .groups-row small { margin-left: 8px; opacity: .8; }
+    .compensation-panel #comp-snapshots { margin: 12px 0; }
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -27,6 +33,24 @@
             <div class="summary-tile"><small>UPLOAD GATE</small><b id="restore-write-state">Checking…</b></div>
             <div class="summary-tile"><small>FILE BRIDGE</small><b id="restore-ftp-state">Checking…</b></div>
           </div>
+
+          <section class="admin-restore-panel compensation-panel" id="compensation-panel">
+            <div class="list-heading"><span>AUTOMATIC COMPENSATION</span><span id="comp-state">Checking…</span></div>
+            <p class="section-intro">After a verified server failure, find the player's last good snapshot from before it happened and restore it with one action. The dinosaur arrives as a new DinoStorage slot with full nutrients; nothing is overwritten.</p>
+            <form class="admin-restore-form" id="comp-search">
+              <label><span>STEAM ID</span><input id="comp-steam-id" inputmode="numeric" maxlength="17" placeholder="7656119…" required></label>
+              <label><span>FAILURE TIME (YOUR LOCAL TIME)</span><input id="comp-before" type="datetime-local" required></label>
+              <button class="small-button" type="submit">Find snapshots</button>
+            </form>
+            <div id="comp-snapshots" class="auction-staff-list"></div>
+            <div class="admin-restore-form" id="comp-grant" hidden>
+              <label><span>VERIFIED FAILURE (REQUIRED)</span><input id="comp-reason" maxlength="300" placeholder="e.g. Server crash 6:10pm, rollback killed dino"></label>
+              <button class="primary-button" type="button" id="comp-grant-button">Restore selected snapshot <b>→</b></button>
+            </div>
+            <p class="section-intro" id="comp-message" role="status"></p>
+            <div class="list-heading"><span>RECENT COMPENSATION</span></div>
+            <div id="comp-recent" class="auction-staff-list"></div>
+          </section>
 
           <div class="admin-restore-grid">
             <section class="admin-restore-panel">
@@ -81,5 +105,6 @@
   </div>
   <script src="assets/common.js?v=2026112001"></script>
   <script src="assets/adminrestore.js?v=4"></script>
+  <script src="assets/admin-compensation.js?v=1"></script>
 </body>
 </html>

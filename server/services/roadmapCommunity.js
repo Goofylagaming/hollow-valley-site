@@ -5,13 +5,13 @@
 const { db } = require("../db");
 
 const MAX_VOTES = 3;
-const VOTABLE_FEATURE_IDS = Object.freeze([
-  // Features in development leave idea voting; historical votes remain stored.
-  // #5 Dynamic Bounties entered development on 6 Dec 2026.
-  // #6 Heat / Wanted System entered development on 7 Dec 2026.
-  28,
-]);
-const eligible = new Set(VOTABLE_FEATURE_IDS);
+// Features in development leave idea voting; historical votes remain stored.
+// #5 Dynamic Bounties entered development on 6 Dec 2026, #6 Heat / Wanted and
+// #28 Automatic Compensation on 7 Dec 2026. With no idea-stage feature left,
+// the ballot is empty until new ideas (e.g. approved suggestions) are added.
+const VOTABLE_FEATURE_IDS = Object.freeze([]);
+let votable = VOTABLE_FEATURE_IDS;
+let eligible = new Set(votable);
 
 db.exec([
   "CREATE TABLE IF NOT EXISTS roadmap_votes (",
@@ -64,7 +64,7 @@ function voteSummary(steamId = null) {
     counts,
     myVotes,
     maxVotes: MAX_VOTES,
-    eligibleFeatureIds: VOTABLE_FEATURE_IDS,
+    eligibleFeatureIds: votable,
     requiresSteam: !validSteamId(steamId),
   };
 }
@@ -85,8 +85,8 @@ function setVote(steamId, featureId, selected) {
       // Only currently votable items consume ballot slots; keep older votes
       // in the database so community history is not rewritten.
       const count = db.prepare(
-        `SELECT COUNT(*) AS total FROM roadmap_votes WHERE steam_id = ? AND feature_id IN (${VOTABLE_FEATURE_IDS.map(() => "?").join(",")})`
-      ).get(steamId, ...VOTABLE_FEATURE_IDS).total;
+        `SELECT COUNT(*) AS total FROM roadmap_votes WHERE steam_id = ? AND feature_id IN (${votable.map(() => "?").join(",")})`
+      ).get(steamId, ...votable).total;
       if (count >= MAX_VOTES) {
         throw failure("VOTE_LIMIT", "You've used your three votes. Remove an existing vote to choose another idea.");
       }
@@ -163,7 +163,14 @@ function moderateSuggestion(id, decision, adminSteamId) {
   }
   return { id, status: decision };
 }
+// Tests exercise the ballot mechanics with a stand-in list of idea features.
+function setVotableForTest(ids) {
+  votable = Object.freeze(Array.isArray(ids) ? [...ids] : [...VOTABLE_FEATURE_IDS]);
+  eligible = new Set(votable);
+}
+
 module.exports = {
+  setVotableForTest,
   MAX_VOTES,
   VOTABLE_FEATURE_IDS,
   voteSummary,
