@@ -42,7 +42,10 @@ function formatCoins(value) {
   return Math.max(0, Number(value) || 0).toLocaleString("en-AU");
 }
 
+let questsV2 = false;
+
 function questMeta(quest) {
+  if (questsV2) return { category: quest.cadence === "weekly" ? "WEEKLY" : "DAILY", icon: quest.cadence === "weekly" ? "W" : "D", title: quest.title, description: quest.description };
   return QUEST_META[quest.id] || {
     category: quest.cadence === "weekly" ? "WEEKLY" : "DAILY",
     icon: quest.cadence === "weekly" ? "W" : "D",
@@ -156,6 +159,58 @@ function renderFilterContent(result, filter) {
   return sections || `<div class="empty-roster"><strong>No ${escapeHtml(label.toLowerCase())} challenges yet</strong><span>Nothing is currently released or staged in this category.</span></div>`;
 }
 
+function renderStreak(streak) {
+  const el = document.getElementById("quest-streak");
+  if (!el) return;
+  if (!streak) { el.hidden = true; el.innerHTML = ""; return; }
+  const days = Number(streak.currentDays || 0);
+  const lines = [];
+  if (streak.doneToday) lines.push(`Today counts. Come back tomorrow for day ${days + 1}.`);
+  else if (streak.atRisk) lines.push("You missed yesterday. Finish one daily quest today to keep your streak.");
+  else lines.push(`Finish any daily quest today for a +${formatCoins(streak.nextBonusCoins)} VC streak bonus.`);
+  if (streak.nextCrateInDays === 0 && !streak.doneToday) lines.push("Today's streak day also earns a crate.");
+  else if (Number.isInteger(streak.nextCrateInDays)) lines.push(`Crate in ${streak.nextCrateInDays} more streak day${streak.nextCrateInDays === 1 ? "" : "s"}.`);
+  lines.push("Missing one day pauses your streak; missing two resets it.");
+  el.innerHTML = `<span class="quest-note-dot"></span><div><strong>Quest streak: ${days} day${days === 1 ? "" : "s"}${streak.bestDays ? ` · best ${Number(streak.bestDays)}` : ""}</strong><p>${lines.map(escapeHtml).join(" ")}</p></div>`;
+  el.hidden = false;
+}
+
+async function loadMessageTools(me) {
+  const panel = document.getElementById("quest-messages-staff");
+  if (!panel || !me?.user?.is_admin) return;
+  panel.hidden = false;
+  const stateEl = document.getElementById("quest-messages-state");
+  const resultEl = document.getElementById("quest-messages-result");
+  const refresh = async () => {
+    try {
+      const state = await api("/api/private-messages", { cache: "no-store" });
+      const counts = Object.entries(state.counts || {}).map(([k, v]) => `${v} ${k}`).join(", ") || "none yet";
+      stateEl.textContent = `${state.enabled ? "Switched on" : "Switched off"} (INGAME_PRIVATE_MESSAGES_ENABLED). Style: ${state.config?.style || "auto"}. Messages: ${counts}.`;
+    } catch (error) {
+      stateEl.textContent = error.message || "Could not read message state.";
+    }
+  };
+  const run = async (button, path, body) => {
+    button.disabled = true;
+    resultEl.textContent = "Waiting for the game…";
+    try {
+      const result = await api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      resultEl.textContent = result.result || "Done.";
+    } catch (error) {
+      resultEl.textContent = error.message || "Failed.";
+    } finally {
+      button.disabled = false;
+      refresh();
+    }
+  };
+  const testButton = document.getElementById("quest-messages-test");
+  const probeButton = document.getElementById("quest-messages-probe");
+  testButton.addEventListener("click", () => run(testButton, "/api/private-messages/test", { style: document.getElementById("quest-messages-style").value }));
+  probeButton.addEventListener("click", () => run(probeButton, "/api/private-messages/probe", {}));
+  refresh();
+}
+
+let messageToolsLoaded = false;
 let selectedQuestFilter = "daily";
 let questRefreshRunning = false;
 let hasQuestData = false;
@@ -189,6 +244,9 @@ async function refreshQuests() {
   const listEl = document.getElementById("quest-list");
   try {
     const result = await api("/api/quests", { cache: "no-store" });
+    questsV2 = Boolean(result.v2);
+    renderStreak(result.streak || null);
+    if (!messageToolsLoaded) { messageToolsLoaded = true; loadMessageTools(me); }
     const quests = Array.isArray(result.quests) ? result.quests : [];
     const challenges = Array.isArray(result.challenges) ? result.challenges : [];
     const completed = quests.filter((quest) => quest.completed).length + challenges.filter((challenge) => challenge.completed).length;

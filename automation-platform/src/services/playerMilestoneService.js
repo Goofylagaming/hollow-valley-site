@@ -6,12 +6,24 @@ const { createMilestoneStore } = require('./playerMilestoneStore');
 let store;
 let delivering = false;
 function gameAvailable() {
+  if (process.env.PLAYER_MILESTONES_ENABLED !== 'false' && process.env.PLAYER_MILESTONES_INGAME_ENABLED === 'true' &&
+      require('./privateMessageService').enabled()) return true;
   const rcon = require('./rconControlService');
   return process.env.PLAYER_MILESTONES_ENABLED !== 'false' && process.env.PLAYER_MILESTONES_INGAME_ENABLED === 'true' &&
     process.env.RCON_DIRECT_MESSAGE_WRITE_ENABLED === 'true' &&
     rcon.writeEnabled('directMessage') && rcon.getState().configured;
 }
 async function deliver() {
+  // With private in-game messages on, milestones go through the game mod's
+  // private chat/notification channel and never through RCON.
+  const privateMessages = require('./privateMessageService');
+  if (process.env.PLAYER_MILESTONES_ENABLED !== 'false' && process.env.PLAYER_MILESTONES_INGAME_ENABLED === 'true' &&
+      privateMessages.enabled()) {
+    for (const message of get().claimGameMessages()) {
+      privateMessages.enqueue({ steamId: message.steamId, kind: 'milestone', text: message.message, ttlMs: 10 * 60 * 1000 });
+    }
+    return;
+  }
   if (delivering || !gameAvailable()) return;
   delivering = true;
   try {
