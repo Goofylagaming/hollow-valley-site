@@ -1,4 +1,4 @@
-# Hollow Valley owner management agent v0.4
+# Hollow Valley owner management agent v0.5
 # Outbound HTTPS only. No inbound RDP, RCON, WinRM or arbitrary shell endpoint.
 # v0.3 adds the owner console actions. Every action is a fixed, named operation
 # with re-validated parameters: local RCON on 127.0.0.1, four allowlisted
@@ -6,6 +6,7 @@
 # EventAI mod's file inboxes. Nothing received from the website is ever executed
 # as a script or command line.
 # v0.4 adds an instant restart that only runs when nobody is online.
+# v0.5 adds AI spawns at saved EventAI spawn points (EventAI pack 8 'anchorspawn').
 [CmdletBinding()]
 param(
     [ValidateSet('https://hollow-valley-management-staging.onrender.com', 'https://hollowvalleyisle.com')]
@@ -152,6 +153,16 @@ try {
             }
         }
         $state.lastAction = @(Get-SafeLogTail -Path (Join-Path $EventAiSaved 'last_aievent_action.txt') | Select-Object -Last 6)
+        # Saved spawn points (!aianchor add <name>). Only the names leave the VPS.
+        $anchors = New-Object System.Collections.Generic.List[string]
+        $anchorFile = Join-Path $EventAiSaved 'ai_anchors.txt'
+        if (Test-Path -LiteralPath $anchorFile) {
+            foreach ($line in Get-Content -LiteralPath $anchorFile -TotalCount 200) {
+                $name = ([string]$line).Trim() -split '[\s,;|=]+' | Select-Object -First 1
+                if ($name -match '^[A-Za-z0-9]{1,20}$' -and -not $anchors.Contains($name) -and $anchors.Count -lt 50) { $anchors.Add($name) }
+            }
+        }
+        $state.anchors = @($anchors)
         return $state
     }
 
@@ -173,7 +184,7 @@ try {
             $states[$key] = Get-TaskState -Name $taskNames[$key]
         }
         return @{
-            agentVersion = 'v0.4-console'
+            agentVersion = 'v0.5-console'
             allowTaskWrites = [bool]$AllowTaskWrites
             consoleActions = $true
             settings = (Read-GameSettings)
@@ -508,6 +519,15 @@ try {
                 $cap = [string][int](Assert-Number $p.cap 8 16 -Integer)
                 $anchor = Assert-SteamId $p.anchorSteamId
                 return Invoke-EventAi -Admin -Arguments @('eventstart', $seconds, $interval, $count, $cap, $anchor) -JobId $Job.id
+            }
+            'ai_spawn' {
+                $species = [string]$p.species
+                if ($species -notin @('rex', 'deino', 'omni', 'rexpack', 'raptors', 'carnopack', 'mix')) { throw 'Rejected: species not in the allowlist.' }
+                $anchorName = [string]$p.anchor
+                if ($anchorName -notmatch '^[A-Za-z0-9]{1,20}$') { throw 'Rejected: invalid spawn point name.' }
+                $count = [string][int](Assert-Number $p.count 1 6 -Integer)
+                $growth = [string][int](Assert-Number $p.growth 25 100 -Integer)
+                return Invoke-EventAi -Arguments @('anchorspawn', $species, $anchorName, $count, $growth) -JobId $Job.id
             }
             'aievent_status' { return Invoke-EventAi -Admin -Arguments @('eventstatus') -JobId $Job.id }
             'aievent_stop' { return Invoke-EventAi -Admin -Arguments @('eventstop') -JobId $Job.id }
