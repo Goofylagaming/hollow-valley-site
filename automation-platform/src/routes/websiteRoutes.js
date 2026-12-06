@@ -321,9 +321,31 @@ router.get('/leaderboards/playtime', (req, res) => {
   }
 });
 
-router.get('/marketplace/catalog', (_req, res) => {
+router.get('/marketplace/catalog', (req, res) => {
   officialCatalog.seedOfficialCatalog();
-  res.json({ catalog: economy.listCatalog({ activeOnly: true }) });
+  const deals = require('../services/dinoShopDealsService');
+  const catalog = deals.decorate(economy.listCatalog({ activeOnly: true }), { supporterTier: req.query.supporterTier || null });
+  res.json({ catalog, deals: { enabled: deals.config().enabled, sales: deals.config().enabled ? deals.activeSales() : [] } });
+});
+
+// Staff: Dino Shop sales and limited stock. The website restricts these to admins.
+router.get('/marketplace/deals', (_req, res) => {
+  res.json(require('../services/dinoShopDealsService').staffState());
+});
+
+router.post('/marketplace/deals/:action', (req, res) => {
+  const deals = require('../services/dinoShopDealsService');
+  const b = req.body || {};
+  try {
+    switch (req.params.action) {
+      case 'sale': return res.json(deals.createSale({ name: b.name, scope: b.scope, target: b.target, percent: b.percent, startsAt: b.startsAt || Date.now(), endsAt: b.endsAt, createdBy: b.staffSteamId || null }));
+      case 'end-sale': return res.json(deals.endSale(b.saleId));
+      case 'stock': return res.json(deals.setStock(b.catalogId, b.remaining));
+      default: return res.sendStatus(404);
+    }
+  } catch (error) {
+    return res.status(Number.isInteger(error.status) ? error.status : 400).json(error.payload || { error: error.message });
+  }
 });
 
 router.put('/marketplace/catalog/:catalogId', (req, res) => {
@@ -361,6 +383,7 @@ router.post('/marketplace/catalog/:catalogId/buy', async (req, res) => {
       steamId,
       catalogId,
       idempotencyKey,
+      supporterTier: req.body?.supporterTier || null,
     }), (value) => ({
       orderId: value.order?.id || null,
       duplicate: Boolean(value.duplicate),
