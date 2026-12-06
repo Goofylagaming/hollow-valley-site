@@ -82,9 +82,9 @@ test("South Plains can be captured and an archived zone cannot be challenged", (
   seedGroup([[ownerB, "Bravo"], [mateB, "Backup"]], "Bravo Pack", "BRV");
   redesign.setLineup(ownerA, "south-plains", [ownerA, mateA]);
   backdateLineup(when - 60 * 60 * 1000);
-  assert.throws(() => redesign.setLineup(ownerB, "west-trail", [ownerB, mateB]), /Unknown territory/);
+  assert.throws(() => redesign.setLineup(ownerB, "swamp", [ownerB, mateB]), /Unknown territory/);
   redesign.declareAttack(ownerA, "south-plains", when - 6 * 60 * 1000);
-  assert.throws(() => redesign.declareAttack(ownerB, "west-trail", when - 6 * 60 * 1000), /Unknown territory/);
+  assert.throws(() => redesign.declareAttack(ownerB, "swamp", when - 6 * 60 * 1000), /Unknown territory/);
   const open = db.prepare("SELECT territory_key, status FROM territory_holding_attacks WHERE status IN ('warning','active')").all();
   assert.deepEqual(open.map((row) => row.territory_key), ["south-plains"]);
 
@@ -96,7 +96,7 @@ test("South Plains can be captured and an archived zone cannot be challenged", (
   assert.equal(redesign.protectionMinutes({}), 30);
   assert.equal(redesign.protectionMinutes({ TERRITORY_WARS_PROTECTION_MINUTES: "0" }), 0);
   const state = redesign.publicState(when);
-  assert.deepEqual(state.holdings.map((item) => item.key), ["south-plains", "swamp"]);
+  assert.deepEqual(state.holdings.map((item) => item.key), ["south-plains", "west-trail", "highland", "forks-plains"]);
   assert.equal(state.protectionMinutes, 30);
   assert.equal(state.event.protection_until, plains.protection_until);
 });
@@ -120,14 +120,14 @@ function warWindowIsOpen(at) {
   return require("../server/services/territoryWindow").isOpen(at);
 }
 
-test("a live South Plains kill counts and an archived West Trail kill does not", () => {
+test("a live South Plains kill counts and an archived Swamp kill does not", () => {
   const reopen = when + 30 * 60 * 1000;
   db.prepare(`
     UPDATE territory_holding_attacks
     SET status = 'active', starts_at = ?, contest_started_at = ?
     WHERE territory_key = 'south-plains' AND status = 'warning'
   `).run(new Date(reopen).toISOString(), new Date(reopen).toISOString());
-  const insideWestTrail = { x: -238000, y: -4000, z: 1 };
+  const insideSwamp = { x: 74000, y: 273000, z: 1 };
   const result = redesign.ingestCombat([
     {
       id: "kill-plains-1",
@@ -138,12 +138,12 @@ test("a live South Plains kill counts and an archived West Trail kill does not",
       victimLocation: center,
     },
     {
-      id: "kill-west-trail-1",
+      id: "kill-swamp-1",
       occurredAt: new Date(reopen + 60 * 1000).toISOString(),
       killerSteamId: ownerB,
       victimSteamId: mateB,
-      killerLocation: insideWestTrail,
-      victimLocation: insideWestTrail,
+      killerLocation: insideSwamp,
+      victimLocation: insideSwamp,
     },
   ], reopen + 60 * 1000);
   assert.equal(result.counted, 1);
@@ -183,12 +183,12 @@ test("internal attack route maps a linked Discord account and rejects a bad secr
     });
     assert.equal(state.status, 200);
     const body = await state.json();
-    assert.deepEqual(body.holdings.map((item) => item.key), ["south-plains", "swamp"]);
+    assert.deepEqual(body.holdings.map((item) => item.key), ["south-plains", "west-trail", "highland", "forks-plains"]);
     assert.equal(body.redesign, true);
     const archived = await fetch(base + "/internal/attack", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer territory-test-secret" },
-      body: JSON.stringify({ discordId: "9" + ownerB.slice(1), territoryKey: "west-trail" }),
+      body: JSON.stringify({ discordId: "9" + ownerB.slice(1), territoryKey: "swamp" }),
     });
     assert.equal(archived.status, 400);
     const archivedBody = await archived.json();
@@ -212,13 +212,13 @@ test("holder coins split a modest hourly amount across members with the remainde
 test("redesign admin preview lists the active zone catalog only", () => {
   const overlay = require("../server/services/territoryOverlayState");
   const listed = overlay._test.previewTerritories();
-  assert.deepEqual(listed.map((zone) => zone.key), ["south-plains", "swamp"]);
+  assert.deepEqual(listed.map((zone) => zone.key), ["south-plains", "west-trail", "highland", "forks-plains"]);
   const preview = overlay._test.buildAdminPreviewState({ is_admin: 1 }, "__all__");
-  assert.deepEqual(preview.preview.territories, ["__all__", "South Plains", "Swamp"]);
-  assert.equal(preview.preview.zones.length, 2);
+  assert.deepEqual(preview.preview.territories, ["__all__", "South Plains", "West Rail", "Highland", "Forks Plains"]);
+  assert.equal(preview.preview.zones.length, 4);
   assert.equal(preview.preview.zones[0].territoryName, "South Plains");
   assert.equal(preview.preview.zones[0].claimRadiusMetres, 120);
-  const archivedName = overlay._test.buildAdminPreviewState({ is_admin: 1 }, "West Trail");
+  const archivedName = overlay._test.buildAdminPreviewState({ is_admin: 1 }, "Swamp");
   assert.equal(archivedName.preview.territoryName, "South Plains");
 });
 

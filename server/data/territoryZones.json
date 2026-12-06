@@ -16,12 +16,31 @@
     },
     {
       "key": "west-trail",
-      "name": "West Trail",
-      "active": false,
-      "note": "Archived for a later season.",
-      "seededFrom": "West Rail anchor in server/evrimaMap.js (lat -4, long -238). Gateway has no zone named West Trail.",
+      "name": "West Rail",
+      "active": true,
+      "seededFrom": "West Rail anchor in server/evrimaMap.js REGIONS (lat -4, long -238). Key kept as west-trail so earlier holdings history stays linked.",
       "centerLat": -4,
       "centerLong": -238,
+      "claimRadius": 12,
+      "battlefieldRadius": 36
+    },
+    {
+      "key": "highland",
+      "name": "Highland",
+      "active": true,
+      "seededFrom": "Highland anchor in server/evrimaMap.js REGIONS (lat -127, long -80)",
+      "centerLat": -127,
+      "centerLong": -80,
+      "claimRadius": 12,
+      "battlefieldRadius": 36
+    },
+    {
+      "key": "forks-plains",
+      "name": "Forks Plains",
+      "active": true,
+      "seededFrom": "Forks Plains anchor in server/evrimaMap.js REGIONS (lat -119, long 246)",
+      "centerLat": -119,
+      "centerLong": 246,
       "claimRadius": 12,
       "battlefieldRadius": 36
     },
@@ -39,12 +58,13 @@
     {
       "key": "swamp",
       "name": "Swamp",
-      "active": true,
+      "active": false,
       "seededFrom": "Swamps anchor in server/evrimaMap.js REGIONS (lat 273, long 74)",
       "centerLat": 273,
       "centerLong": 74,
       "claimRadius": 12,
-      "battlefieldRadius": 36
+      "battlefieldRadius": 36,
+      "note": "Archived for a later season."
     }
   ]
 }
