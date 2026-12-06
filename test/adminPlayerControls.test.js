@@ -26,25 +26,31 @@ test("Admin Slay uses a dedicated audited AdminActions path", () => {
   assert.match(websiteRoutes, /req\.body\?\.confirm[^\n]+SLAY/);
 });
 
-test("CommandBridge v006.6 routes admin_slay only to AdminActions", () => {
+test("CommandBridge v006.7 routes admin_slay and self_slay only to AdminActions", () => {
   const lua = read("server-mods/CommandBridge/Scripts/main.lua");
-  assert.match(lua, /CommandBridge v006\.6/);
-  assert.match(lua, /MOD_VERSION = "v006\.6"/);
+  assert.match(lua, /CommandBridge v006\.7/);
+  assert.match(lua, /MOD_VERSION = "v006\.7"/);
   assert.match(lua, /AdminActions\/Saved\/inbox\.ndjson/);
   assert.match(lua, /verb == "admin_slay"/);
   assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"slay"\}\)/);
+  assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"self_slay"\}\)/);
 });
 
-test("AdminActions v001 resolves Steam target and applies zero health", () => {
+test("AdminActions v006 resolves Steam target and applies zero health", () => {
   const lua = read("server-mods/AdminActions/Scripts/main.lua");
-  assert.match(lua, /AdminActions v001/);
-  assert.match(lua, /MOD_VERSION = "v001"/);
+  assert.match(lua, /AdminActions v006/);
+  assert.match(lua, /MOD_VERSION = "v006"/);
   assert.match(lua, /GetControllerBySteamId\(steam\)/);
   assert.match(lua, /K2_GetPawn\(\)/);
+  assert.match(lua, /SetSmited\(\)/);
   assert.match(lua, /SetHealth\(0\)/);
   assert.match(lua, /ForceNetUpdate\(\)/);
   assert.match(lua, /"source":"AdminActions"/);
+  // v005 probes lightning-related names but does not call these unverified helpers.
   assert.doesNotMatch(lua, /SpawnLightning|TriggerLightning|LightningStrike/);
+  // v006 self_slay reuses the zero-health path and skips the smite effect.
+  assert.match(lua, /verb == "self_slay" then\s+return cmdSlay\(steam, \{ playerInitiated = true \}\)/);
+  assert.match(lua, /if not opts\.playerInitiated then\s+smited, smiteErr = pcall\(function\(\) pawn:SetSmited\(\) end\)/);
 });
 
 test("Admin Hub renders connected player controls and requires browser confirmation", () => {

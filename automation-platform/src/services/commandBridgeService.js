@@ -12,6 +12,7 @@ const SOURCES = {
   dino_edit: 'DinoStorage',
   prime_grant: 'DinoStorage',
   admin_slay: 'AdminActions',
+  self_slay: 'AdminActions',
   skin_apply: 'SkinStudio',
   safelog_get: 'SafeLogRecovery',
   safelog_restore: 'SafeLogRecovery',
