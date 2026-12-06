@@ -275,12 +275,17 @@ function upsertPlayer(steamId, displayName) {
 function trackQuestChallenges(row) {
   if (!row) return { skipped: true, duplicate: false, completed: [] };
   try {
-    return questChallenges.recordCombatEvent({
+    const result = questChallenges.recordCombatEvent({
       id: row.id,
       occurredAt: row.occurred_at,
       killerSteamId: row.killer_steam_id,
       victimSteamId: row.victim_steam_id,
     });
+    if (result?.completed?.length) {
+      try { require('./questsV2Service').grantDueCrates(row.killer_steam_id); }
+      catch (error) { console.warn('[quest-streak-crate]', error.message); }
+    }
+    return result;
   } catch (error) {
     console.warn('[quest-combat]', error.message);
     return { skipped: true, duplicate: false, completed: [], error: error.message };
