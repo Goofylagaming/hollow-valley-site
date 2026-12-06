@@ -33,4 +33,7 @@ router.post('/admin/drafts',requireAdmin,actor,(req,res)=>respond(res,()=>client
 router.put('/admin/:skinId',requireAdmin,actor,(req,res)=>respond(res,()=>client.updateDraft({skinId:req.params.skinId,actorSteamId:req.user.steam_id,species:req.body?.species,name:req.body?.name,description:req.body?.description,skin:req.body?.skin})));
 router.post('/admin/:skinId/verify',requireAdmin,actor,(req,res)=>respond(res,()=>client.verifyDraft({skinId:req.params.skinId,actorSteamId:req.user.steam_id,verifiedSpecies:req.body?.verifiedSpecies,note:req.body?.note,confirmedInGame:req.body?.confirmedInGame,expectedVersion:req.body?.expectedVersion})));
 router.post('/admin/:skinId/publish',requireAdmin,actor,(req,res)=>respond(res,()=>client.setPublished({skinId:req.params.skinId,actorSteamId:req.user.steam_id,published:req.body?.published})));
+router.post('/admin/:skinId/glow',requireAdmin,actor,(req,res)=>respond(res,()=>client.setGlow({skinId:req.params.skinId,actorSteamId:req.user.steam_id,zones:req.body?.zones,strength:req.body?.strength})));
+// Always the signed-in admin's own dinosaur.
+router.post('/admin/:skinId/probe-wear',requireAdmin,actor,(req,res)=>respond(res,()=>client.probeWear({skinId:req.params.skinId,actorSteamId:req.user.steam_id,pattern:req.body?.pattern,theme:req.body?.theme,variation:req.body?.variation})));
 module.exports=router;

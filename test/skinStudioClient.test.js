@@ -73,14 +73,19 @@ test("Skin Studio website client targets automation skin endpoints", async (t) =
 });
 
 
-test("Skin Studio v012 restores life-scoped skins without using transient pawn skin data", () => {
+test("Skin Studio v013 restores life-scoped skins without using transient pawn skin data", () => {
   const fs = require("node:fs");
   const path = require("node:path");
   const lua = fs.readFileSync(path.join(__dirname, "..", "server-mods", "SkinStudio", "Scripts", "main.lua"), "utf8");
   const browser = fs.readFileSync(path.join(__dirname, "..", "public", "assets", "skins.js"), "utf8").replace(/\r\n/g, "\n");
   const serverIndex = fs.readFileSync(path.join(__dirname, "..", "server", "index.js"), "utf8");
 
-  assert.match(lua, /SkinStudio v012/);
+  assert.match(lua, /SkinStudio v013/);
+  // v013: glow only on extended (premium) skins, alpha stays 0-1, probes are never remembered.
+  assert.match(lua, /local GLOW_MAX = 4\.0/);
+  assert.match(lua, /parseColor\(raw\[key\], config\.extended and GLOW_MAX or 1\)/);
+  assert.match(lua, /a < 0 or a > 1 then return nil end/);
+  assert.match(lua, /if config\.probeIndices then\s+-- Staff probes are one-off tests: never restore them on reconnect\./);
   assert.match(lua, /life-scoped reconnect persistence/);
   assert.match(lua, /rememberProfile\(\s*steam, args, config, growth, baseFingerprint, appliedFingerprint\s*\)/);
   assert.match(lua, /loadProfiles\(\)/);

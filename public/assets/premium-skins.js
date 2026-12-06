@@ -11,9 +11,9 @@
     const pending=(monthly?.claims||[]).find((claim)=>claim.skinId===skin.id && ['pending','reserved'].includes(claim.status));
     const canClaim=!readOnly && (pending || (catalog.enabled && ((monthly?.enabled && Number(monthly.remaining)>0) || Number(monthly?.bonusTokens)>0)));
     const actions=admin
-      ? `${skin.state==='draft'?`<button class="small-button" data-premium-edit="${esc(skin.id)}" ${readOnly?'disabled':''}>Edit in Studio</button><button class="small-button" data-premium-verify="${esc(skin.id)}" ${readOnly?'disabled':''}>Record in-game check</button>`:''}${skin.state!=='draft'?`<button class="small-button" data-premium-publish="${esc(skin.id)}" data-published="${skin.published?'0':'1'}" ${readOnly?'disabled':''}>${skin.published?'Remove from collection':'Publish to collection'}</button>`:''}`
+      ? `${skin.state==='draft'?`<button class="small-button" data-premium-edit="${esc(skin.id)}" ${readOnly?'disabled':''}>Edit in Studio</button><button class="small-button" data-premium-glow="${esc(skin.id)}" ${readOnly?'disabled':''}>Set glow</button><button class="small-button" data-premium-verify="${esc(skin.id)}" ${readOnly?'disabled':''}>Record in-game check</button>`:''}<button class="small-button" data-premium-probe="${esc(skin.id)}" ${readOnly?'disabled':''}>Test on my dinosaur</button>${skin.state!=='draft'?`<button class="small-button" data-premium-publish="${esc(skin.id)}" data-published="${skin.published?'0':'1'}" ${readOnly?'disabled':''}>${skin.published?'Remove from collection':'Publish to collection'}</button>`:''}`
       : skin.owned?'<a class="small-button" href="#my-skins" data-premium-mine>In My Skins</a>':`<button class="small-button" data-premium-claim="${esc(skin.id)}" ${canClaim?'':'disabled'}>${pending?'Retry pending claim':'Choose this skin'}</button>${skin.memberWear&&!readOnly?`<button class="small-button" data-premium-wear="${esc(skin.presetId)}" title="Free while your membership is active. Choosing it keeps it after your membership ends.">Wear now (supporters)</button>`:''}`;
-    return `<article class="premium-card"><div class="premium-palette" aria-label="${esc(skin.name)} colour palette">${(skin.swatches||[]).map((swatch)=>`<span style="background:${safeHex(swatch.color)}" title="${esc(swatch.zone)}"></span>`).join('')}<b>PREMIUM</b></div><div class="premium-card-body"><span class="premium-collection-label">${esc(skin.collectionKey.replaceAll('-',' '))}</span><h3>${esc(skin.name)}</h3><p>${esc(skin.description)}</p>${skin.communityCredit ? `<p>${esc(skin.communityCredit)}</p>` : ''}<p class="premium-compatibility">${skin.verifiedSpecies?.length?`Verified in-game: ${esc(skin.verifiedSpecies.join(', '))}`:'Draft palette · in-game review pending'}</p>${admin?`<span class="premium-review-state">${esc(skin.state)}</span>`:''}<div class="premium-card-actions">${actions}</div></div></article>`;
+    return `<article class="premium-card"><div class="premium-palette" aria-label="${esc(skin.name)} colour palette">${(skin.swatches||[]).map((swatch)=>`<span style="background:${safeHex(swatch.color)}" title="${esc(swatch.zone)}"></span>`).join('')}<b>${skin.glow?'PREMIUM · GLOW':'PREMIUM'}</b></div><div class="premium-card-body"><span class="premium-collection-label">${esc(skin.collectionKey.replaceAll('-',' '))}</span><h3>${esc(skin.name)}</h3><p>${esc(skin.description)}</p>${skin.communityCredit ? `<p>${esc(skin.communityCredit)}</p>` : ''}<p class="premium-compatibility">${skin.verifiedSpecies?.length?`Verified in-game: ${esc(skin.verifiedSpecies.join(', '))}`:'Draft palette · in-game review pending'}</p>${admin?`<span class="premium-review-state">${esc(skin.state)}</span>`:''}<div class="premium-card-actions">${actions}</div></div></article>`;
   }
   function render(){
     el('premium-skin-grid').innerHTML=catalog.skins.length?catalog.skins.map((skin)=>card(skin)).join(''):'<div class="premium-empty"><strong>The first collection is being prepared.</strong>Premium skins will appear here after their in-game review. Your existing skins remain in My Skins.</div>';
@@ -66,6 +66,22 @@
   el('premium-collection').addEventListener('click',async(event)=>{
     const button=event.target.closest('button,a');if(!button)return;
     if(button.hasAttribute('data-premium-mine')){event.preventDefault();activateSkinTab('mine');return;}
+    if(button.dataset.premiumGlow){
+      const zones=prompt('Glow zones, comma separated (body, markings, flank, underbelly, maleDisplay, eyes, detail1, mouth, claws):','markings, eyes');if(zones===null)return;
+      const strength=prompt('Glow strength from 1 (none) to 4 (strongest). Normal in-game colours stop at 1.','2');if(strength===null)return;
+      return action(button,()=>api(`/api/skins/premium/admin/${encodeURIComponent(button.dataset.premiumGlow)}/glow`,{method:'POST',body:JSON.stringify({zones:zones.split(',').map((x)=>x.trim()).filter(Boolean),strength:Number(strength)})}));
+    }
+    if(button.dataset.premiumProbe){
+      if(!confirm('This puts the skin on YOUR live dinosaur. Pattern, theme and variation numbers you enter skip the safety check and may make the game drop the skin (respawn or wear another skin to recover). Continue?'))return;
+      const ask=(label)=>{const value=prompt(`${label} number to test (leave empty to keep the skin's own):`,'');return value===null?undefined:value.trim();};
+      const pattern=ask('Pattern');if(pattern===undefined)return;
+      const theme=ask('Theme');if(theme===undefined)return;
+      const variation=ask('Variation');if(variation===undefined)return;
+      return action(button,async()=>{
+        const result=await api(`/api/skins/premium/admin/${encodeURIComponent(button.dataset.premiumProbe)}/probe-wear`,{method:'POST',body:JSON.stringify({pattern:pattern||null,theme:theme||null,variation:variation||null})});
+        showAlert(result?.confirmed?'Test skin applied to your live dinosaur. Check how it looks in-game.':'Test skin sent to the game. Check your dinosaur in a few seconds.','success');
+      });
+    }
     if(button.dataset.premiumWear)return action(button,async()=>{
       const result=await api(`/api/skins/${encodeURIComponent(button.dataset.premiumWear)}/wear`,{method:'POST',body:'{}'});
       showAlert(result?.confirmed?'Premium skin applied to your live dinosaur.':'Premium skin sent to the game. It applies in a few seconds.','success');

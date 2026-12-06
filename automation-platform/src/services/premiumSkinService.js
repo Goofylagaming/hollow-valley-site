@@ -27,6 +27,11 @@ store.db.exec(`
   );
 `);
 
+{
+  const columns = store.db.prepare('PRAGMA table_info(economy_membership_skin_catalog)').all().map((c) => c.name);
+  if (!columns.includes('glow_base_json')) store.db.exec("ALTER TABLE economy_membership_skin_catalog ADD COLUMN glow_base_json TEXT NOT NULL DEFAULT '{}'");
+}
+
 function enabled(env = process.env) {
   return /^(1|true|yes)$/i.test(String(env.MEMBERSHIP_PREMIUM_SKINS_ENABLED || '').trim());
 }
@@ -57,7 +62,7 @@ function card(entry, preset, steamId, admin = false) {
     id: entry.id, presetId: preset.id, name: preset.name, description: preset.description,
     species: preset.species, collectionKey: entry.collection_key,
     state: entry.state, published: entry.state === 'published', owned,
-    premium: true, previewType: 'palette',
+    premium: true, previewType: 'palette', glow: skins.hasGlow(preset.skin),
     verifiedSpecies: preset.membershipVerifiedSpecies,
     swatches: ['body','markings','flank','underbelly','maleDisplay','eyes'].map((zone) => ({ zone, color: hex(preset.skin[zone]) })),
     ...(admin ? { skin: preset.skin, version: draftVersion(preset), verificationNote: entry.verification_note, verifiedAt: entry.verified_at, publishedAt: entry.published_at } : {}),
@@ -78,7 +83,7 @@ function listCatalog(steamId = null, { admin = false, supporterTier = null } = {
 function createDraft({ ownerSteamId, species = 'Universal', name, description = '', skin, collection = 'valley-premium', sourceKey = null }) {
   const owner = store.validateSteamId(ownerSteamId);
   const key = collectionKey(collection);
-  const data = skins.sanitizeSkin(skin);
+  const data = skins.sanitizeSkin(skin, { extended: true });
   const safeName = skins.validateName(name);
   const safeSpecies = skins.validateSpecies(species);
   const desc = String(description || '').trim().slice(0, 240);
@@ -109,7 +114,7 @@ function draftFromPreset({ ownerSteamId, presetId, collection }) {
 }
 function updateDraft({ skinId, actorSteamId, species, name, description, skin }) {
   store.validateSteamId(actorSteamId);
-  const safeSkin = skins.sanitizeSkin(skin);
+  const safeSkin = skins.sanitizeSkin(skin, { extended: true });
   const safeSpecies = skins.validateSpecies(species);
   const safeName = skins.validateName(name);
   store.db.exec('BEGIN IMMEDIATE');
@@ -207,6 +212,65 @@ function fulfillClaim({ claimId, steamId, skinId }) {
   } catch(error) {try{store.db.exec('ROLLBACK');}catch{}throw error;}
   return { claimId:claim,skinId:String(skinId),presetId:grantedPreset.id,duplicate:false,alreadyOwned:false,preset:grantedPreset };
 }
+// Glow: brighten chosen colour zones of a draft past what the in-game picker
+// can make. The zone keeps its hue and its brightest channel is set to the
+// strength (up to GLOW_MAX); setting it again replaces the old glow and 1
+// restores the original colour.
+const GLOW_ZONES = Object.freeze(['body','markings','flank','underbelly','maleDisplay','eyes','detail1','mouth','claws']);
+function setGlow({ skinId, actorSteamId, zones, strength }) {
+  store.validateSteamId(actorSteamId);
+  const amount = Number(strength);
+  if (!Number.isFinite(amount) || amount < 1 || amount > skins.GLOW_MAX) fail(`Glow strength must be between 1 and ${skins.GLOW_MAX}.`, 'PREMIUM_GLOW_INVALID');
+  const chosen = [...new Set((Array.isArray(zones) ? zones : []).map(String))];
+  if (!chosen.length || chosen.some((zone) => !GLOW_ZONES.includes(zone) || !skins.COLOR_KEYS.includes(zone))) {
+    fail(`Choose zones from: ${GLOW_ZONES.filter((zone) => skins.COLOR_KEYS.includes(zone)).join(', ')}.`, 'PREMIUM_GLOW_INVALID');
+  }
+  store.db.exec('BEGIN IMMEDIATE');
+  try {
+    const { entry, preset } = find(skinId);
+    if (entry.state !== 'draft') fail('Glow can only be changed on a draft.', 'PREMIUM_SKIN_IMMUTABLE', 409);
+    const skin = skins.presetSkin(preset);
+    // The zone's colour before any glow is kept, so glow is always worked out
+    // from it: setting it again replaces the old glow and 1 restores it.
+    const bases = JSON.parse(entry.glow_base_json || '{}');
+    for (const zone of chosen) {
+      const base = bases[zone] || { r: skin[zone].r, g: skin[zone].g, b: skin[zone].b };
+      if (amount === 1) {
+        skin[zone] = { ...skin[zone], ...base };
+        delete bases[zone];
+      } else {
+        bases[zone] = base;
+        // The brightest channel becomes the strength, so any colour (even a
+        // dark one) ends up beyond what the in-game picker can make.
+        const peak = Math.max(base.r, base.g, base.b) || 1;
+        const source = Math.max(base.r, base.g, base.b) > 0 ? base : { r: 1, g: 1, b: 1 };
+        skin[zone] = { ...skin[zone], ...Object.fromEntries(['r','g','b'].map((k) => [k, Math.min(skins.GLOW_MAX, Math.round((source[k] / peak) * amount * 1e6) / 1e6)])) };
+      }
+    }
+    store.db.prepare(`UPDATE economy_skin_presets SET skin_json=?, membership_verified_species_json='[]', updated_at=datetime('now') WHERE id=?`)
+      .run(JSON.stringify(skins.sanitizeSkin(skin, { extended: true })), preset.id);
+    store.db.prepare('UPDATE economy_membership_skin_catalog SET glow_base_json=? WHERE id=?').run(JSON.stringify(bases), entry.id);
+    const result = card(entry, store.getSkinPreset(preset.id), actorSteamId, true);
+    store.db.exec('COMMIT');
+    return result;
+  } catch (error) { try { store.db.exec('ROLLBACK'); } catch {} throw error; }
+}
+
+// Staff test: wear a premium skin on the staff member's own live dinosaur,
+// optionally forcing a pattern/theme/variation the mod has not verified.
+async function probeWear({ skinId, actorSteamId, pattern = null, theme = null, variation = null }) {
+  const steam = store.validateSteamId(actorSteamId);
+  const { preset } = find(skinId);
+  const probe = {};
+  for (const [key, value] of [['pattern', pattern], ['theme', theme], ['variation', variation]]) {
+    if (value === null || value === undefined || value === '') continue;
+    const number = Number(value);
+    if (!Number.isInteger(number) || number < 0 || number > 255) fail(`${key} must be a whole number from 0 to 255.`, 'PREMIUM_PROBE_INVALID');
+    probe[key] = number;
+  }
+  return require('./skinWearService').wearPreset({ steamId: steam, presetId: preset.id, probe });
+}
+
 function color(value) { const x = value.replace('#','');return {r:parseInt(x.slice(0,2),16)/255,g:parseInt(x.slice(2,4),16)/255,b:parseInt(x.slice(4,6),16)/255,a:1}; }
 const STARTER_PALETTES = Object.freeze([
   { key:'ashfall',name:'Ashfall',description:'Charcoal and volcanic ash with burnt-orange accents.',colors:['#343638','#17191b','#5c5149','#b7aa92','#dccdb1','#743e3e','#262322','#a6542e','#c88a40','#bb6633'] },
@@ -220,4 +284,4 @@ function seedDrafts({ ownerSteamId }) {
     return createDraft({ownerSteamId,name:palette.name,description:palette.description,skin,collection:'valley-origins',sourceKey:`membership-starter:v1:${palette.key}`}).skin;
   }) };
 }
-module.exports={enabled,listCatalog,createDraft,draftFromPreset,updateDraft,verifyDraft,setPublished,fulfillClaim,seedDrafts,STARTER_PALETTES};
+module.exports={enabled,listCatalog,setGlow,probeWear,GLOW_ZONES,createDraft,draftFromPreset,updateDraft,verifyDraft,setPublished,fulfillClaim,seedDrafts,STARTER_PALETTES};

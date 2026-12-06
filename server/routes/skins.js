@@ -214,7 +214,7 @@ router.post("/wear-retry", requireAuth, async (req, res) => {
   const steamId = requireSteam(req, res);
   if (!steamId) return;
   try {
-    const result = await automation.retrySkinWear(steamId);
+    const result = await automation.retrySkinWear(steamId, { supporterTier: activeSupporterTier(req.user) });
     return res.status(result.confirmed ? 200 : 202).json(result);
   } catch (error) {
     const mapped = mapAutomationError(error, "Could not retry Wear Live.");
