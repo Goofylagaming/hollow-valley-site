@@ -2,6 +2,7 @@ const store = require('./economyStore');
 const {
   MIN_PRIME_75_PRICE,
   OFFICIAL_TIERS,
+  activeTiers,
   tierPolicyForItem,
   assertOfficialDinoSalePolicy,
 } = require('./officialMarketplacePolicy');
@@ -41,7 +42,7 @@ const CLASS_PATHS = Object.freeze(Object.fromEntries(
 function desiredTierPrice({ speciesId, tier, basePrice }) {
   const legacyId = tier.key === '49'
     ? `dino:${speciesId}:mid`
-    : `dino:${speciesId}:high`;
+    : tier.key === '75' ? `dino:${speciesId}:high` : `dino:${speciesId}:${tier.key}`;
   const existingNew = store.getCatalogItem(`dino:${speciesId}:${tier.key}`);
   const previous50 = tier.key === '49' ? store.getCatalogItem(`dino:${speciesId}:50`) : null;
   const legacy = store.getCatalogItem(legacyId);
@@ -51,12 +52,13 @@ function desiredTierPrice({ speciesId, tier, basePrice }) {
   return tier.minimumPrice ? Math.max(tier.minimumPrice, price) : price;
 }
 
-function seedOfficialCatalog() {
+function seedOfficialCatalog(env = process.env) {
   const currentIds = [];
   const items = [];
+  const tiers = activeTiers(env);
 
   OFFICIAL_DINO_CATALOG.forEach(([speciesId, speciesName, basePrice], speciesIndex) => {
-    OFFICIAL_TIERS.forEach((tier, tierIndex) => {
+    tiers.forEach((tier, tierIndex) => {
       const id = `dino:${speciesId}:${tier.key}`;
       currentIds.push(id);
       const existing = store.getCatalogItem(id);
@@ -73,8 +75,10 @@ function seedOfficialCatalog() {
         itemType: 'dino',
         name: `${speciesName} ${tier.label}${tier.isPrime ? ' Prime' : ''}`,
         description: tier.isPrime
-          ? `Official Hollow Valley ${speciesName} at 75% growth with Prime.`
-          : `Official Hollow Valley ${speciesName} at 49% growth.`,
+          ? `Official Hollow Valley ${speciesName} at ${tier.growth}% growth with Prime.`
+          : tier.key === '49'
+            ? `Official Hollow Valley ${speciesName} at 49% growth.`
+            : `Official Hollow Valley ${speciesName} at ${tier.growth}% growth.`,
         price,
         payload: {
           speciesId,
