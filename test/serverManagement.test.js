@@ -177,3 +177,89 @@ test("management agent source cannot execute arbitrary commands or restart game"
   assert.match(script, /combat_forwarder/);
   assert.doesNotMatch(script, /Invoke-Expression|Stop-Process|Restart-Computer|Set-Content.*Game\.ini/i);
 });
+
+test("owner console actions are validated, confirmed, and leased with clean parameters", async (t) => {
+  const server = await listen(createApp());
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const url = base(server);
+  db.prepare("DELETE FROM hv_management_jobs").run();
+  db.prepare("DELETE FROM hv_management_status").run();
+  const cookie = await ownerCookie(url);
+  const send = (body, extra = {}) => fetch(url + "/api/admin/server-management/console", {
+    method: "POST",
+    headers: { Cookie: cookie, Origin: url, "Content-Type": "application/json", "X-HV-Owner-Action": "console-v1", ...extra },
+    body: JSON.stringify(body),
+  });
+  const postStatus = (snapshot) => fetch(url + "/api/binarylane-management/status", {
+    method: "POST", headers: agentHeaders(), body: JSON.stringify(snapshot),
+  });
+  const snapshot = {
+    agentVersion: "v0.3-console", allowTaskWrites: true, consoleActions: false,
+    server: { pid: 1, processCount: 1 }, tasks: { scheduled_restart: "Ready" },
+    settings: { growthMultiplier: 2, spawnAi: true, aiDensity: 2, aiSpawnInterval: 30, disabledAiClasses: ["Boar", "bad name!"] },
+    eventAi: { modEnabled: true, wildEnabled: false, wildBudget: 6, wildFlank: true, lastAction: ["token=SECRET"] },
+  };
+
+  // Unauthenticated, wrong header and cross-origin requests never queue.
+  assert.equal((await fetch(url + "/api/admin/server-management/console", { method: "POST" })).status, 404);
+  assert.equal((await send({ action: "save" }, { "X-HV-Owner-Action": "enable-start-v1" })).status, 403);
+  assert.equal((await send({ action: "save" }, { Origin: "https://evil.example" })).status, 403);
+
+  assert.equal((await send({ action: "save" })).status, 409, "agent offline");
+  assert.equal((await postStatus(snapshot)).status, 200);
+  assert.equal((await send({ action: "save" })).status, 409, "old agent without console actions");
+  assert.equal((await postStatus({ ...snapshot, consoleActions: true })).status, 200);
+
+  const overview = await (await fetch(url + "/api/admin/server-management", { headers: { Cookie: cookie } })).json();
+  assert.equal(overview.consoleReady, true);
+  assert.deepEqual(overview.snapshot.settings.disabledAiClasses, ["Boar"]);
+  assert.doesNotMatch(JSON.stringify(overview.snapshot.eventAi), /SECRET/);
+  assert.equal(overview.consoleActions.restart.confirm, "RESTART");
+
+  assert.equal((await send({ action: "run_powershell" })).status, 400);
+  assert.equal((await send({ action: "restart" })).status, 400, "restart needs confirmation");
+  assert.equal((await send({ action: "set_growth", params: { value: 9 } })).status, 400);
+  assert.equal((await send({ action: "set_growth", params: { value: 2.3 } })).status, 400);
+  assert.equal((await send({ action: "announce", params: { message: "line\nbreak" } })).status, 400);
+  assert.equal((await send({ action: "kick", params: { steamId: "123" }, confirmation: "KICK" })).status, 400);
+  assert.equal((await send({ action: "aievent_start", params: { minutes: 5, interval: 30, perWave: 9, cap: 8, anchorSteamId: "76561198038977506" } })).status, 400);
+
+  const ok = await send({ action: "aievent_start", params: { minutes: "5", interval: 30, perWave: 2, cap: 8, anchorSteamId: "76561198038977506", extra: "x" } });
+  assert.equal(ok.status, 202);
+  const job = (await ok.json()).job;
+  assert.deepEqual(job.params, { minutes: 5, interval: 30, perWave: 2, cap: 8, anchorSteamId: "76561198038977506" });
+  assert.equal((await send({ action: "aievent_start", params: job.params })).status, 409, "one pending per action");
+
+  const kick = await send({ action: "kick", params: { steamId: "76561198000000001", reason: "AFK, idle" }, confirmation: "KICK" });
+  assert.equal(kick.status, 202);
+  assert.equal((await kick.json()).job.params.reason, "AFK  idle", "commas removed from RCON arguments");
+
+  const leased = (await (await fetch(url + "/api/binarylane-management/next", { headers: agentHeaders() })).json()).job;
+  assert.equal(leased.action, "aievent_start");
+  assert.equal(leased.target, "console");
+  assert.deepEqual(leased.params, job.params);
+
+  const done = await fetch(url + "/api/binarylane-management/jobs/" + leased.id + "/result", {
+    method: "POST", headers: agentHeaders(),
+    body: JSON.stringify({ leaseToken: leased.leaseToken, state: "succeeded", message: "EventAI: wave started" }),
+  });
+  assert.equal(done.status, 200);
+  const status = await (await fetch(url + "/api/admin/server-management/jobs/" + leased.id, { headers: { Cookie: cookie } })).json();
+  assert.equal(status.job.state, "succeeded");
+  assert.equal(status.job.result, "EventAI: wave started");
+  assert.equal(status.job.leaseToken, undefined);
+  assert.equal((await send({ action: "aievent_start", params: job.params })).status, 429, "cooldown after a run");
+
+  assert.equal((await postStatus({ ...snapshot, consoleActions: true, tasks: { scheduled_restart: "Running" } })).status, 200);
+  assert.equal((await send({ action: "restart", confirmation: "RESTART" })).status, 409, "restart already counting down");
+});
+
+test("agent v0.3 keeps fixed allowlists for RCON, Game.ini and EventAI", () => {
+  const script = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
+  assert.match(script, /\$allowed = @\(0x10, 0x11, 0x13, 0x22, 0x30, 0x91, 0x92\)/);
+  assert.match(script, /GrowthMultiplier = /);
+  assert.match(script, /Rejected: Game\.ini key not in the allowlist/);
+  assert.match(script, /'\^\[A-Za-z0-9\]\{1,20\}\$'/, "EventAI arguments are alphanumeric tokens only");
+  assert.match(script, /Copy-Item -LiteralPath \$GameIniPath -Destination \$backup/, "Game.ini is backed up first");
+  assert.doesNotMatch(script, /Invoke-Expression|\biex\b|Stop-Process|Restart-Computer|Start-Process/i);
+});

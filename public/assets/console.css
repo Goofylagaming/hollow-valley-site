@@ -59,3 +59,28 @@ a{color:inherit;text-decoration:none}
   .hvc-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .hvc-grid{grid-template-columns:1fr}
 }
+.hvc-grid-even{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.hvc-mt{margin-top:14px}.hvc-mt-s{margin-top:10px}
+.hvc-help{margin:8px 0;color:#8a7a6c;font-size:12px;line-height:1.55}
+.hvc-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hvc-row input,.hvc-row select,.hvc-form input,.hvc-form select{padding:9px 10px;border:1px solid #3a3622;background:#0d0d0a;color:var(--text);font:13px Manrope,Arial}
+.hvc-row input:not([type=number]){flex:1;min-width:180px}
+.hvc-row input[type=number]{width:90px}
+.hvc-row label{color:#c9b89e;font-size:12px}
+.hvc-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hvc-form label{display:flex;flex-direction:column;gap:5px;color:#c9b89e;font-size:12px}
+.hvc-span{grid-column:1/-1}
+.hvc-btn{padding:9px 14px;border:1px solid #6b5a2a;background:#1d1a10;color:var(--gold);font:700 11px Manrope,Arial;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.hvc-btn:hover:not(:disabled){background:#2a2414}
+.hvc-btn:disabled{opacity:.4;cursor:not-allowed}
+.hvc-btn.hvc-danger{border-color:#7a2e22;color:#f0a090;background:#22110d}
+.hvc-btn.hvc-small{padding:5px 9px;font-size:10px}
+.hvc-current{color:var(--gold);font:600 12px Oswald,Arial;letter-spacing:.06em}
+.hvc-checks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:12px;color:#c9b89e}
+.hvc-checks label{display:flex;gap:6px;align-items:center}
+.hvc-banner{margin:0 0 14px;padding:10px 14px;border:1px solid #6b4a1f;background:#1d150a;color:#f0c98a;font-size:12px;line-height:1.5}
+.hvc-actions{display:flex;gap:6px;flex-wrap:wrap}
+.hvc-toast{position:fixed;z-index:30;right:20px;bottom:20px;max-width:440px;padding:12px 16px;border:1px solid #6b5a2a;background:#14120c;color:var(--text);font-size:13px;line-height:1.5;box-shadow:0 10px 30px #000a}
+.hvc-toast.bad{border-color:#7a2e22}.hvc-toast.ok{border-color:#4f6b2a}
+.hvc-state-run{color:var(--warn)}
+@media (max-width:900px){.hvc-grid-even{grid-template-columns:1fr}.hvc-checks{grid-template-columns:repeat(2,1fr)}.hvc-form{grid-template-columns:1fr}}
