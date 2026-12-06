@@ -380,6 +380,11 @@ function ingestEvent(input, { env = process.env } = {}) {
     } catch (error) {
       console.warn('[crate-earn]', error.message);
     }
+    try {
+      require('./valleyPointsService').recordKill(saved);
+    } catch (error) {
+      console.warn('[valley-points]', error.message);
+    }
     return { duplicate: false, event: saved, questChallenges: trackQuestChallenges(saved) };
   } catch (error) {
     try { db.exec('ROLLBACK'); } catch {}

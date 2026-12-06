@@ -114,18 +114,31 @@ function balanceOf(steamId) {
   }
 }
 
+function pointsOption(steamId, env) {
+  try {
+    const points = require('./valleyPointsService');
+    const pc = points.config(env);
+    if (!pc.enabled || pc.teleportCost <= 0) return null;
+    return { cost: pc.teleportCost, balance: points.balance(steamId) };
+  } catch {
+    return null;
+  }
+}
+
 function state(steamIdInput, { now = Date.now(), env = process.env } = {}) {
   const steamId = validateSteamId(steamIdInput);
   const cfg = config(env);
   const balance = balanceOf(steamId);
   const inFlight = Boolean(pendingRow(steamId, now));
+  const points = pointsOption(steamId, env);
   let reason = null;
   if (!cfg.enabled) reason = 'disabled';
   else if (inFlight) reason = 'in_flight';
-  else if (balance < cfg.cost) reason = 'insufficient_funds';
+  else if (balance < cfg.cost && !(points && points.balance >= points.cost)) reason = 'insufficient_funds';
   return {
     enabled: cfg.enabled,
     cost: cfg.cost,
+    points,
     balance,
     inFlight,
     eligible: reason === null,
@@ -142,6 +155,7 @@ const REFUSALS = {
 
 async function request(steamIdInput, targetSteamIdInput, {
   groupId = null,
+  payWith = 'coins',
   now = Date.now(),
   env = process.env,
   runCommand = adminActions.teleportPlayer,
@@ -152,13 +166,22 @@ async function request(steamIdInput, targetSteamIdInput, {
     throw serviceError(400, 'TELEPORT_SELF', 'You cannot teleport to yourself.');
   }
   const current = state(steamId, { now, env });
-  if (!current.eligible) {
+  const usePoints = payWith === 'points';
+  if (usePoints && !current.points) {
+    throw serviceError(403, 'TELEPORT_POINTS_UNAVAILABLE', 'Teleporting with Valley Points is not available right now.');
+  }
+  if (current.reason === 'disabled' || current.reason === 'in_flight') {
     const [status, code, message] = REFUSALS[current.reason];
     throw serviceError(status, code, message, { state: current });
   }
+  const enough = usePoints ? current.points.balance >= current.points.cost : current.balance >= current.cost;
+  if (!enough) {
+    throw serviceError(402, usePoints ? 'TELEPORT_INSUFFICIENT_POINTS' : 'TELEPORT_INSUFFICIENT_FUNDS',
+      usePoints ? 'You do not have enough Valley Points to teleport.' : 'You do not have enough Valley Coin to teleport.', { state: current });
+  }
 
   const id = randomUUID();
-  const cost = current.cost;
+  const cost = usePoints ? current.points.cost : current.cost;
   const requestedAt = new Date(now).toISOString();
   db.prepare(`
     INSERT INTO teleport_requests (id, steam_id, target_steam_id, group_id, cost, status, requested_at)
@@ -171,7 +194,16 @@ async function request(steamIdInput, targetSteamIdInput, {
     `).run(status, message ? String(message).slice(0, 300) : null, refunded ? 1 : 0, new Date().toISOString(), id);
   };
 
-  if (cost > 0) {
+  if (cost > 0 && usePoints) {
+    try {
+      require('./valleyPointsService').spend(steamId, cost, {
+        kind: 'spend_teleport', reason: 'Teleport to group member', key: `teleport:${id}`, referenceId: id, env,
+      });
+    } catch (error) {
+      finish('refused', error.message);
+      throw error.status ? error : serviceError(402, 'TELEPORT_INSUFFICIENT_POINTS', error.message, { requestId: id });
+    }
+  } else if (cost > 0) {
     try {
       economy.applyWalletTransaction({
         steamId,
@@ -196,6 +228,10 @@ async function request(steamIdInput, targetSteamIdInput, {
 
   const refund = () => {
     if (cost <= 0) return false;
+    if (usePoints) {
+      require('./valleyPointsService').refundSpend(steamId, cost, { key: `teleport:${id}`, reason: 'Teleport refund: the game did not move your dinosaur' });
+      return true;
+    }
     economy.applyWalletTransaction({
       steamId,
       amount: cost,

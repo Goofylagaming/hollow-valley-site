@@ -65,19 +65,23 @@
     const label=cost>0?"Teleport · "+cost.toLocaleString()+" VC":"Teleport";
     const disabled=teleporting||teleport.reason==="in_flight"||teleport.reason==="insufficient_funds";
     const title=teleport.reason==="insufficient_funds"?"Not enough Valley Coin":"Move your live dinosaur next to "+(user.username||"this player");
-    return '<button type="button" class="small-button" data-action="teleport" data-steam="'+safe(user.steamId)+'" data-name="'+safe(user.username||"this player")+'" title="'+safe(title)+'"'+(disabled?" disabled":"")+'>'+safe(label)+'</button>';
+    const coinButton='<button type="button" class="small-button" data-action="teleport" data-pay="coins" data-steam="'+safe(user.steamId)+'" data-name="'+safe(user.username||"this player")+'" title="'+safe(title)+'"'+(disabled&&!(teleport.points&&teleport.points.balance>=teleport.points.cost)?" disabled":"")+'>'+safe(label)+'</button>';
+    const points=teleport.points;
+    const pointsButton=points?'<button type="button" class="small-button" data-action="teleport" data-pay="points" data-steam="'+safe(user.steamId)+'" data-name="'+safe(user.username||"this player")+'"'+(teleporting||points.balance<points.cost?" disabled":"")+'>'+safe("Teleport · "+points.cost.toLocaleString()+" VP")+'</button>':"";
+    return coinButton+pointsButton;
   }
   async function loadTeleport(){
     try{teleport=await api("/api/teleport");}catch{teleport=null;}
   }
-  async function doTeleport(targetSteam,name){
+  async function doTeleport(targetSteam,name,payWith="coins"){
     if(teleporting||!teleport)return;
-    const cost=Number(teleport.cost)||0;
-    const costText=cost>0?" This costs "+cost.toLocaleString()+" Valley Coin.":"";
+    const usePoints=payWith==="points"&&teleport.points;
+    const cost=usePoints?Number(teleport.points.cost)||0:Number(teleport.cost)||0;
+    const costText=cost>0?" This costs "+cost.toLocaleString()+(usePoints?" Valley Points.":" Valley Coin."):"";
     if(!window.confirm("Teleport your live dinosaur next to "+name+"?"+costText+" You both need to be online with a live dinosaur. If the game can't move you, the coins are refunded."))return;
     teleporting=true;render();
     try{
-      const result=await api("/api/teleport",{method:"POST",body:JSON.stringify({targetSteamId:targetSteam,confirm:true})});
+      const result=await api("/api/teleport",{method:"POST",body:JSON.stringify({targetSteamId:targetSteam,confirm:true,payWith:usePoints?"points":"coins"})});
       alert(result?.request?.message||"Teleported to your group member.");
     }catch(error){
       alert(error.message||"Teleport failed.",true);
@@ -178,7 +182,7 @@
       if(kind==="cancel")action("/invites/"+encodeURIComponent(id)+"/cancel");
       if(kind==="remove")action("/remove",{steamId:target.dataset.steam},"Remove this player from your group?");
       if(kind==="invite-found")action("/invites",{steamId:target.dataset.steam});
-      if(kind==="teleport")doTeleport(target.dataset.steam,target.dataset.name||"this player");
+      if(kind==="teleport")doTeleport(target.dataset.steam,target.dataset.name||"this player",target.dataset.pay||"coins");
     });
   }
   async function init(){

@@ -71,7 +71,9 @@ router.post("/", requireAuth, async (req, res) => {
     return res.status(403).json({ error: "You can only teleport to members of your own group." });
   }
   try {
-    const result = await automation.requestTeleport({ steamId, targetSteamId, groupId: group.id });
+    const result = await automation.requestTeleport({
+      steamId, targetSteamId, groupId: group.id, payWith: req.body?.payWith === "points" ? "points" : "coins",
+    });
     return res.json(result);
   } catch (error) {
     const mapped = mapError(error, "Teleport failed.");

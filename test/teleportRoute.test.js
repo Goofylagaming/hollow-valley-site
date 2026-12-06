@@ -74,7 +74,7 @@ test("a group member can teleport to another member of the same group", async (t
   const url = await withServer(t, { id: 2, steam_id: MEMBER });
   const response = await post(url, { confirm: true, targetSteamId: OWNER, steamId: OUTSIDER });
   assert.equal(response.status, 200);
-  assert.deepEqual(seen, { steamId: MEMBER, targetSteamId: OWNER, groupId: GROUP_ID });
+  assert.deepEqual(seen, { steamId: MEMBER, targetSteamId: OWNER, groupId: GROUP_ID, payWith: "coins" });
 });
 
 test("teleporting to a player outside your group is refused before automation", async (t) => {
@@ -126,5 +126,5 @@ test("the Groups page only shows teleport when the service reports it enabled", 
   const html = fs.readFileSync(path.join(__dirname, "..", "public", "groups.html"), "utf8");
   assert.match(js, /if\(!teleport\|\|!teleport\.enabled\|\|user\.steamId===steam\)return "";/);
   assert.match(js, /"\/api\/teleport",\{method:"POST"/);
-  assert.match(html, /\/assets\/groups\.js\?v=5/);
+  assert.match(html, /\/assets\/groups\.js\?v=6/);
 });

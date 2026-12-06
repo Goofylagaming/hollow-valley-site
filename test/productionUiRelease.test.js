@@ -122,6 +122,12 @@ test("all production wallet, marketplace, storage, admin and other page scripts 
         "Read-only Omniraptor validation loads after the existing species event controls");
       assert.deepEqual(actual.filter(src => src !== speciesAdmin && src !== growthProbe && src !== achievementReview), baseline,
         "Existing Admin Operations scripts must retain their original order");
+    } else if (page === "wallet.html") {
+      // Valley Points adds its panel after the existing wallet controller.
+      const points = "assets/valley-points.js";
+      assert.equal(actual.filter(src => src === points).length, 1, "Valley Points loads exactly once");
+      assert.ok(actual.indexOf(points) > actual.indexOf("assets/wallet.js"), "Valley Points loads after the wallet controller");
+      assert.deepEqual(actual.filter(src => src !== points), baseline, "Existing Wallet scripts must retain their original order");
     } else if (page === "mydinos.html") {
       // PR #404 adds the player self-slay panel after the existing dinosaur history.
       const selfSlay = "assets/self-slay.js";
