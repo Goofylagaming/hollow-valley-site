@@ -370,6 +370,11 @@ function ingestEvent(input, { env = process.env } = {}) {
     } catch (error) {
       console.warn('[kill-feed]', error.message);
     }
+    try {
+      require('./bountyService').recordKill(saved);
+    } catch (error) {
+      console.warn('[bounty]', error.message);
+    }
     return { duplicate: false, event: saved, questChallenges: trackQuestChallenges(saved) };
   } catch (error) {
     try { db.exec('ROLLBACK'); } catch {}
