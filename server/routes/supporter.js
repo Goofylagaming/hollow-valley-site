@@ -47,7 +47,12 @@ function sendManageError(res, error) {
 
 router.get("/tiers", async (req, res) => {
   const stripeHealth = await stripePriceHealth().catch(() => null);
-  res.json({ tiers: TIERS, monthlyCoinBonuses: MONTHLY_SUPPORTER_BONUS, checkoutConfigured: checkoutConfigured(), stripeHealth });
+  // Perks live on the automation service; a slow or failed read just leaves
+  // them off the page.
+  const perks = await require("../services/automationWebsiteClient").supporterPerks().catch(() => null);
+  const nameColours = /^(1|true|yes)$/i.test(String(process.env.SUPPORTER_NAME_COLOURS_ENABLED || "").trim());
+  res.json({ tiers: TIERS, monthlyCoinBonuses: MONTHLY_SUPPORTER_BONUS, checkoutConfigured: checkoutConfigured(), stripeHealth,
+    perks: perks ? { ...perks, nameColours } : (nameColours ? { nameColours } : null) });
 });
 
 router.get("/", requireAuth, (req, res) => {

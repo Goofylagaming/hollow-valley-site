@@ -4,6 +4,7 @@ const crypto = require("node:crypto");
 const express = require("express");
 const { requireAuth, requireAdmin } = require("../middleware/requireAuth");
 const automation = require("../services/automationWebsiteClient");
+const { activeSupporterTier } = require("../services/supporterPerkTier");
 
 const router = express.Router();
 
@@ -61,10 +62,11 @@ function createBody(req, { staff }) {
     reservePrice: body.reservePrice === "" ? null : body.reservePrice,
     idempotencyKey: requestKey(body.idempotencyKey),
     staff,
+    supporterTier: staff ? null : activeSupporterTier(req.user),
   };
 }
 
-router.get("/", (req, res) => send(res, () => automation.listAuctions(steamOf(req)), "Could not load auctions."));
+router.get("/", (req, res) => send(res, () => automation.listAuctions(steamOf(req), { supporterTier: activeSupporterTier(req.user) }), "Could not load auctions."));
 
 router.get("/mine", requireAuth, requireSteam, (req, res) =>
   send(res, () => automation.listMyAuctions(steamOf(req)), "Could not load your auctions."));

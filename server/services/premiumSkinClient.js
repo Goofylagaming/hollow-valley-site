@@ -19,7 +19,7 @@ async function call(path,{method='GET',body}={}) {
 }
 function steamQuery(steamId) {return steamId ? `?steamId=${encodeURIComponent(String(steamId))}`:'';}
 module.exports={
-  listCatalog:(steamId)=>call(`/catalog${steamQuery(steamId)}`),
+  listCatalog:(steamId,{supporterTier=null}={})=>call(`/catalog${steamQuery(steamId)}${supporterTier?`${steamQuery(steamId)?'&':'?'}supporterTier=${encodeURIComponent(supporterTier)}`:''}`),
   listAdmin:(steamId)=>call(`/admin${steamQuery(steamId)}`),
   fulfillClaim:({claimId,steamId,skinId})=>call('/fulfill',{method:'POST',body:{claimId,steamId,skinId}}),
   seedDrafts:(actorSteamId)=>call('/admin/seed-drafts',{method:'POST',body:{actorSteamId}}),

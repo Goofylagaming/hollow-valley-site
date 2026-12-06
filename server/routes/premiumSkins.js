@@ -21,7 +21,7 @@ async function respond(res,action,successStatus=200) {
   catch(error) {return res.status(Number.isInteger(error.status)?error.status:502).json({error:error.message||'Premium skins are temporarily unavailable.',code:error.code||null});}
 }
 router.get('/',(req,res)=>respond(res,async()=>{
-  const catalog=await client.listCatalog(req.user?.steam_id||null);
+  const catalog=await client.listCatalog(req.user?.steam_id||null,{supporterTier:require('../services/supporterPerkTier').activeSupporterTier(req.user)});
   if(process.env.COMMUNITY_PARTICIPATION_ENABLED!=="1" || !Array.isArray(catalog?.skins))return catalog;
   const {skins}=require("../services/communityParticipation").publicCommunity();
   const credited=new Map(skins.map(s=>[s.skinId,s.credit]));

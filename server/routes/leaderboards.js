@@ -79,6 +79,12 @@ router.get("/", async (_req, res) => {
   const boards=Object.fromEntries(keys.map(key=>[key,response[key].map(row=>({...row,selectedTitle:null}))]));
   try {Object.assign(response,await leaderboardTitles(boards,automation.getTitleEvidence));}
   catch(error){Object.assign(response,boards);console.warn('[leaderboards] title evidence unavailable');}
+  // Supporter badge and name colour, only for active members who show them.
+  try {
+    const ids=keys.flatMap(key=>response[key].map(row=>row.steamId||row.steam_id));
+    const looks=require('../services/membershipRewards').publicDisplay(ids);
+    for(const key of keys) response[key]=response[key].map(row=>{const look=looks[row.steamId||row.steam_id];return look?{...row,supporter:look}:row;});
+  } catch(error){console.warn('[leaderboards] supporter display unavailable:',error.message);}
   res.set('Cache-Control','no-store');
   res.json(response);
 });

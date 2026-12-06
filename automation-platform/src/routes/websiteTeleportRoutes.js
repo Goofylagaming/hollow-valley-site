@@ -16,7 +16,7 @@ function sendError(res, error, fallback) {
 
 router.get('/teleport/:steamId', requireWebsiteToken, (req, res) => {
   try {
-    res.json(teleport.state(req.params.steamId));
+    res.json(teleport.state(req.params.steamId, { supporterTier: req.query.supporterTier || null }));
   } catch (error) {
     sendError(res, error, 'Unable to read teleport state.');
   }
@@ -27,6 +27,7 @@ router.post('/teleport', requireWebsiteToken, async (req, res) => {
     const result = await teleport.request(req.body?.steamId, req.body?.targetSteamId, {
       groupId: req.body?.groupId ?? null,
       payWith: req.body?.payWith === 'points' ? 'points' : 'coins',
+      supporterTier: req.body?.supporterTier || null,
     });
     res.json(result);
   } catch (error) {

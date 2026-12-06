@@ -10,13 +10,7 @@ const router = express.Router();
 const { getSupporterStatus } = require("../db");
 const { normalizeTier } = require("../services/supporterTiers");
 const { timestamp } = require("../services/membershipEntitlements");
-function activeSupporterTier(user, now = Date.now()) {
-  if (!user?.id) return null;
-  const status = getSupporterStatus(user.id);
-  const until = timestamp(status?.renews_at);
-  const tier = normalizeTier(status?.tier);
-  return tier && status?.stripe_status === "active" && until !== null && until > now ? tier : null;
-}
+const { activeSupporterTier } = require("../services/supporterPerkTier");
 
 // A browser retry of the same purchase click must reuse its key so the
 // automation service can recognise the duplicate. Keys are scoped to the

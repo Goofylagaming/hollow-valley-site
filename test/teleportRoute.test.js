@@ -74,7 +74,7 @@ test("a group member can teleport to another member of the same group", async (t
   const url = await withServer(t, { id: 2, steam_id: MEMBER });
   const response = await post(url, { confirm: true, targetSteamId: OWNER, steamId: OUTSIDER });
   assert.equal(response.status, 200);
-  assert.deepEqual(seen, { steamId: MEMBER, targetSteamId: OWNER, groupId: GROUP_ID, payWith: "coins" });
+  assert.deepEqual(seen, { steamId: MEMBER, targetSteamId: OWNER, groupId: GROUP_ID, payWith: "coins", supporterTier: null });
 });
 
 test("teleporting to a player outside your group is refused before automation", async (t) => {

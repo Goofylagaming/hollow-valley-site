@@ -3,6 +3,7 @@
 const express = require("express");
 const { requireAuth } = require("../middleware/requireAuth");
 const automation = require("../services/automationWebsiteClient");
+const { activeSupporterTier } = require("../services/supporterPerkTier");
 const groupsStore = require("../groupsStore");
 
 const router = express.Router();
@@ -34,7 +35,7 @@ router.get("/", requireAuth, async (req, res) => {
     return res.json({ enabled: false, steamLinked: false, eligible: false, reason: "steam_not_linked" });
   }
   try {
-    const state = await automation.getTeleportState(String(req.user.steam_id));
+    const state = await automation.getTeleportState(String(req.user.steam_id), { supporterTier: activeSupporterTier(req.user) });
     return res.json({ ...state, steamLinked: true });
   } catch (error) {
     const mapped = mapError(error, "Could not read teleport state.");
@@ -73,6 +74,7 @@ router.post("/", requireAuth, async (req, res) => {
   try {
     const result = await automation.requestTeleport({
       steamId, targetSteamId, groupId: group.id, payWith: req.body?.payWith === "points" ? "points" : "coins",
+      supporterTier: activeSupporterTier(req.user),
     });
     return res.json(result);
   } catch (error) {

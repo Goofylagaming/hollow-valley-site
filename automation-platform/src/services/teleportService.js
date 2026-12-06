@@ -125,9 +125,12 @@ function pointsOption(steamId, env) {
   }
 }
 
-function state(steamIdInput, { now = Date.now(), env = process.env } = {}) {
+function state(steamIdInput, { now = Date.now(), env = process.env, supporterTier = null } = {}) {
   const steamId = validateSteamId(steamIdInput);
-  const cfg = config(env);
+  const base = config(env);
+  // Supporter perk: a cheaper Valley Coin teleport (Valley Points cost unchanged).
+  const perk = require('./supporterPerksService').price(base.cost, supporterTier, env);
+  const cfg = { ...base, cost: perk.price };
   const balance = balanceOf(steamId);
   const inFlight = Boolean(pendingRow(steamId, now));
   const points = pointsOption(steamId, env);
@@ -138,6 +141,8 @@ function state(steamIdInput, { now = Date.now(), env = process.env } = {}) {
   return {
     enabled: cfg.enabled,
     cost: cfg.cost,
+    baseCost: perk.base,
+    supporterDiscountPercent: perk.percent,
     points,
     balance,
     inFlight,
@@ -156,6 +161,7 @@ const REFUSALS = {
 async function request(steamIdInput, targetSteamIdInput, {
   groupId = null,
   payWith = 'coins',
+  supporterTier = null,
   now = Date.now(),
   env = process.env,
   runCommand = adminActions.teleportPlayer,
@@ -165,7 +171,7 @@ async function request(steamIdInput, targetSteamIdInput, {
   if (steamId === targetSteamId) {
     throw serviceError(400, 'TELEPORT_SELF', 'You cannot teleport to yourself.');
   }
-  const current = state(steamId, { now, env });
+  const current = state(steamId, { now, env, supporterTier });
   const usePoints = payWith === 'points';
   if (usePoints && !current.points) {
     throw serviceError(403, 'TELEPORT_POINTS_UNAVAILABLE', 'Teleporting with Valley Points is not available right now.');
