@@ -71,6 +71,10 @@ function consoleNumber(value, label, min, max, { integer = false, step = null } 
   return n;
 }
 
+// Species and packs EventAI's anchorspawn accepts from the console (carno and
+// allo stay out until EventAI enables them for packs).
+const AI_SPAWN_SPECIES = Object.freeze(["rex", "deino", "omni", "rexpack", "raptors", "carnopack", "mix"]);
+
 // The only things the console can ask the VPS agent to do. The agent keeps its
 // own matching allowlist and re-validates every parameter before acting.
 const CONSOLE_ACTIONS = Object.freeze({
@@ -122,6 +126,18 @@ const CONSOLE_ACTIONS = Object.freeze({
       cap: consoleNumber(p.cap, "Max alive", 8, 16, { integer: true }),
       anchorSteamId: consoleSteamId(p.anchorSteamId),
     }) },
+  ai_spawn: { label: "Spawn AI at a saved point", cooldownMs: 5_000,
+    params: (p) => {
+      const species = String(p.species || "");
+      if (!AI_SPAWN_SPECIES.includes(species)) reject("Choose a species or pack from the list.");
+      const anchor = String(p.anchor || "").trim();
+      if (!/^[A-Za-z0-9]{1,20}$/.test(anchor)) reject("Choose a saved spawn point.");
+      return {
+        species, anchor,
+        count: consoleNumber(p.count, "How many", 1, 6, { integer: true }),
+        growth: consoleNumber(p.growth, "Growth", 25, 100, { integer: true }),
+      };
+    } },
   aievent_status: { label: "AI event status", cooldownMs: 2_000, params: () => ({}) },
   aievent_stop: { label: "Stop AI event", cooldownMs: 2_000, params: () => ({}) },
   aievent_killall: { label: "Kill all event AI", confirm: "KILL ALL", cooldownMs: 5_000, params: () => ({}) },
@@ -198,6 +214,8 @@ function normalizeEventAi(raw) {
     wildBudget: finiteOr(raw.wildBudget, 0, 100),
     wildFlank: typeof raw.wildFlank === "boolean" ? raw.wildFlank : null,
     lastAction: (Array.isArray(raw.lastAction) ? raw.lastAction : []).slice(-6).map(scrubLogLine),
+    anchors: [...new Set((Array.isArray(raw.anchors) ? raw.anchors : []).map((a) => String(a || ""))
+      .filter((a) => /^[A-Za-z0-9]{1,20}$/.test(a)))].slice(0, 50),
   };
 }
 

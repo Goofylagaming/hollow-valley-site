@@ -341,6 +341,7 @@
     { label: "Message everyone in game", hint: "Action", run: () => announcePrompt() },
     { label: "Start AI event", hint: "Action", run: () => { location.hash = "ai-event"; setTimeout(() => $("ev-minutes").focus(), 60); } },
     { label: "Stop AI event", hint: "Action", run: () => runAction("aievent_stop") },
+    { label: "Spawn AI at a saved point", hint: "Action", run: () => { location.hash = "ai-event"; setTimeout(() => $("sp-species").focus(), 60); } },
     { label: "Change growth rate", hint: "Action", run: () => { location.hash = "growth-ai"; } },
     { label: "Change AI density", hint: "Action", run: () => { location.hash = "growth-ai"; } },
   ];
@@ -780,7 +781,38 @@
     else anchor.add(new Option("Choose a player", ""));
     for (const p of livePlayers) anchor.add(new Option(`${p.name || p.steamId} (${p.species || "?"})`, p.steamId));
     if (keep && [...anchor.options].some((o) => o.value === keep)) anchor.value = keep;
+    renderSpawnPoints(ev.anchors || []);
   }
+  function renderSpawnPoints(points) {
+    text($("sp-count"), points.length + (points.length === 1 ? " point" : " points"));
+    const sel = $("sp-anchor");
+    const keep = sel.value;
+    sel.textContent = "";
+    if (!points.length) sel.add(new Option("No saved points", ""));
+    for (const name of points) sel.add(new Option(name, name));
+    if (keep && points.includes(keep)) sel.value = keep;
+    const quick = $("sp-quick");
+    quick.textContent = "";
+    for (const name of points) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn sm"; b.textContent = "1 Rex at " + name;
+      b.addEventListener("click", () => spawnAt({ species: "rex", anchor: name, count: 1, growth: 100 }));
+      quick.appendChild(b);
+    }
+  }
+  async function spawnAt(params) {
+    if (!params.anchor) { toast("Save a spawn point in game first with !aianchor add name.", "bad"); return; }
+    const what = $("sp-species").querySelector(`option[value="${params.species}"]`)?.textContent || params.species;
+    const ok = await ask({ title: "Spawn aggressive AI?",
+      body: `${params.count} × ${what} at ${params.growth}% growth at "${params.anchor}". They hunt the nearest player.`,
+      ok: "Spawn", danger: true });
+    if (ok) runAction("ai_spawn", params);
+  }
+  $("sp-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    spawnAt({ species: $("sp-species").value, anchor: $("sp-anchor").value,
+      count: Number($("sp-count-in").value), growth: Number($("sp-growth").value) });
+  });
   $("ev-budget").addEventListener("input", () => { $("ev-budget").dataset.touched = "1"; });
   $("ev-budget-form").addEventListener("submit", (e) => { e.preventDefault(); runAction("wild_ai", { mode: "budget", value: Number($("ev-budget").value) }); });
   $("ev-form").addEventListener("submit", async (e) => {
