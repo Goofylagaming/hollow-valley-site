@@ -26,6 +26,7 @@ router.post('/teleport', requireWebsiteToken, async (req, res) => {
   try {
     const result = await teleport.request(req.body?.steamId, req.body?.targetSteamId, {
       groupId: req.body?.groupId ?? null,
+      payWith: req.body?.payWith === 'points' ? 'points' : 'coins',
     });
     res.json(result);
   } catch (error) {

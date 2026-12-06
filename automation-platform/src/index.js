@@ -255,6 +255,11 @@ app.use('/api/website', (_req, res, next) => {
   next();
 }, require('./routes/websiteBountyRoutes'));
 
+app.use('/api/website', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, require('./routes/websitePointsRoutes'));
+
 app.use('/api/website/territory-wars', (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();

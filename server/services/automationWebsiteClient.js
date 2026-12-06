@@ -194,13 +194,14 @@ function getTeleportState(steamId) {
   return call(`/teleport/${encodeURIComponent(validateSteamId(steamId))}`);
 }
 
-function requestTeleport({ steamId, targetSteamId, groupId = null }) {
+function requestTeleport({ steamId, targetSteamId, groupId = null, payWith = 'coins' }) {
   return call('/teleport', {
     method: 'POST',
     body: {
       steamId: validateSteamId(steamId),
       targetSteamId: validateSteamId(targetSteamId),
       groupId: groupId == null ? null : String(groupId),
+      payWith: payWith === 'points' ? 'points' : 'coins',
     },
     timeoutMs: 15000,
   });
@@ -299,6 +300,15 @@ function cancelBounty(id, { steamId }) {
     method: 'POST',
     body: { steamId: validateSteamId(steamId) },
   });
+}
+
+function getPoints(steamId) {
+  return call(`/points/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+function pointsAction(action, { steamId, ...body }) {
+  if (!['convert', 'crate', 'skin'].includes(action)) throw new Error('Unknown Valley Points action');
+  return call(`/points/${action}`, { method: 'POST', body: { ...body, steamId: validateSteamId(steamId) } });
 }
 
 function getWallet(steamId) {
@@ -1085,6 +1095,8 @@ module.exports = {
   placeBounty,
   placeStaffBounty,
   cancelBounty,
+  getPoints,
+  pointsAction,
   getAdminRestoreState,
   buildAdminRestoreJson,
   uploadAdminRestore,
