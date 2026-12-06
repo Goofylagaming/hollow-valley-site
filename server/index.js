@@ -466,6 +466,8 @@ function startServer() {
     server.once("close", () => { if (subscriberCommunityTimer) clearInterval(subscriberCommunityTimer); });
     server.once("close", () => { if (membershipDiscordTimer) clearInterval(membershipDiscordTimer); });
     const subscriberFundingTimer = require("./services/subscriberFunding").getDefaultService().start();
+    const bountyGroupTimer = require("./services/bountyGroupSync").start();
+    server.once("close", () => { if (bountyGroupTimer) clearInterval(bountyGroupTimer); });
     server.once("close", () => { if (subscriberFundingTimer) clearInterval(subscriberFundingTimer); });
     if (TERRITORY_WARS_ADMIN_TEST_ENABLED) {
       const territoryRouter = require("./routes/territoryWars");

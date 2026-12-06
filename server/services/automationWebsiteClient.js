@@ -1157,3 +1157,4 @@ module.exports.grantCompensation = ({ steamId, snapshotId, incidentAt, reason, s
   method: 'POST',
   body: { steamId: validateSteamId(steamId), snapshotId: Number(snapshotId), incidentAt, reason, staffSteamId: validateSteamId(staffSteamId) },
 });
+module.exports.syncBountyGroups = (members) => call('/bounties/groups', { method: 'POST', body: { members } });
