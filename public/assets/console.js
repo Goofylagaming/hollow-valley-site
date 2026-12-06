@@ -336,6 +336,7 @@
   const ACTIONS = [
     { label: "Save world", hint: "Action", run: () => runAction("save") },
     { label: "Restart with warnings", hint: "Action", run: () => runAction("restart") },
+    { label: "Restart now (server empty)", hint: "Action", run: () => runAction("restart_now") },
     { label: "Wipe corpses", hint: "Action", run: () => runAction("wipe_corpses") },
     { label: "Message everyone in game", hint: "Action", run: () => announcePrompt() },
     { label: "Start AI event", hint: "Action", run: () => { location.hash = "ai-event"; setTimeout(() => $("ev-minutes").focus(), 60); } },
@@ -505,6 +506,19 @@
         if (b.closest("#pa-tabs, #pa-who, .seg#pa-online") || b.id === "pa-slay") continue;
         b.disabled = Boolean(reason);
       }
+    }
+    // Restart now only works on an empty server: say why when it can't.
+    const online = live ? livePlayers.length : null;
+    const agentHas = /^v0\.(?:[4-9]|\d{2,})/.test(mgmt?.snapshot?.agentVersion || "") || /^v[1-9]/.test(mgmt?.snapshot?.agentVersion || "");
+    const emptyNote = !agentHas ? "Needs the v0.4 VPS agent" : online == null ? "VPS checks nobody is on" : online > 0 ? `${online} online: use Restart` : "Nobody on: ready";
+    for (const n of document.querySelectorAll("[data-empty-note]")) n.textContent = emptyNote;
+    for (const c of document.querySelectorAll("[data-empty-chip]")) {
+      c.textContent = online > 0 ? `${online} online` : online === 0 ? "Server empty" : "Server must be empty";
+      c.className = "chip" + (online > 0 ? " red" : online === 0 ? " ok" : "");
+    }
+    for (const b of document.querySelectorAll("[data-empty-only]")) {
+      if (!reason && (!agentHas || online > 0)) b.disabled = true;
+      b.title = online > 0 ? "Players are online. Use Restart with warnings." : !agentHas ? "Update the VPS agent to v0.4 first." : "";
     }
     updatePicked();
   }

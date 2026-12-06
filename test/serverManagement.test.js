@@ -218,6 +218,8 @@ test("owner console actions are validated, confirmed, and leased with clean para
 
   assert.equal((await send({ action: "run_powershell" })).status, 400);
   assert.equal((await send({ action: "restart" })).status, 400, "restart needs confirmation");
+  assert.equal(overview.consoleActions.restart_now.confirm, "RESTART NOW");
+  assert.equal((await send({ action: "restart_now", confirmation: "RESTART" })).status, 400, "instant restart needs its own confirmation");
   assert.equal((await send({ action: "set_growth", params: { value: 9 } })).status, 400);
   assert.equal((await send({ action: "set_growth", params: { value: 2.3 } })).status, 400);
   assert.equal((await send({ action: "announce", params: { message: "line\nbreak" } })).status, 400);
@@ -262,4 +264,20 @@ test("agent v0.3 keeps fixed allowlists for RCON, Game.ini and EventAI", () => {
   assert.match(script, /'\^\[A-Za-z0-9\]\{1,20\}\$'/, "EventAI arguments are alphanumeric tokens only");
   assert.match(script, /Copy-Item -LiteralPath \$GameIniPath -Destination \$backup/, "Game.ini is backed up first");
   assert.doesNotMatch(script, /Invoke-Expression|\biex\b|Stop-Process|Restart-Computer|Start-Process/i);
+});
+
+test("instant restart only runs on an empty server and keeps the stop in the restart script", () => {
+  const agent = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
+  const restart = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-AutoRestart.ps1"), "utf8");
+  const action = agent.slice(agent.indexOf("'restart_now' {"), agent.indexOf("'save' {"));
+  assert.match(action, /Get-HVOnlineCount/);
+  assert.match(action, /\$online -gt 0\) \{ throw/);
+  assert.match(action, /Start-ScheduledTask -TaskName \$InstantRestartTask/);
+  const installer = fs.readFileSync(path.join(__dirname, "..", "scripts/install-instant-restart-task.ps1"), "utf8");
+  assert.match(installer, /-Immediate"/);
+  assert.doesNotMatch(installer, /New-ScheduledTaskTrigger/, "instant restart task never runs on a schedule");
+  const immediate = restart.slice(restart.indexOf("if ($Immediate) {"), restart.indexOf("Send-RestartTelemetry -Event 'save_requested'"));
+  assert.match(immediate, /Get-OnlinePlayerCount/);
+  assert.match(immediate, /player\(s\) online/);
+  assert.ok(restart.indexOf("if ($Immediate) {") < restart.indexOf("Send-RconCommand -Code ([byte]0x50)"), "empty check happens before the save");
 });

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>Console | Hollow Valley</title>
-  <link rel="stylesheet" href="/assets/console.css?v=4">
+  <link rel="stylesheet" href="/assets/console.css?v=5">
 </head>
 <body>
   <header class="top" id="top">
@@ -67,6 +67,7 @@
           <div class="card-head"><h2>Server controls</h2></div>
           <div class="controls">
             <button type="button" class="ctl" data-action="restart"><svg viewBox="0 0 24 24"><path d="M12 3v8M6.3 7.3a8 8 0 1 0 11.4 0"/></svg><span><b>Restart</b><small>10, 5, 1 min warnings</small></span></button>
+            <button type="button" class="ctl" data-action="restart_now" data-empty-only><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span><b>Restart now</b><small data-empty-note>Only when nobody is on</small></span></button>
             <button type="button" class="ctl" data-action="save"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span><b>Save world</b><small>Verified save</small></span></button>
             <button type="button" class="ctl" data-action="wipe_corpses"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span><b>Wipe corpses</b><small>Clear every body</small></span></button>
             <button type="button" class="ctl" data-go="ai-event"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span><b>AI event</b><small>Aggressive Rex waves</small></span></button>
@@ -94,6 +95,11 @@
             <div class="card-head"><h2>Restart server</h2><span class="chip red">Players warned</span></div>
             <p class="help">Runs your normal restart: in-game warnings at 10, 5 and 1 minutes, two verified saves, then the watchdog brings the server back. About 10 minutes.</p>
             <button type="button" class="btn danger" data-action="restart">Restart with warnings</button>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Restart now</h2><span class="chip" data-empty-chip>Server must be empty</span></div>
+            <p class="help">No warnings and no 10-minute wait. Saves, stops the game and lets the watchdog bring it back, usually within 2 minutes. Only runs when nobody is online, and the VPS checks again right before it saves.</p>
+            <button type="button" class="btn danger" data-action="restart_now" data-empty-only>Restart now</button>
           </section>
           <section class="card">
             <div class="card-head"><h2>Save world</h2></div>
@@ -250,6 +256,6 @@
     </div>
   </div>
 
-  <script src="/assets/console.js?v=5"></script>
+  <script src="/assets/console.js?v=6"></script>
 </body>
 </html>

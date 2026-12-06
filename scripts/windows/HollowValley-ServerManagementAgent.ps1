@@ -1,10 +1,11 @@
-# Hollow Valley owner management agent v0.3
+# Hollow Valley owner management agent v0.4
 # Outbound HTTPS only. No inbound RDP, RCON, WinRM or arbitrary shell endpoint.
 # v0.3 adds the owner console actions. Every action is a fixed, named operation
 # with re-validated parameters: local RCON on 127.0.0.1, four allowlisted
 # Game.ini keys (backed up first), the existing restart and save scripts, and the
 # EventAI mod's file inboxes. Nothing received from the website is ever executed
 # as a script or command line.
+# v0.4 adds an instant restart that only runs when nobody is online.
 [CmdletBinding()]
 param(
     [ValidateSet('https://hollow-valley-management-staging.onrender.com', 'https://hollowvalleyisle.com')]
@@ -76,6 +77,7 @@ try {
     $GameIniBackupDir = 'C:\HollowValley\Backups\GameIni'
     $RconPasswordFile = 'C:\HollowValley\Secrets\rcon-password.txt'
     $SaveScript = 'C:\HollowValley\Scripts\AutoSave-HollowValley.ps1'
+    $InstantRestartTask = 'Hollow Valley Instant Restart'
     $ModsDir = 'C:\HollowValley\TheIsleServer\TheIsle\Binaries\Win64\ue4ss\Mods'
     $EventAiSaved = Join-Path $ModsDir 'EventAI\Saved'
     $EventAiOwner = '76561198038977506'
@@ -171,7 +173,7 @@ try {
             $states[$key] = Get-TaskState -Name $taskNames[$key]
         }
         return @{
-            agentVersion = 'v0.3-console'
+            agentVersion = 'v0.4-console'
             allowTaskWrites = [bool]$AllowTaskWrites
             consoleActions = $true
             settings = (Read-GameSettings)
@@ -290,6 +292,49 @@ try {
         }
     }
 
+    # Read-only: how many players are on the server right now. Throws when the
+    # answer can't be confirmed, so callers treat "unknown" as "not empty".
+    function Get-HVOnlineCount {
+        $password = (Get-Content -LiteralPath $RconPasswordFile -Raw).Trim()
+        if (-not $password) { throw 'RCON password file is empty.' }
+        $client = [System.Net.Sockets.TcpClient]::new()
+        try {
+            $client.SendTimeout = 3000
+            $client.ReceiveTimeout = 3000
+            $client.Connect('127.0.0.1', 8888)
+            $stream = $client.GetStream()
+            $pw = [Text.Encoding]::UTF8.GetBytes($password)
+            $auth = [byte[]]::new($pw.Length + 1)
+            $auth[0] = 0x01
+            [Array]::Copy($pw, 0, $auth, 1, $pw.Length)
+            $stream.Write($auth, 0, $auth.Length)
+            $stream.Flush()
+            Start-Sleep -Milliseconds 150
+            $buffer = [byte[]]::new(65536)
+            $read = $stream.Read($buffer, 0, $buffer.Length)
+            if ($read -le 0 -or [Text.Encoding]::UTF8.GetString($buffer, 0, $read) -notmatch 'Password Accepted') {
+                throw 'RCON authentication was rejected.'
+            }
+            $packet = [byte[]]@(0x02, 0x77)
+            $stream.Write($packet, 0, $packet.Length)
+            $stream.Flush()
+            $text = [Text.StringBuilder]::new()
+            $deadline = (Get-Date).AddSeconds(4)
+            $stream.ReadTimeout = 1500
+            while ((Get-Date) -lt $deadline -and $text.ToString() -notmatch 'PlayerDataEnd') {
+                try { $read = $stream.Read($buffer, 0, $buffer.Length) } catch { break }
+                if ($read -le 0) { break }
+                $null = $text.Append([Text.Encoding]::GetEncoding(28591).GetString($buffer, 0, $read))
+            }
+            $all = $text.ToString()
+            $count = @($all -split "`n" | Where-Object { $_.Trim().StartsWith('Name:') }).Count
+            if ($count -eq 0 -and $all -notmatch 'PlayerDataEnd') { throw 'Could not confirm the player list.' }
+            return $count
+        } finally {
+            $client.Close()
+        }
+    }
+
     # Change one allowlisted Game.ini key, after a timestamped backup.
     function Set-GameIniValue {
         param([string]$Key, [string]$Value)
@@ -366,6 +411,22 @@ try {
                 if ($state -eq 'Running') { throw 'A restart is already counting down.' }
                 Start-ScheduledTask -TaskName $name
                 return 'Restart started: 10, 5 and 1 minute warnings, two verified saves, then the watchdog restarts the server (about 10 minutes).'
+            }
+            'restart_now' {
+                # Instant restart: only when nobody is on. Starts the on-demand
+                # "Hollow Valley Instant Restart" task, which runs the normal
+                # restart script with -Immediate (no warnings or 10-minute wait).
+                # That script checks the server is empty again, saves, stops the
+                # game and waits for the watchdog to relaunch it.
+                $name = [string]$taskNames['scheduled_restart']
+                if ((Get-TaskState -Name $name) -eq 'Running') { throw 'A restart is already counting down.' }
+                $state = Get-TaskState -Name $InstantRestartTask
+                if ($state -eq 'Missing' -or $state -eq 'Disabled') { throw "The instant restart task is $state on the VPS; no change made." }
+                if ($state -eq 'Running') { throw 'An instant restart is already running.' }
+                try { $online = Get-HVOnlineCount } catch { throw ('Not restarted: ' + $_.Exception.Message + ' Use Restart with warnings instead.') }
+                if ($online -gt 0) { throw "Not restarted: $online player(s) online. Use Restart with warnings instead." }
+                Start-ScheduledTask -TaskName $InstantRestartTask
+                return 'Nobody online: instant restart started. Save, stop, then the watchdog brings the server back (about 2 minutes).'
             }
             'save' {
                 & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $SaveScript
