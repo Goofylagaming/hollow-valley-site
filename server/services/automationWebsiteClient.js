@@ -206,6 +206,61 @@ function requestTeleport({ steamId, targetSteamId, groupId = null }) {
   });
 }
 
+function auctionPath(id) {
+  const value = String(id || '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(value)) {
+    const error = new Error('Auction not found.');
+    error.status = 404;
+    throw error;
+  }
+  return encodeURIComponent(value);
+}
+
+function listAuctions(viewerSteamId = null) {
+  const query = viewerSteamId ? `?viewer=${encodeURIComponent(validateSteamId(viewerSteamId))}` : '';
+  return call(`/auctions${query}`);
+}
+
+function listMyAuctions(steamId) {
+  return call(`/auctions/mine/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+function listAuctionableSkins(steamId) {
+  return call(`/auctions/skins/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+function listStaffAuctions() {
+  return call('/auctions/staff');
+}
+
+function getAuction(id, viewerSteamId = null) {
+  const query = viewerSteamId ? `?viewer=${encodeURIComponent(validateSteamId(viewerSteamId))}` : '';
+  return call(`/auctions/${auctionPath(id)}${query}`);
+}
+
+function createAuction(body) {
+  return call('/auctions', {
+    method: 'POST',
+    body: { ...body, steamId: validateSteamId(body.steamId) },
+    timeoutMs: 20000,
+  });
+}
+
+function bidOnAuction(id, { steamId, amount }) {
+  return call(`/auctions/${auctionPath(id)}/bid`, {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), amount },
+  });
+}
+
+function cancelAuction(id, { steamId, staffOverride = false }) {
+  return call(`/auctions/${auctionPath(id)}/cancel`, {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), staffOverride: staffOverride === true },
+    timeoutMs: 20000,
+  });
+}
+
 function getWallet(steamId) {
   return call(`/wallet/${encodeURIComponent(validateSteamId(steamId))}`);
 }
@@ -976,6 +1031,14 @@ module.exports = {
   requestSelfSlay,
   getTeleportState,
   requestTeleport,
+  listAuctions,
+  listMyAuctions,
+  listStaffAuctions,
+  listAuctionableSkins,
+  getAuction,
+  createAuction,
+  bidOnAuction,
+  cancelAuction,
   getAdminRestoreState,
   buildAdminRestoreJson,
   uploadAdminRestore,

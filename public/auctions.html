@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Bid Valley Coin on parked dinosaurs and rare skins in Hollow Valley auctions.">
+  <title>Auctions | Hollow Valley</title>
+  <link rel="stylesheet" href="/assets/styles.css?v=22">
+  <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
+  <link rel="stylesheet" href="/assets/snapshot-ui.css?v=4">
+  <link rel="stylesheet" href="/assets/auctions.css?v=1">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="nav-slot"></div>
+    <main>
+      <section class="page-header">
+        <p class="overline green">TRADE POST · AUCTIONS</p>
+        <h1>Valley <span>Auctions.</span></h1>
+        <p class="section-intro">Bid Valley Coin on parked dinosaurs and rare skins. Your bid is held while you lead and returned the moment someone outbids you.</p>
+        <p class="auction-rules" id="auction-rules"></p>
+      </section>
+      <div id="auction-alert" class="skin-alert" role="status" aria-live="polite" hidden></div>
+      <div id="auction-closed" class="panel auction-note" hidden>Auctions are not open yet. Check back soon.</div>
+
+      <div id="auction-app" hidden>
+        <section class="auction-stats" aria-label="Auction overview">
+          <div class="summary-tile"><small>LIVE AUCTIONS</small><b id="auction-live-count">0</b><span>Ending soonest first</span></div>
+          <div class="summary-tile"><small>YOUR BALANCE</small><b id="auction-balance">—</b><span>Valley Coin available to bid</span></div>
+          <div class="summary-tile"><small>LEADING</small><b id="auction-leading-count">0</b><span>Auctions you are winning</span></div>
+        </section>
+
+        <section class="panel">
+          <div class="list-heading"><span>LIVE AUCTIONS</span><span id="auction-live-note">Anti-snipe: late bids extend the clock</span></div>
+          <div id="auction-live" class="auction-grid" aria-live="polite"></div>
+        </section>
+
+        <section class="panel" id="auction-create-panel" hidden>
+          <div class="list-heading"><span>START AN AUCTION</span><span id="auction-fee-note"></span></div>
+          <form id="auction-create-form" class="auction-form">
+            <label>Item
+              <select id="auction-item" required></select>
+            </label>
+            <label>Starting bid (VC)
+              <input id="auction-start" type="number" min="1" step="1" required>
+            </label>
+            <label>Buy-now price (optional)
+              <input id="auction-buy-now" type="number" min="1" step="1" placeholder="Ends the auction instantly">
+            </label>
+            <label>Hidden reserve (optional)
+              <input id="auction-reserve" type="number" min="1" step="1" placeholder="Below this the item comes back">
+            </label>
+            <button type="submit" class="primary-button green">Start auction</button>
+          </form>
+          <p class="section-intro auction-small">Parked dinosaurs move into auction escrow and skins leave your collection while the auction runs. If nobody wins, they come back to you. You can cancel until the first bid.</p>
+        </section>
+
+        <section class="panel" id="auction-mine-panel" hidden>
+          <div class="list-heading"><span>YOUR AUCTIONS</span><span>Selling and bidding</span></div>
+          <h3 class="auction-subhead">Selling</h3>
+          <div id="auction-selling" class="auction-grid"></div>
+          <h3 class="auction-subhead">Bidding</h3>
+          <div id="auction-bidding" class="auction-grid"></div>
+        </section>
+
+        <section class="panel" id="auction-staff-panel" hidden>
+          <div class="list-heading"><span>STAFF AUCTIONS</span><span>Proceeds are removed from circulation</span></div>
+          <form id="auction-staff-form" class="auction-form">
+            <label>Item type
+              <select id="auction-staff-type"><option value="skin">Skin preset</option><option value="dino">My parked dinosaur</option></select>
+            </label>
+            <label>Skin preset ID or dinosaur slot
+              <input id="auction-staff-ref" required>
+            </label>
+            <label>Starting bid (VC)
+              <input id="auction-staff-start" type="number" min="1" step="1" required>
+            </label>
+            <label>Buy-now price (optional)
+              <input id="auction-staff-buy-now" type="number" min="1" step="1">
+            </label>
+            <label>Hidden reserve (optional)
+              <input id="auction-staff-reserve" type="number" min="1" step="1">
+            </label>
+            <button type="submit" class="primary-button green">Start staff auction</button>
+          </form>
+          <div id="auction-staff-list" class="auction-staff-list"></div>
+        </section>
+      </div>
+    </main>
+    <footer><span>© 2026 Hollow Valley</span><span>AUSTRALIAN ISLE SERVER</span><a href="/">Back to top ↑</a></footer>
+  </div>
+  <script src="/assets/common.js?v=2026112001"></script>
+  <script src="/assets/auctions.js?v=1"></script>
+</body>
+</html>
