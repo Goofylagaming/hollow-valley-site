@@ -1,0 +1,211 @@
+'use strict';
+
+// Dino Care (roadmap #32): a signed-in player pays Valley Coin to heal their own
+// live dinosaur to full health, or to free it when it is stuck in terrain.
+// Each service has its own price and cooldown, and neither works within the
+// recent-combat lockout, so they can't be used to escape or win a fight.
+// Coins are refunded when the game refuses or the command never reaches it.
+//
+// Off unless DINO_CARE_ENABLED=true.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const { DatabaseSync } = require('node:sqlite');
+const adminActions = require('./adminActionsService');
+const combatEvents = require('./combatEventService');
+const economy = require('./economyStore');
+const audit = require('./auditService');
+
+const dbPath = process.env.AUTOMATION_DB_PATH || path.join(__dirname, '..', '..', 'data', 'automation.sqlite');
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+
+const db = new DatabaseSync(dbPath);
+db.exec('PRAGMA busy_timeout = 5000;');
+db.exec('PRAGMA journal_mode = WAL;');
+db.exec(`
+  CREATE TABLE IF NOT EXISTS dino_care_requests (
+    id TEXT PRIMARY KEY,
+    steam_id TEXT NOT NULL,
+    service TEXT NOT NULL,
+    cost INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    refunded INTEGER NOT NULL DEFAULT 0,
+    message TEXT,
+    requested_at TEXT NOT NULL,
+    completed_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_dino_care_steam
+    ON dino_care_requests(steam_id, service, requested_at DESC);
+`);
+
+const SERVICES = Object.freeze({
+  heal: { verb: 'self_heal', label: 'Heal', costEnv: 'DINO_CARE_HEAL_COST', cost: 500,
+    cooldownEnv: 'DINO_CARE_HEAL_COOLDOWN_SECONDS', cooldown: 30 * 60 },
+  unstuck: { verb: 'unstuck', label: 'Unstuck', costEnv: 'DINO_CARE_UNSTUCK_COST', cost: 150,
+    cooldownEnv: 'DINO_CARE_UNSTUCK_COOLDOWN_SECONDS', cooldown: 10 * 60 },
+});
+// confirmed and unknown (may have run) start the cooldown; refused and failed don't.
+const COOLDOWN_STATUSES = ['confirmed', 'unknown'];
+const PENDING_STALE_MS = 60 * 1000;
+
+function flag(value) {
+  return /^(1|true|yes)$/i.test(String(value || '').trim());
+}
+function integer(value, fallback, { min = 0, max = 1000000 } = {}) {
+  const number = Number(value);
+  if (value == null || value === '' || !Number.isFinite(number)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(number)));
+}
+
+function config(env = process.env) {
+  const services = {};
+  for (const [key, s] of Object.entries(SERVICES)) {
+    services[key] = {
+      label: s.label,
+      cost: integer(env[s.costEnv], s.cost, { min: 0, max: 100000 }),
+      cooldownSeconds: integer(env[s.cooldownEnv], s.cooldown, { min: 60, max: 24 * 3600 }),
+    };
+  }
+  return {
+    enabled: flag(env.DINO_CARE_ENABLED),
+    combatLockoutSeconds: integer(env.DINO_CARE_COMBAT_LOCKOUT_SECONDS, 180, { min: 0, max: 3600 }),
+    services,
+  };
+}
+
+function serviceError(status, code, message, extra = {}) {
+  const error = new Error(message);
+  error.status = status;
+  error.code = code;
+  error.payload = { error: message, code, ...extra };
+  return error;
+}
+function validateSteamId(value) {
+  const steamId = String(value || '').trim();
+  if (!/^\d{17}$/.test(steamId)) throw serviceError(400, 'DINO_CARE_BAD_STEAM_ID', 'A valid 17-digit Steam ID is required');
+  return steamId;
+}
+function validateService(value) {
+  const key = String(value || '');
+  if (!Object.prototype.hasOwnProperty.call(SERVICES, key)) throw serviceError(400, 'DINO_CARE_UNKNOWN', 'Choose heal or unstuck.');
+  return key;
+}
+
+function windowState(startIso, lengthSeconds, nowMs) {
+  const startMs = Date.parse(startIso || '');
+  if (!Number.isFinite(startMs) || lengthSeconds <= 0) return { active: false, remainingSeconds: 0, nextAvailableAt: null };
+  const endMs = startMs + lengthSeconds * 1000;
+  if (endMs <= nowMs) return { active: false, remainingSeconds: 0, nextAvailableAt: null };
+  return { active: true, remainingSeconds: Math.ceil((endMs - nowMs) / 1000), nextAvailableAt: new Date(endMs).toISOString() };
+}
+
+function balanceOf(steamId) {
+  try { return Number(economy.getWallet(steamId, { limit: 1 })?.balance ?? 0); } catch { return 0; }
+}
+
+function state(steamIdInput, { now = Date.now(), env = process.env } = {}) {
+  const steamId = validateSteamId(steamIdInput);
+  const cfg = config(env);
+  const balance = balanceOf(steamId);
+  const combatLock = windowState(combatEvents.lastInvolvementAt(steamId), cfg.combatLockoutSeconds, now);
+  const pending = db.prepare(`SELECT requested_at FROM dino_care_requests WHERE steam_id = ? AND status = 'pending'
+    ORDER BY requested_at DESC LIMIT 1`).get(steamId);
+  const inFlight = Boolean(pending && now - Date.parse(pending.requested_at) < PENDING_STALE_MS);
+  const services = {};
+  for (const [key, s] of Object.entries(cfg.services)) {
+    const last = db.prepare(`SELECT requested_at FROM dino_care_requests WHERE steam_id = ? AND service = ?
+      AND status IN ('confirmed','unknown') ORDER BY requested_at DESC LIMIT 1`).get(steamId, key);
+    const cooldown = windowState(last?.requested_at, s.cooldownSeconds, now);
+    let reason = null;
+    if (!cfg.enabled) reason = 'disabled';
+    else if (inFlight) reason = 'in_flight';
+    else if (combatLock.active) reason = 'recent_combat';
+    else if (cooldown.active) reason = 'cooldown';
+    else if (balance < s.cost) reason = 'insufficient_funds';
+    services[key] = { ...s, cooldown, eligible: reason === null, reason };
+  }
+  return { enabled: cfg.enabled, balance, inFlight, combatLock, combatLockoutSeconds: cfg.combatLockoutSeconds, services };
+}
+
+const REFUSALS = {
+  disabled: [403, 'DINO_CARE_DISABLED', 'Dino Care is not available right now.'],
+  in_flight: [409, 'DINO_CARE_IN_FLIGHT', 'Your last Dino Care request is still being processed.'],
+  recent_combat: [409, 'DINO_CARE_RECENT_COMBAT', 'You were in a recorded fight too recently. Try again shortly.'],
+  cooldown: [429, 'DINO_CARE_COOLDOWN', 'That service is on cooldown.'],
+  insufficient_funds: [402, 'DINO_CARE_INSUFFICIENT_FUNDS', 'You do not have enough Valley Coin.'],
+};
+
+async function request(steamIdInput, serviceInput, {
+  now = Date.now(), env = process.env, runCommand = adminActions.dinoCarePlayer,
+} = {}) {
+  const steamId = validateSteamId(steamIdInput);
+  const service = validateService(serviceInput);
+  const current = state(steamId, { now, env });
+  const svc = current.services[service];
+  if (!svc.eligible) {
+    const [status, code, message] = REFUSALS[svc.reason];
+    throw serviceError(status, code, message, { state: current });
+  }
+
+  const id = randomUUID();
+  const cost = svc.cost;
+  const requestedAt = new Date(now).toISOString();
+  db.prepare(`INSERT INTO dino_care_requests (id, steam_id, service, cost, status, requested_at)
+    VALUES (?, ?, ?, ?, 'pending', ?)`).run(id, steamId, service, cost, requestedAt);
+  const finish = (status, message, refunded = false) => {
+    db.prepare('UPDATE dino_care_requests SET status = ?, message = ?, refunded = ?, completed_at = ? WHERE id = ?')
+      .run(status, message ? String(message).slice(0, 300) : null, refunded ? 1 : 0, new Date().toISOString(), id);
+  };
+
+  if (cost > 0) {
+    try {
+      economy.applyWalletTransaction({
+        steamId, amount: -cost, kind: 'dino_care', reason: `Dino Care: ${svc.label}`,
+        idempotencyKey: `dino-care:${id}`, referenceType: 'dino_care_request', referenceId: id, metadata: { service },
+      });
+    } catch (error) {
+      if (error.code === 'INSUFFICIENT_FUNDS') {
+        finish('refused', 'Not enough Valley Coin.');
+        const [status, code, message] = REFUSALS.insufficient_funds;
+        throw serviceError(status, code, message, { requestId: id });
+      }
+      finish('failed', error.message);
+      throw error;
+    }
+  }
+
+  try {
+    const result = await audit.run('player_action', `dino_care_${service}`, { steamId, requestId: id, cost },
+      () => runCommand({ steamId, service: SERVICES[service].verb }),
+      (value) => ({ confirmed: value?.outcome?.state === 'confirmed', message: value?.outcome?.message || null }));
+    const message = result?.outcome?.message || `${svc.label} applied.`;
+    finish('confirmed', message);
+    return { ok: true, request: { id, service, status: 'confirmed', cost, message, requestedAt }, state: state(steamId, { env }) };
+  } catch (error) {
+    if (error.code === 'ADMIN_ACTION_COMMAND_TIMEOUT') {
+      // It may still apply, so no automatic refund; staff can refund from the request record.
+      finish('unknown', 'The game server did not confirm in time. It may still apply.');
+      throw serviceError(504, 'DINO_CARE_TIMEOUT',
+        'The game server did not confirm in time. Check in-game before trying again; contact staff if you were charged and nothing happened.',
+        { requestId: id });
+    }
+    let refunded = false;
+    try {
+      if (cost > 0) {
+        economy.applyWalletTransaction({
+          steamId, amount: cost, kind: 'dino_care_refund', reason: `Dino Care refund: ${svc.label} did not apply`,
+          idempotencyKey: `dino-care-refund:${id}`, referenceType: 'dino_care_request', referenceId: id, metadata: { service },
+        });
+        refunded = true;
+      }
+    } catch (refundError) {
+      finish('failed', `${error.message} (refund failed: ${refundError.message})`);
+      throw serviceError(500, 'DINO_CARE_REFUND_FAILED', 'It did not apply and the refund failed. Contact staff with this request ID.', { requestId: id });
+    }
+    finish('failed', error.message, refunded);
+    throw serviceError(409, 'DINO_CARE_FAILED', error.message || `${svc.label} failed.`, { requestId: id, refunded });
+  }
+}
+
+module.exports = { SERVICES, COOLDOWN_STATUSES, config, state, request, _test: { db } };

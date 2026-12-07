@@ -1,4 +1,4 @@
--- AdminActions v008
+-- AdminActions v009
 -- Hollow Valley live player actions: admin slay, player self-slay (v006) and
 -- group teleport (v007).
 -- Slay remains the proven zero-health admin action.
@@ -8,12 +8,16 @@
 -- on-screen notification, sent by the game itself (no remote console). The text
 -- arrives hex-encoded so quotes and commas survive the bridge. message_probe
 -- logs the candidate functions and their parameters for an in-game test.
+-- v009 adds Dino Care (roadmap #32): self_heal sets the player's own live
+-- dinosaur to full health, and unstuck lifts it and nudges it to the nearest
+-- clear spot. Price, cooldown and the recent-combat lockout are decided by the
+-- automation service before the command is queued. Both need an in-game test.
 -- v007 adds the teleport_to verb: move the player's live dinosaur next to
 -- another connected player's live dinosaur. Eligibility (same website group,
 -- Valley Coin cost) is decided by the automation service before queueing.
 
 local MOD_NAME    = "AdminActions"
-local MOD_VERSION = "v008"
+local MOD_VERSION = "v009"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -493,6 +497,86 @@ local function cmdTeleportTo(steam, targetSteam)
     return false, "Teleport failed: no clear spot near your group member. You were not moved."
 end
 
+-- ---------- Dino Care (v009) ----------
+
+local function maxHealthOf(pawn)
+    local value
+    for _, fn in ipairs({ "GetMaxHealth", "GetHealthMax" }) do
+        pcall(function() value = pawn[fn](pawn) end)
+        value = tonumber(value)
+        if value ~= nil and value > 0 then return value end
+    end
+    return nil
+end
+
+local function cmdSelfHeal(steam)
+    if not validSteamId(steam) then return false, "invalid Steam ID" end
+    local gm = findGameMode()
+    if gm == nil then return false, "Server not ready." end
+    local pawn, pawnErr = livePawnForSteam(gm, steam)
+    if pawn == nil then
+        return false, pawnErr == "offline" and "You are not connected to the server." or "You do not have a live dinosaur."
+    end
+    local maxHealth = maxHealthOf(pawn)
+    if maxHealth == nil then return false, "Could not read your dinosaur's maximum health; nothing changed." end
+    local before
+    pcall(function() before = tonumber(pawn:GetHealth()) end)
+    if before ~= nil and before >= maxHealth then return false, "Your dinosaur is already at full health." end
+    local applied, applyErr = pcall(function() pawn:SetHealth(maxHealth) end)
+    if not applied then return false, "Heal write failed: " .. tostring(applyErr) end
+    pcall(function() pawn:ForceNetUpdate() end)
+    local after
+    pcall(function() after = tonumber(pawn:GetHealth()) end)
+    local species = describePawn(pawn)
+    log(string.format("Self-heal applied steam=%s species=%s before=%s after=%s max=%s",
+        steam, species, tostring(before), tostring(after), tostring(maxHealth)))
+    if after == nil or after < maxHealth * 0.99 then return false, "The game did not keep the new health value." end
+    return true, string.format("Healed your %s to full health.", species)
+end
+
+-- Straight up first, then a ring around the dinosaur, each lifted so it can
+-- settle onto the ground. A move counts only when the dinosaur really moved.
+local UNSTUCK_OFFSETS = {
+    { 0, 0, 300 }, { 600, 0, 300 }, { -600, 0, 300 }, { 0, 600, 300 }, { 0, -600, 300 },
+    { 1200, 0, 500 }, { -1200, 0, 500 }, { 0, 1200, 500 }, { 0, -1200, 500 },
+}
+local UNSTUCK_MIN_MOVE = 100
+local UNSTUCK_MAX_MOVE = 2500
+
+local function cmdUnstuck(steam)
+    if not validSteamId(steam) then return false, "invalid Steam ID" end
+    local gm = findGameMode()
+    if gm == nil then return false, "Server not ready." end
+    local pawn, pawnErr = livePawnForSteam(gm, steam)
+    if pawn == nil then
+        return false, pawnErr == "offline" and "You are not connected to the server." or "You do not have a live dinosaur."
+    end
+    local from = actorLocation(pawn)
+    if from == nil then return false, "Could not read your dinosaur's position." end
+    local rotation
+    pcall(function() rotation = pawn:K2_GetActorRotation() end)
+    rotation = rotation or { Pitch = 0, Yaw = 0, Roll = 0 }
+    local species = describePawn(pawn)
+    for index, offset in ipairs(UNSTUCK_OFFSETS) do
+        local dest = { X = from.X + offset[1], Y = from.Y + offset[2], Z = from.Z + offset[3] }
+        local callOk, callErr = pcall(function() pawn:K2_TeleportTo(dest, rotation) end)
+        if not callOk then
+            log(string.format("Unstuck K2_TeleportTo error steam=%s attempt=%d error=%s", steam, index, tostring(callErr)))
+        end
+        pcall(function() pawn:ForceNetUpdate() end)
+        local arrived = actorLocation(pawn)
+        if arrived ~= nil then
+            local moved = distance(from, arrived)
+            if moved >= UNSTUCK_MIN_MOVE and moved <= UNSTUCK_MAX_MOVE then
+                log(string.format("Unstuck applied steam=%s species=%s attempt=%d moved=%.0f", steam, species, index, moved))
+                return true, string.format("Moved your %s %.0f m to a clear spot.", species, moved / 100)
+            end
+        end
+    end
+    log(string.format("Unstuck failed steam=%s species=%s: no attempt moved the dinosaur", steam, species))
+    return false, "No clear spot was found nearby. You were not moved."
+end
+
 -- ---------- private messages (v008) ----------
 
 local MESSAGE_SENDER = "Hollow Valley"
@@ -684,6 +768,10 @@ local function handleCommand(steam, tokens)
         return cmdSlay(steam, { playerInitiated = true })
     elseif verb == "teleport_to" then
         return cmdTeleportTo(steam, tokens[2])
+    elseif verb == "self_heal" then
+        return cmdSelfHeal(steam)
+    elseif verb == "unstuck" then
+        return cmdUnstuck(steam)
     elseif verb == "private_message" then
         return cmdPrivateMessage(steam, tokens[2], tokens[3])
     elseif verb == "message_probe" then
