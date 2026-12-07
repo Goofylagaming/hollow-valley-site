@@ -279,7 +279,33 @@
     $("hvc-voice-speaker").addEventListener("change", (e) => save({ voice: { speakerId: e.target.value } }));
     $("hvc-voice-volume").addEventListener("input", (e) => save({ voice: { volume: Number(e.target.value) } }));
     if (app.voice.onDevices) app.voice.onDevices((list) => { devices = Array.isArray(list) ? list : []; renderDevices(); });
-    $("hvc-about").textContent = `Hollow Valley Companion ${app.version ? "v" + app.version : ""}. New versions come from the Hollow Valley Discord or website.`;
+    $("hvc-about").textContent = `Hollow Valley Companion ${app.version ? "v" + app.version : ""}`;
+    if (app.update) {
+      let upd = { state: "idle" };
+      const renderUpdate = () => {
+        const t = {
+          idle: "Updates download by themselves and install when you restart the app.",
+          checking: "Checking for updates…",
+          current: "You're on the latest version.",
+          downloading: `Downloading version ${upd.version || ""}${Number.isFinite(upd.percent) ? ` (${upd.percent}%)` : ""}…`,
+          ready: `Version ${upd.version || ""} is ready. Restart to update, or it installs next time you close the app.`,
+          error: "Couldn't check for updates right now. It will try again later.",
+          unavailable: "Updates aren't available in this build.",
+        }[upd.state] || "";
+        $("hvc-update-text").textContent = t;
+        const btn = $("hvc-update-btn");
+        btn.textContent = upd.state === "ready" ? "Restart to update" : "Check now";
+        btn.disabled = upd.state === "checking" || upd.state === "downloading" || upd.state === "unavailable";
+        const badge = document.querySelector('[data-section="settings"]');
+        if (badge) badge.classList.toggle("has-update", upd.state === "ready");
+      };
+      app.update.onState((u) => { upd = u || upd; renderUpdate(); });
+      app.update.get().then((u) => { if (u) { upd = u; renderUpdate(); } }).catch(() => {});
+      $("hvc-update-btn").addEventListener("click", () => {
+        if (upd.state === "ready") app.update.install();
+        else app.update.check().then((u) => { if (u) { upd = u; renderUpdate(); } }).catch(() => {});
+      });
+    }
   }
 
   // Hotkey recording: click a keycap, then press the new key (Esc cancels).

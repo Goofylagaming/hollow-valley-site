@@ -234,3 +234,4 @@ body.in-app .browser-only { display: none; }
 .hvc-alert { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--hvc-line); background: rgba(163, 214, 58, .08); color: var(--hvc-bone); }
 .hvc-alert[data-kind="error"] { border-color: rgba(224, 97, 79, .5); background: rgba(224, 97, 79, .1); }
 .hvc-ext { opacity: .9; }
+.hvc-nav a.has-update::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--hvc-gold); box-shadow: 0 0 8px var(--hvc-gold); }

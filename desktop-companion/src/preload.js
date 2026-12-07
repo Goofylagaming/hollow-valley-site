@@ -53,6 +53,12 @@ if (onSite()) {
         onState: (fn) => listen("hv:overlay:state", fn),
       },
       signOut: () => ipcRenderer.invoke("hv:sign-out"),
+      update: {
+        get: () => ipcRenderer.invoke("hv:update:get"),
+        check: () => ipcRenderer.invoke("hv:update:check"),
+        install: () => ipcRenderer.invoke("hv:update:install"),
+        onState: (fn) => listen("hv:update", fn),
+      },
     });
   }
 

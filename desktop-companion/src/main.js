@@ -4,6 +4,9 @@ const { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, ipcMain, n
 const fs = require("node:fs");
 const path = require("node:path");
 const policy = require("./policy");
+// Auto-update from the companion-latest GitHub release (see package.json "publish").
+let autoUpdater = null;
+try { ({ autoUpdater } = require("electron-updater")); } catch { /* dev runs without it */ }
 
 const SITE = process.env.HV_COMPANION_SITE || policy.SITE;
 const PARTITION = "persist:hollow-valley-companion";
@@ -137,6 +140,7 @@ function createWindow() {
     send(win, "hv:voice:state", voiceState);
     send(win, "hv:overlay:state", { open: Boolean(overlayWin) });
     send(win, "hv:voice:devices", voiceDevices);
+    send(win, "hv:update", updateState);
   });
   win.on("close", (event) => { if (!quitting && settings.app.closeToTray) { event.preventDefault(); win.hide(); } });
   win.on("closed", () => { win = null; if (!settings.app.closeToTray && !quitting) { quitting = true; app.quit(); } });
@@ -275,6 +279,42 @@ ipcMain.handle("hv:overlay:toggle", (event) => {
   return { open: Boolean(overlayWin) };
 });
 
+// ---- Auto-update --------------------------------------------------------------
+// Checks at start and every 6 hours, downloads in the background, and installs
+// when the app quits or when the person presses Restart in Settings.
+let updateState = { state: "idle", version: null };
+function setUpdate(next) {
+  updateState = { ...updateState, ...next };
+  send(win, "hv:update", updateState);
+  if (next.state === "ready" && settings.app.alerts && Notification.isSupported()) {
+    const n = new Notification({ title: "Hollow Valley Companion update ready", body: `Version ${updateState.version} installs when you restart the app.` });
+    n.on("click", showWindow);
+    n.show();
+  }
+}
+function startUpdater() {
+  if (!autoUpdater || !app.isPackaged) { updateState = { state: "unavailable", version: null }; return; }
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on("checking-for-update", () => setUpdate({ state: "checking" }));
+  autoUpdater.on("update-not-available", () => setUpdate({ state: "current", version: null }));
+  autoUpdater.on("update-available", (info) => setUpdate({ state: "downloading", version: info?.version || null, percent: 0 }));
+  autoUpdater.on("download-progress", (p) => setUpdate({ state: "downloading", percent: Math.round(p?.percent || 0) }));
+  autoUpdater.on("update-downloaded", (info) => setUpdate({ state: "ready", version: info?.version || updateState.version }));
+  autoUpdater.on("error", () => setUpdate({ state: "error" }));
+  const check = () => autoUpdater.checkForUpdates().catch(() => setUpdate({ state: "error" }));
+  check();
+  setInterval(check, 6 * 3600 * 1000);
+  ipcMain.handle("hv:update:check", (event) => { if (fromSite(event, win)) check(); return updateState; });
+}
+ipcMain.handle("hv:update:get", (event) => (fromSite(event, win) ? updateState : null));
+ipcMain.handle("hv:update:install", (event) => {
+  if (!fromSite(event, win) || !autoUpdater || updateState.state !== "ready") return false;
+  quitting = true;
+  setImmediate(() => autoUpdater.quitAndInstall(false, true));
+  return true;
+});
+
 // ---- Alerts and tray --------------------------------------------------------
 function notify(alert) {
   if (!settings.app.alerts || !Notification.isSupported()) return;
@@ -339,6 +379,7 @@ function start() {
   updateTray();
   refresh();
   setInterval(refresh, POLL_MS);
+  startUpdater();
 }
 
 app.on("before-quit", () => { quitting = true; });
