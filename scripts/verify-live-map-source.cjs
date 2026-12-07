@@ -4,7 +4,7 @@ const {positions}=require('../server/services/liveMapProjection');
 const user={id:1,steam_id:'fixture-owner',username:'Map tester',is_admin:false};
 let mode='fresh';const app=express(),unexpected=[];
 app.get('/api/me',(_req,res)=>res.json({loggedIn:true,user,steamLoginConfigured:true}));
-app.post('/api/wallet/daily-login/claim',(_req,res)=>res.json({duplicate:true,amount:0}));
+app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/player-milestones',(_req,res)=>res.json({enabled:false,steamId:null,cursor:0,events:[],preferences:{},inGameAvailable:false,stats:null}));app.post('/api/wallet/daily-login/claim',(_req,res)=>res.json({duplicate:true,amount:0}));
 app.get('/api/map/positions',(_req,res)=>{
  if(mode==='failure')return res.status(503).json({error:'Synthetic source unavailable'});
  if(mode==='signed-out')return res.status(401).json({error:'Not logged in'});
@@ -20,7 +20,7 @@ app.get('/api/mapdata',(_req,res)=>res.json({mapVersion:'synthetic',layers:{salt
 app.get('/api/map/activity',(_req,res)=>res.json({trackingEnabled:false,topSpecies:[],activityTrend:[]}));
 app.get('/api/mydinos/prime-tracker',(_req,res)=>res.json({enabled:false}));
 app.get('/api/live-map/territory-overlay/overlay-state',(_req,res)=>res.status(401).json({error:'Fixture overlay unavailable'}));
-app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected fixture API'});});
+app.get('/api/heat',(_req,res)=>res.json({state:{enabled:false},players:[]}));app.get('/api/loot-drops',(_req,res)=>res.json({enabled:false,drops:[]}));app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected fixture API'});});
 app.use(express.static(path.resolve(__dirname,'../public')));
 (async()=>{
  const server=app.listen(0,'127.0.0.1');let browser;
