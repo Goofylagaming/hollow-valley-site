@@ -31,7 +31,7 @@
 -- reload.flag is ignored: RestartCurrentMod hung the server on 7 Dec.
 
 local MOD_NAME    = "HerbiCare"
-local MOD_VERSION = "v002.5"
+local MOD_VERSION = "v002.5.1"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -888,7 +888,8 @@ local function giveNutrients(pawn, share)
     end
     local changed, newVals = {}, {}
     for label, field in pairs(slots) do
-        if cur[label] ~= nil then newVals[field] = math.min(full, cur[label] + full * share) end
+        -- never lower a value: the bar can hold more than our estimate of "full"
+        if cur[label] ~= nil then newVals[field] = math.max(cur[label], math.min(full, cur[label] + full * share)) end
     end
     -- preferred: the game's own setter with the whole struct
     local all = { "CarbValue", "ProteinValue", "LipidValue", "LastNutrientEaten", "bMalnutrition", "BonesValue",
