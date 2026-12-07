@@ -67,6 +67,9 @@ ownerRouter.post("/console", sameOriginOwnerWrite, (req, res) => {
       confirmation: req.body?.confirmation,
       ownerSteamId: req.user?.steam_id,
     });
+    // Owner actions go in the same staff action log as staff actions (#37).
+    require("../services/consoleAccess").audit({ steamId: req.user?.steam_id, role: "owner" }, "console_" + job.action,
+      { target: job.params?.steamId || job.params?.anchorSteamId || null, detail: job.params });
     res.status(202).json({ job });
   } catch (e) { rejectError(res, e); }
 });

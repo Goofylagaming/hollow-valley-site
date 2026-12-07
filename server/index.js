@@ -9,6 +9,7 @@ const { db } = require("./db");
 const { SqliteSessionStore } = require("./sessionStore");
 const { requireAdmin } = require("./middleware/requireAuth");
 const { isFinanceOwner, requireFinanceOwner } = require("./middleware/requireFinanceOwner");
+const consoleAccess = require("./services/consoleAccess");
 const { isAuthorized: isTerritoryAdmin, requireTerritoryAdmin } = require("./middleware/requireTerritoryAdmin");
 const { skinShareCodeRedaction } = require("./middleware/skinShareCodeRedaction");
 const { getSkinStudioSafety, startSkinSharePolicySync } = require("./middleware/skinStudioSafety");
@@ -370,6 +371,8 @@ function createApp() {
   app.use("/api/admin/finance", requireFinanceOwner, adminFinanceRouter);
   // Owner-only UI; agent uses a separate bearer-authenticated outbound HTTPS channel.
   app.use("/api/admin/server-management", requireFinanceOwner, ownerServerManagementRouter);
+  // Bans, strikes and the staff team (#36, #37). Owner always; staff only when CONSOLE_STAFF_ENABLED=1.
+  app.use("/api/console", consoleAccess.requireConsole(), require("./routes/consoleTeam"));
   app.use("/api/binarylane-management", binaryLaneManagementRouter);
   app.use("/api/hvs-desktop-readonly", desktopReadOnlyManagementRouter);
   app.use("/api/admin-bodydrop-reset", adminBodyDropResetRouter);
@@ -398,8 +401,14 @@ function createApp() {
     res.sendFile(path.join(__dirname, "pages", "adminServerManagement.html"));
   });
   // Owner console: one place for every admin tool. Same owner-only gate as finance.
-  app.get(["/console", "/console/"], requireFinanceOwner, (_req, res) => {
+  app.get(["/console", "/console/"], consoleAccess.requireConsole(), (_req, res) => {
     res.sendFile(path.join(__dirname, "pages", "console.html"));
+  });
+  app.get(["/console/bans", "/console/bans/"], consoleAccess.requireConsole("players.view"), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleBans.html"));
+  });
+  app.get(["/console/staff", "/console/staff/"], consoleAccess.requireConsole(), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleStaff.html"));
   });
 
   const ADMIN_PAGE_ROUTES = {
@@ -466,6 +475,11 @@ function startServer() {
     server.once("close", () => { if (subscriberCommunityTimer) clearInterval(subscriberCommunityTimer); });
     server.once("close", () => { if (membershipDiscordTimer) clearInterval(membershipDiscordTimer); });
     const subscriberFundingTimer = require("./services/subscriberFunding").getDefaultService().start();
+    const banTimer = require("./services/playerBans").start({
+      getOnline: () => serverStatusService.getState().players,
+      queueKick: require("./services/serverManagement").queueSystemKick,
+    });
+    server.once("close", () => { if (banTimer) clearInterval(banTimer); });
     const bountyGroupTimer = require("./services/bountyGroupSync").start();
     server.once("close", () => { if (bountyGroupTimer) clearInterval(bountyGroupTimer); });
     server.once("close", () => { if (subscriberFundingTimer) clearInterval(subscriberFundingTimer); });

@@ -320,12 +320,14 @@ function queueAction({ action, target, ownerSteamId, confirmation }) {
     .run(id, action, target, ownerSteamId, now, now + JOB_TTL_MS);
   return publicJob(db.prepare("SELECT * FROM hv_management_jobs WHERE id=?").get(id));
 }
-function queueConsoleAction({ action, params, ownerSteamId, confirmation }) {
+function queueConsoleAction({ action, params, ownerSteamId, confirmation, system = false }) {
   if (!writesEnabled() || !tokenConfigured()) reject("Console actions are not enabled.", 503);
   const spec = Object.prototype.hasOwnProperty.call(CONSOLE_ACTIONS, action) ? CONSOLE_ACTIONS[action] : null;
   if (!spec) reject("Unsupported console action.");
-  if (!STEAM_ID.test(String(ownerSteamId || ""))) reject("Owner authentication required.", 403);
-  if (spec.confirm && confirmation !== spec.confirm) reject(`Type ${spec.confirm} to confirm.`);
+  // "system" jobs come from the website itself (ban enforcement), never a browser.
+  if (system) ownerSteamId = "system";
+  else if (!STEAM_ID.test(String(ownerSteamId || ""))) reject("Owner authentication required.", 403);
+  if (!system && spec.confirm && confirmation !== spec.confirm) reject(`Type ${spec.confirm} to confirm.`);
   const cleanParams = spec.params(params && typeof params === "object" ? params : {});
 
   const health = heartbeat();
@@ -351,6 +353,10 @@ function queueConsoleAction({ action, params, ownerSteamId, confirmation }) {
     VALUES (?,?,'console','queued',?,?,?,?)`)
     .run(id, action, ownerSteamId, now, now + JOB_TTL_MS, JSON.stringify(cleanParams));
   return publicJob(db.prepare("SELECT * FROM hv_management_jobs WHERE id=?").get(id));
+}
+// Kick a banned player. Only called by the ban enforcer inside the website.
+function queueSystemKick(steamId, reason) {
+  return queueConsoleAction({ action: "kick", params: { steamId, reason }, system: true });
 }
 function getJob(id) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) reject("Unknown job.", 404);
@@ -397,7 +403,7 @@ function completeJob({ id, leaseToken, state, message }) {
 
 module.exports = {
   TASKS, ACTION_TARGETS, enabled, tokenConfigured, writesEnabled,
-  CONSOLE_ACTIONS, queueConsoleAction, getJob,
+  CONSOLE_ACTIONS, queueConsoleAction, queueSystemKick, getJob,
   receiveHeartbeat, heartbeat, ownerOverview, queueAction, leaseNextJob, completeJob,
   normalizeHeartbeat,
 };
