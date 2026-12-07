@@ -10,7 +10,7 @@ function read(relativePath) {
 test("CommandBridge routes dino_grant into DinoStorage", () => {
   const source = read("server-mods/CommandBridge/Scripts/main.lua");
   assert.match(source, /dino_grant\s*=\s*"grant"/);
-  assert.match(source, /MOD_VERSION = "v006\.9"/);
+  assert.match(source, /MOD_VERSION = "v006\.10"/);
 });
 
 test("DinoStorage marketplace grant is local, idempotent and order-marked", () => {
