@@ -567,6 +567,11 @@ try {
                 $m = $line | ConvertFrom-Json
                 $steam = [string]$m.steam
                 if ($steam -notmatch '^\d{17}$') { continue }
+                # drop stale lines (e.g. left while the agent was stopped)
+                $ts = 0L
+                if ($null -ne $m.ts -and [long]::TryParse([string]$m.ts, [ref]$ts)) {
+                    if (([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - $ts) -gt 120) { continue }
+                }
                 $text = ([string]$m.text) -replace '[\x00-\x1f\x7f]', ' ' -replace ',', ' -' -replace '\s+', ' '
                 $text = $text.Trim()
                 if (-not $text) { continue }

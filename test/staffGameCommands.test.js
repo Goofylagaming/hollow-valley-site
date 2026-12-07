@@ -194,6 +194,7 @@ test("agent v0.8.1 relays HerbiCare player messages with RCON 0x11 only", () => 
   assert.match(fn, /\$steam -notmatch '\^\\d\{17\}\$'/, "Steam ID must be 17 digits");
   assert.match(fn, /-replace ',', ' -'/, "commas cannot split the RCON arguments");
   assert.match(fn, /Select-Object -Last 10/, "at most 10 per poll");
+  assert.match(fn, /-gt 120\) \{ continue \}/, "stale messages are dropped");
   assert.match(fn, /Invoke-HVRcon -Code 0x11 /);
   assert.doesNotMatch(fn, /Invoke-HVRcon -Code 0x(?!11)/, "no other RCON command");
   assert.match(script, /\$null = Send-HerbiCareMessages/);
