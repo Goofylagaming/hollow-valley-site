@@ -430,6 +430,15 @@ function getPublicKillFeed({ limit = 12 } = {}) {
   return call(`/kill-feed?limit=${safeLimit}`);
 }
 
+function getNestingLeaderboard({ from, to, limit = 20 }) {
+  return call(`/legacy/nesting?from=${Number(from)}&to=${Number(to)}&limit=${Number(limit) || 20}`);
+}
+
+function getGlobalChat({ limit = 50 } = {}) {
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
+  return call(`/chat/global?limit=${safeLimit}`);
+}
+
 function getStaffKillFeed({ limit = 20 } = {}) {
   const safeLimit = Math.max(1, Math.min(20, Number(limit) || 20));
   return callAdmin(`/combat/kills?limit=${safeLimit}`);
@@ -504,10 +513,12 @@ function adminCreditWallet({ steamId, amount }) {
 }
 
 // Streamer rewards (#47): a credit with a stable key, paid at most once per key.
-function creditStreamerReward({ steamId, amount, rewardKey }) {
+// One-time website rewards. The key prefix names the reward type, and the
+// wallet pays each key once, so retries are safe.
+function creditReward({ steamId, amount, rewardKey }) {
   const credit = Number(amount);
   if (!Number.isSafeInteger(credit) || credit <= 0 || credit > 100000) throw new Error('Reward must be 1 to 100,000 coins');
-  if (!/^streamer:[\w:-]{8,100}$/.test(String(rewardKey || ''))) throw new Error('Invalid reward key');
+  if (!/^(streamer|viewer|nesting|loot):[\w:-]{8,100}$/.test(String(rewardKey || ''))) throw new Error('Invalid reward key');
   return call('/admin-wallet/credit', {
     method: 'POST',
     body: { steamId: validateSteamId(steamId), amount: credit, rewardKey },
@@ -1144,7 +1155,10 @@ module.exports = {
   getSelfSlayState,
   requestSelfSlay,
   getDinoCareState,
-  creditStreamerReward,
+  creditStreamerReward: creditReward,
+  creditReward,
+  getGlobalChat,
+  getNestingLeaderboard,
   requestDinoCare,
   getTeleportState,
   requestTeleport,

@@ -39,6 +39,16 @@
     37: { status: 'building', note: "Staff roles with set permissions, duty clock-in and a log of every staff action are built behind a switch that is off. Money and finance stay owner-only. Not live." },
     41: { status: 'building', note: "Scheduled game save backups with a safe manual restore, Discord alerts when the server, agent, RCON or backups have a problem, and a self-updating Discord status card are built but not installed or switched on." },
     47: { status: 'building', note: "Streamer sign-up, staff approval, a Live now page, one Discord announcement per stream and Valley Coin for each full hour streamed (daily cap) are built behind a switch that is off. Viewer watch rewards need Twitch account linking and are not included yet." },
+    50: { status: 'building', note: "A live page with dinosaurs alive by species, recent kills and in-game global chat, plus a website chat for signed-in players that staff can moderate, is built behind a switch that is off. Website chat stays on the website. Not live." },
+    51: { status: 'building', note: "Staff-placed and timed random loot drops, shown on the Live Map, are built behind a switch that is off. The first dinosaur within about 30 m claims the Valley Coin, paid once. Not live." },
+    52: { status: 'building', note: "The website keeps the game's VIP list in step with active supporters so they skip the join queue when the server is full. Built behind a switch that is off; needs the updated VPS agent and the game's queue switched on. Not live." },
+    53: { status: 'partial', note: "Live: every paid supporter month automatically credits 15,000, 20,000 or 25,000 Valley Coin by tier. More frequent drops are a pricing decision still to be made." },
+    54: { status: 'building', note: "A weekly board of hatchlings raised (your own next dinosaur doesn't count), with Valley Coin prizes for the top three paid automatically when the week ends, is built behind a switch that is off. Not live." },
+    55: { status: 'partial', note: "Live: the Recruitment page, where groups advertise and players send interest. Discord recruiting posts are not built yet." },
+    56: { status: 'building', note: "The Packs page can now check your website group's members near your dinosaur against the published pack limits, live. Built behind a switch that is off. Not live." },
+    57: { status: 'building', note: "Players link Twitch on the Streamers page and earn Valley Coin for each full hour in an approved Hollow Valley stream's chat, with a daily cap. Built behind a switch that is off; streamers must make the Hollow Valley bot a moderator. Not live." },
+    58: { status: 'building', note: "An application form and a staff review queue in the console are built behind a switch that is off. Accepting doesn't grant access by itself. Not live." },
+    59: { status: 'building', note: "Staff-written guides for every playable species (diet, growing up, strengths, tips and fixes) with drafts and publishing are built behind a switch that is off. Not live." },
     31: { status: 'building', note: "Territory Wars remains in development. South Plains, West Rail, Highland and Forks Plains are the active territories, contested on Friday 7–9pm and Saturday 10am–6pm Brisbane. Seasons are weekly and end when the Saturday window closes; the group with the most hours held wins 20,000 Valley Coin, and holder coins pay only while a group member is online. Website Groups, holder coins, kill momentum and re-challenge protection are built behind flags that default off. Live game verification is unfinished, so the system is not marked complete." },
   };
   const stages = [
@@ -110,6 +120,20 @@
       [47, 'Streamer Program', 'A streamer list, live alerts in Discord and Valley Coin for streaming Hollow Valley.'],
       [48, 'Invite Rewards', 'Track Discord invites and reward players whose friends stay for a week.'],
       [49, 'Skin Rentals', 'Rent a premium skin for 7 days with Valley Coin.']
+    ] },
+    { title: 'Roadmap 2 · Live and social', subtitle: 'See the Valley from anywhere', features: [
+      [50, 'Live Feed and Web Chat', 'Dino counts, kills and in-game global chat on one live page, with a website chat for signed-in players.'],
+      [51, 'Map Loot Drops', 'Loot appears at places on the map. The first dinosaur to reach it claims the prize.'],
+      [54, 'Nesting Leaderboard', 'A weekly board for the most hatchlings raised, with Valley Coin prizes for the top nesters.'],
+      [55, 'Clan Finder', 'Groups advertise that they are recruiting and solo players find a group that suits them.'],
+      [56, 'Live Pack Check', 'See your group\u2019s live pack size near you against the published pack limits.']
+    ] },
+    { title: 'Roadmap 2 · Supporters, viewers and staff', subtitle: 'Rewarding the people who keep the Valley going', features: [
+      [52, 'Supporter Queue Skip', 'Active supporters skip the join queue when the server is full.'],
+      [53, 'Supporter Coin Drops', 'Free Valley Coin for every supporter tier on a regular schedule.'],
+      [57, 'Stream Viewer Rewards', 'Link Twitch and earn Valley Coin for watching approved Hollow Valley streams.'],
+      [58, 'Staff Applications', 'Apply to join the staff team from the website; staff review applications in the console.'],
+      [59, 'Dino Guides', 'A staff-written guide for every species: diet, growth, strengths and common fixes.']
     ] }
   ];
   const container = document.getElementById('home-roadmap-stages');

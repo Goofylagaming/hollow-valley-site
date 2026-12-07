@@ -143,6 +143,14 @@ const CONSOLE_ACTIONS = Object.freeze({
   aievent_killall: { label: "Kill all event AI", confirm: "KILL ALL", cooldownMs: 5_000, params: () => ({}) },
   // #41: starts the VPS "Hollow Valley Save Backup" task (agent v0.6). Restores stay a manual VPS step.
   backup_saves: { label: "Back up game saves", cooldownMs: 5 * 60_000, params: () => ({}) },
+  // #52: the supporter VIPs= list for queue skip (agent v0.7). Applies at the next game restart.
+  sync_vips: { label: "Sync supporter queue skip", cooldownMs: 60_000, params: (p) => {
+    const ids = Array.isArray(p.steamIds) ? p.steamIds.map(String) : null;
+    if (!ids || ids.length > 500 || ids.some((id) => !STEAM_ID.test(id)) || new Set(ids).size !== ids.length) {
+      reject("Queue skip list must be up to 500 different SteamID64s.");
+    }
+    return { steamIds: [...ids].sort() };
+  } },
 });
 
 function enabled() {

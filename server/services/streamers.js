@@ -59,6 +59,11 @@ db.exec(`
   );
 `);
 
+// #57 viewer rewards need the broadcaster's Twitch user id for the chatters list.
+if (!db.prepare("PRAGMA table_info(streamer_sessions)").all().some((c) => c.name === "broadcaster_id")) {
+  db.exec("ALTER TABLE streamer_sessions ADD COLUMN broadcaster_id TEXT");
+}
+
 function reject(message, status = 400) {
   const error = new Error(message);
   error.status = status;
@@ -198,6 +203,9 @@ async function tick({ now = Date.now(), env = process.env, fetchImpl = globalThi
       db.prepare("UPDATE streamer_sessions SET title=?, last_seen_ms=?, live=1, viewers=?, qualified_minutes=qualified_minutes+? WHERE stream_id=?")
         .run(title, now, viewers, gap, row.stream_id);
     }
+    if (/^\d{1,20}$/.test(String(s.user_id || ""))) {
+      db.prepare("UPDATE streamer_sessions SET broadcaster_id=? WHERE stream_id=?").run(String(s.user_id), String(s.id));
+    }
     const session = db.prepare("SELECT * FROM streamer_sessions WHERE stream_id=?").get(String(s.id));
     if (!session.announced && cfg.webhook) {
       try {
@@ -249,4 +257,11 @@ function start({ credit, intervalMs = 3 * 60_000, env = process.env } = {}) {
   return timer;
 }
 
-module.exports = { config, brisbaneDay, mine, register, remove, review, listAll, liveNow, qualifies, tick, start, _resetToken: () => { token = null; } };
+// Live, approved streams with their Twitch ids, for viewer rewards (#57).
+function liveSessions({ now = Date.now() } = {}) {
+  return db.prepare(`SELECT s.stream_id, s.steam_id, s.twitch_login, s.broadcaster_id FROM streamer_sessions s
+    JOIN streamers t ON t.steam_id = s.steam_id AND t.status='approved'
+    WHERE s.live=1 AND s.last_seen_ms >= ? AND s.broadcaster_id IS NOT NULL`).all(now - MAX_GAP_MINUTES * 60_000);
+}
+
+module.exports = { config, brisbaneDay, mine, register, remove, review, listAll, liveNow, liveSessions, qualifies, tick, start, twitchAppToken: (env, f) => twitchToken(env, f), _resetToken: () => { token = null; } };
