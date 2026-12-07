@@ -7,6 +7,13 @@ const audit = require('../services/auditService');
 const router = express.Router();
 router.use(requireWebsiteToken);
 
+const REWARD_KINDS = Object.freeze({
+  streamer: { kind: 'streamer_reward', reason: 'Streaming Hollow Valley' },
+  viewer: { kind: 'viewer_reward', reason: 'Watching a Hollow Valley stream' },
+  nesting: { kind: 'nesting_prize', reason: 'Weekly nesting leaderboard prize' },
+  loot: { kind: 'loot_drop', reason: 'Map loot drop' },
+});
+
 const MONTHLY_SUPPORTER_BONUS = Object.freeze({
   supporter: 15000,
   guardian: 20000,
@@ -48,8 +55,11 @@ router.post('/credit', async (req, res) => {
       return res.status(400).json({ error: 'Credit amount must be a whole number between 1 and 1,000,000.' });
     }
 
-    // Streamer rewards (#47) send their own key, so a retried hour is never paid twice.
-    const rewardKey = /^streamer:[\w:-]{8,100}$/.test(String(req.body?.rewardKey || '')) ? String(req.body.rewardKey) : null;
+    // Website rewards (#47 streamers, #54 nesting, #51 loot,
+    // #57 viewers) send their own key, so a retried payout is never paid twice.
+    const rewardMatch = /^(streamer|viewer|nesting|loot):[\w:-]{8,100}$/.exec(String(req.body?.rewardKey || ''));
+    const rewardKey = rewardMatch ? String(req.body.rewardKey) : null;
+    const reward = rewardMatch ? REWARD_KINDS[rewardMatch[1]] : null;
     const result = await audit.run(
       'wallet',
       'admin_credit',
@@ -57,8 +67,8 @@ router.post('/credit', async (req, res) => {
       async () => economy.applyWalletTransaction({
         steamId,
         amount,
-        kind: rewardKey ? 'streamer_reward' : 'admin_credit',
-        reason: rewardKey ? 'Streaming Hollow Valley' : 'Admin Valley Coin credit',
+        kind: reward ? reward.kind : 'admin_credit',
+        reason: reward ? reward.reason : 'Admin Valley Coin credit',
         idempotencyKey: rewardKey ? `reward:${rewardKey}` : `admin-credit:${randomUUID()}`,
         referenceType: 'website_admin',
         metadata: { source: 'production-dashboard' },
@@ -195,5 +205,6 @@ router.post('/arcade-rewards/:action', (req,res) => {
     return res.status(409).json({error:error.message});
   }
 });
+
 
 module.exports = router;
