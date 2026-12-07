@@ -27,7 +27,7 @@ const app=express();app.use(express.json());app.use((req,_res,next)=>{const stea
 app.get('/api/me',(req,res)=>res.json({loggedIn:Boolean(req.user),user:req.user||null,steamLoginConfigured:true}));
 app.use('/api/groups',require('../server/routes/groups'));app.use('/api/group-treasury',require('../server/routes/groupTreasury'));
 app.use('/api/group-diplomacy',require('../server/routes/groupDiplomacy'));app.use('/api/group-headquarters',require('../server/routes/groupHeadquarters'));
-const unexpected=[];app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected fixture API'});});
+const unexpected=[];app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/teleport',(_req,res)=>res.json({enabled:false}));app.get('/api/player-milestones',(_req,res)=>res.json({enabled:false,steamId:null,cursor:0,events:[],preferences:{},inGameAvailable:false,stats:null}));app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected fixture API'});});
 app.get('/groups',(_req,res)=>res.sendFile(path.join(__dirname,'../public/groups.html')));app.use(express.static(path.join(__dirname,'../public')));
 const listen=app=>new Promise(resolve=>{const server=app.listen(0,'127.0.0.1',()=>resolve(server));});
 async function until(fn){for(let i=0;i<300;i++){if(fn())return;await new Promise(resolve=>setTimeout(resolve,10));}throw new Error('Fixture observation timed out');}
@@ -107,7 +107,7 @@ async function until(fn){for(let i=0;i<300;i++){if(fn())return;await new Promise
       failCatalog=false;process.env.GROUP_TREASURY_SPEND_ENABLED='0';await page.reload();await page.getByText('New purchases are unavailable. Existing group purchases and frames remain accessible.',{exact:true}).waitFor();await idle();
       assert.equal(await page.locator('#treasury-shop-form').isVisible(),false);await page.selectOption('#treasury-frame-choice','night');await page.click('#treasury-frame-save');
       await page.waitForFunction(()=>document.getElementById('groups-current-panel').dataset.groupFrame==='night');await idle();assert.equal(economy.getWallet(A).balance,800);assert.equal(economy.getWallet(B).balance,1000);
-      assert.equal(await page.locator('#treasury-shop img').count(),0);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+      assert.equal(await page.locator('#treasury-shop img').count(),0);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,JSON.stringify(await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,8).map(e=>({tag:e.tagName,id:e.id,class:String(e.className),right:Math.round(e.getBoundingClientRect().right)}))}))));
       // End the session at the explicit refresh's request boundary. Clearing
       // cookies before Playwright finishes its click actionability checks can
       // let another legitimate read hide the control before it is clicked.

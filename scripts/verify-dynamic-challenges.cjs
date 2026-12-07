@@ -100,7 +100,7 @@ async function until(fn){for(let n=0;n<300;n++){if(fn())return;await new Promise
     await confirm();assert.equal(writes,beforePausedStop+2);assert.equal(store.challenges.status(B).revision,stoppedRevision);
     assert.equal(db.prepare('SELECT count(*) n FROM dc_observations WHERE steam_id=?').get(B).n,0);
     process.env.DYNAMIC_CHALLENGES_ENABLED='1';assert.equal(store.challenges.status(B).challenges[1].progress,0);
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,JSON.stringify(await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,8).map(e=>({tag:e.tagName,id:e.id,class:String(e.className),right:Math.round(e.getBoundingClientRect().right)}))}))));
     process.env.DYNAMIC_CHALLENGES_ENABLED='0';await page.reload();await idle();assert.equal(await page.locator('#dynamic-challenges').isVisible(),false);process.env.DYNAMIC_CHALLENGES_ENABLED='1';
     assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);await context.close();console.log(`PASS ${width}px real Quests: original board, explicit consent, lost reply/retry, evidence progress, stale revision, preview, delayed read/account switch, session loss, paused deletion and blocked enrollment`);
   }

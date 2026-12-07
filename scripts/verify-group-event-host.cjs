@@ -26,7 +26,7 @@ app.get('/api/events/admin/players',(_req,res)=>res.json({players:[]}));
 app.use('/api/events',require('../server/routes/events'));
 process.env.DYNAMIC_CHALLENGES_EVENTS_ENABLED='0';
 app.use('/api/admin/challenge-attendance',require('../server/routes/challengeAttendance').createRouter());
-const unexpected=[];app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected fixture API'});});
+const unexpected=[];app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/player-milestones',(_req,res)=>res.json({enabled:false,steamId:null,cursor:0,events:[],preferences:{},inGameAvailable:false,stats:null}));app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected fixture API'});});
 app.get('/events',(_req,res)=>res.sendFile(path.join(__dirname,'../public/events.html')));app.use(express.static(path.join(__dirname,'../public')));
 const listen=app=>new Promise(resolve=>{const server=app.listen(0,'127.0.0.1',()=>resolve(server));});
 async function until(fn){for(let i=0;i<300;i++){if(fn())return;await new Promise(resolve=>setTimeout(resolve,10));}throw new Error('Browser fixture wait timed out');}
