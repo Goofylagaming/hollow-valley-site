@@ -206,6 +206,7 @@ try {
     }
 
     function Get-Snapshot {
+        $sampledAt = (Get-Date).ToUniversalTime().ToString('o')
         $processes = @(Get-Process -Name 'TheIsleServer-Win64-Shipping' -ErrorAction SilentlyContinue)
         $gamePid = $null
         $started = $null
@@ -223,6 +224,7 @@ try {
             $states[$key] = Get-TaskState -Name $taskNames[$key]
         }
         return @{
+            sampledAt = $sampledAt
             agentVersion = 'v0.8-staff'
             allowTaskWrites = [bool]$AllowTaskWrites
             consoleActions = $true

@@ -60,7 +60,7 @@ test("the quests page shows the streak and staff tools without adding scripts", 
   const js = read("public/assets/quests.js");
   assert.match(html, /id="quest-streak"[^>]*hidden/);
   assert.match(html, /id="quest-messages-staff"[^>]*hidden/);
-  assert.match(html, /quests\.js\?v=9/);
+  assert.match(html, /quests\.js\?v=10/);
   assert.match(js, /if \(!panel \|\| !me\?\.user\?\.is_admin\) return;/);
   assert.match(js, /Missing one day pauses your streak; missing two resets it\./);
   assert.match(read("server/index.js"), /app\.use\("\/api\/private-messages", privateMessagesRouter\)/);

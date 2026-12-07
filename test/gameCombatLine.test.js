@@ -16,6 +16,7 @@ test('combat parser uses outer Unreal UTC timestamp before daylight saving', () 
   assert.equal(event.victimGender, 'Female');
   assert.deepEqual(event.victimLocation, { x: 75005.663, y: -61468.513, z: 37199.856 });
   assert.deepEqual(event.killerLocation, event.victimLocation);
+  assert.deepEqual(event.eventLocation,{x:75005.663,y:-61468.513});
 });
 
 test('combat parser stays correct when Windows local log time advances to UTC+11 for DST', () => {
@@ -36,6 +37,12 @@ test('natural deaths also use outer UTC timestamp', () => {
   assert.equal(event.victimSpecies, 'Gallimimus');
   assert.equal(event.victimGrowth, 0.5);
   assert.equal(event.killerSpecies, null);
+});
+
+test('combat parser preserves zero growth and leaves missing or malformed growth unknown', () => {
+  const prefix='[2026.10.04-03.26.00:123][101]LogTheIsleKillData: [2026.10.04-14.26.00] Player [76561198000000001] Dino: Tyrannosaurus, Female, 0.8 - Killed the following player: Victim, [76561198000000002], Dino: Omniraptor, Gender: Male';
+  assert.equal(parseCombatLine(prefix+', Growth: 0, at: X=1').victimGrowth,0);
+  for(const suffix of ['', ', Growth: 1.5', ', Growth: 0.5garbage', ', Growth: -1', ', Growth: NaN'])assert.equal(parseCombatLine(prefix+suffix).victimGrowth,null);
 });
 
 test('a kill line without growth or species detail omits those fields', () => {

@@ -11,6 +11,7 @@ const progression = require('../services/progressionService');
 
 const router = express.Router();
 router.use(requireHerbyBotToken);
+router.use(require('../services/discordBridgeHealthService').createRequestObserver());
 
 router.get('/territory-wars/state', async (_req, res) => {
   const base = String(process.env.HOLLOW_VALLEY_SITE_URL || process.env.HOLLOW_VALLEY_API_BASE_URL || process.env.PUBLIC_SITE_URL || '').trim().replace(/\/$/, '');
@@ -108,9 +109,10 @@ router.post('/events/sync', (req, res) => {
       guildId: result.guildId,
       eventCount: result.events.length,
       syncedAt: result.syncedAt,
+      duplicate: result.duplicate,
     });
   } catch (error) {
-    res.status(400).json({ error: error.message || 'Unable to sync Discord scheduled events.' });
+    res.status(error.status===409?409:400).json({ error: error.message || 'Unable to sync Discord scheduled events.' });
   }
 });
 

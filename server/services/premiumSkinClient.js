@@ -19,6 +19,8 @@ async function call(path,{method='GET',body,timeoutMs=null}={}) {
 }
 function steamQuery(steamId) {return steamId ? `?steamId=${encodeURIComponent(String(steamId))}`:'';}
 module.exports={
+  setRarity:({skinId,...body})=>call(`/admin/${encodeURIComponent(skinId)}/rarity`,{method:'POST',body}),
+  listCollections:steamId=>call(`/collections${steamQuery(steamId)}`),
   listCatalog:(steamId,{supporterTier=null}={})=>call(`/catalog${steamQuery(steamId)}${supporterTier?`${steamQuery(steamId)?'&':'?'}supporterTier=${encodeURIComponent(supporterTier)}`:''}`),
   listAdmin:(steamId)=>call(`/admin${steamQuery(steamId)}`),
   fulfillClaim:({claimId,steamId,skinId})=>call('/fulfill',{method:'POST',body:{claimId,steamId,skinId}}),

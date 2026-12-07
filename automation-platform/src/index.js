@@ -212,6 +212,14 @@ app.use('/api/website/territory-holder-rewards', require('./routes/websiteTerrit
 app.use('/api/website/territory-season-archives', require('./routes/websiteTerritorySeasonRoutes'));
 app.use('/api/website/title-evidence', require('./routes/websiteTitleEvidenceRoutes'));
 app.use('/api/admin/achievement-reviews', require('./routes/achievementReviewRoutes'));
+app.use('/api/website/group-treasury', require('./routes/websiteGroupTreasuryRoutes'));
+app.use('/api/website/season-track', require('./routes/websiteSeasonTrackRoutes'));
+require('./services/seasonTrackService').start();
+app.use('/api/admin/incident-marketplace', require('./routes/incidentMarketplaceAdminRoutes').createIncidentMarketplaceRouter({db:require('./services/economyStore').db}));
+app.use('/api/admin/incident-operations', require('./routes/incidentOperationsAdminRoutes').createIncidentOperationsRouter({readContext:input=>store.readIncidentOperations(input)}));
+app.use('/api/admin/spectator', require('./routes/adminSpectatorRoutes').createAdminSpectatorRouter({read:input=>store.readAdminSpectator(input)}));
+app.use('/api/admin/skin-market', require('./routes/skinMarketModerationRoutes').createSkinMarketModerationRouter());
+app.use('/api/admin/challenge-attendance', require('./routes/challengeAttendanceAdminRoutes'));
 
 app.use('/api/website/admin-wallet', (_req, res, next) => {
   res.set('Cache-Control', 'no-store');

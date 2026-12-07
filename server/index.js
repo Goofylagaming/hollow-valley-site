@@ -264,6 +264,13 @@ function createApp() {
     res.json({
       loggedIn: Boolean(req.user),
       valleyLegacyEnabled: process.env.VALLEY_LEGACY_ENABLED === "1",
+      eventTemplateBuilderEnabled: process.env.EVENT_ENGINE_ENABLED === "1" && Boolean(req.user?.is_admin),
+      eventScheduleBuilderEnabled: process.env.EVENT_ENGINE_ENABLED === "1" && process.env.EVENT_ENGINE_SCHEDULES_ENABLED === "1" && Boolean(req.user?.is_admin),
+      eventSchedulesEnabled: process.env.EVENT_ENGINE_ENABLED === "1" && process.env.EVENT_ENGINE_SCHEDULES_ENABLED === "1",
+      eventRegistrationManagementAvailable: Boolean(req.user?.steam_id),
+      eventTeamManagementAvailable: Boolean(req.user?.is_admin),
+      eventResultsManagementAvailable: Boolean(req.user?.is_admin),
+      eventResultsAvailable: process.env.EVENT_ENGINE_RESULTS_ENABLED === "1",
       voiceEnabled: process.env.VOICE_ENABLED === "1",
       user: req.user || null,
       territoryWarsAdminAccess: TERRITORY_WARS_ADMIN_TEST_ENABLED && isTerritoryAdmin(req.user),
@@ -314,6 +321,12 @@ function createApp() {
   app.use("/api/quests", questsRouter);
   app.use("/api/progression", progressionRouter);
   app.use("/api/legacy", require("./routes/valleyLegacy"));
+  app.use("/api/journeys", require("./routes/journeys"));
+  app.use("/api/dynamic-challenges", require("./routes/dynamicChallenges"));
+  app.use("/api/season-track", require("./routes/seasonTrack"));
+  app.use("/api/admin/challenge-attendance", require("./routes/challengeAttendance").createRouter());
+  app.use("/api/discovery", require("./routes/discovery"));
+  app.use("/api/death-recaps", require("./routes/deathRecaps"));
   app.use("/api/roster", rosterRouter);
   app.use("/api/leaderboards", leaderboardsRouter);
   app.use("/api/map", mapRouter);
@@ -323,6 +336,10 @@ function createApp() {
   app.use("/api/player-milestones", require("./routes/playerMilestones"));
   app.use("/api/marketplace", marketplaceRouter);
   app.use("/api/skins/premium", require("./routes/premiumSkins"));
+  app.use("/api/skins/promos", require("./routes/skinPromos"));
+  app.use("/api/skins/gifts", require("./routes/skinGifts"));
+  app.use("/api/skins/trading", require("./routes/skinTrading"));
+  app.use("/api/admin-skin-market", require("./routes/skinMarketModeration"));
   app.use("/api/skins", skinShareCodeRedaction);
   app.use("/api/skins", skinsRouter);
   app.use("/api/supporter", require("./routes/membershipRewards"));
@@ -352,8 +369,18 @@ function createApp() {
   app.use("/api/heat", heatRouter);
   app.use("/api/points", pointsRouter);
   app.use("/api/server-status", serverStatusRouter);
+  app.use("/api/component-status", require("./routes/componentStatus").createRouter());
+  const statusIncidents = require("./routes/statusIncidents").createRouters();
+  app.use("/api/status-incidents", statusIncidents.publicRouter);
+  app.use("/api/admin/status-incidents", statusIncidents.adminRouter);
   app.use("/api/events", eventsRouter);
+  app.use("/api/event-templates", require("./routes/eventTemplates").createRouter());
+  app.use("/api/event-schedules", require("./routes/eventSchedules").createRouter());
+  app.use("/api/event-registrations", require("./routes/eventRegistrations").createRouter());
+  app.use("/api/event-teams", require("./routes/eventTeams").createRouter());
+  app.use("/api/event-results", require("./routes/eventResults").createRouter());
   app.use("/api/friends", friendsRouter);
+  app.use("/api/companion", require("./routes/companion").createCompanionRouter());
   app.use("/api/roadmap", roadmapCommunityRouter);
   app.use("/api/community-guides", communityGuidesRouter);
   app.use("/api/site-updates", siteUpdatesRouter);
@@ -361,6 +388,11 @@ function createApp() {
   app.use("/api/group-recruitment", groupRecruitmentRouter);
   app.use("/api/community-activity", communityActivityRouter);
   app.use("/api/groups", groupsRouter);
+  app.use("/api/group-headquarters", require("./routes/groupHeadquarters"));
+  app.use("/api/group-territory-prestige", require("./routes/groupTerritoryPrestige"));
+  app.use("/api/territory-season-plans", require("./routes/territorySeasonPlans"));
+  app.use("/api/group-treasury", require("./routes/groupTreasury"));
+  app.use("/api/group-diplomacy", require("./routes/groupDiplomacy"));
   if (TERRITORY_WARS_ADMIN_TEST_ENABLED) {
     // Loading the module creates isolated territory_* tables: never load while disabled.
     app.use("/api/territory-wars", require("./routes/territoryWars"));
@@ -371,7 +403,9 @@ function createApp() {
   app.use("/api/admin-restore", adminRestoreRouter);
   app.use("/api/admin-operations", adminOperationsRouter);
   app.use("/api/admin-incidents", adminIncidentsRouter);
+  app.use('/api/admin-spectator',require('./routes/adminSpectator'));
   app.use("/api/reports", playerReportsRouter);
+  app.use('/api/gallery',require('./routes/gallery'));
   app.use("/api/admin-combat", adminCombatRouter);
   app.use("/api/admin-player-directory", adminPlayerDirectoryRouter);
   app.use("/api/admin-safelog-recovery", adminSafeLogRecoveryRouter);
@@ -391,7 +425,12 @@ function createApp() {
   app.use("/api/dinostorage", legacyDirectGameApiRetired);
   app.all(["/api/park", "/api/playerdata", "/api/redeem", "/api/parked", "/api/admin"], legacyDirectGameApiRetired);
 
-  const PAGE_ROUTES = ["live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch"];
+  const PAGE_ROUTES = ["live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch", "death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery"];
+  // Player companion page (#30): hidden until COMPANION_ENABLED=1.
+  app.get("/companion", (req, res, next) => {
+    if (process.env.COMPANION_ENABLED !== "1") return next();
+    res.sendFile(path.join(__dirname, "..", "public", "companion.html"));
+  });
   for (const page of PAGE_ROUTES) {
     app.get(`/${page}`, (req, res) => {
       res.sendFile(path.join(__dirname, "..", "public", `${page}.html`));
@@ -435,6 +474,10 @@ function createApp() {
     adminlive: "adminlive.html",
     adminoperations: "adminoperations.html",
     adminincidents: "adminincidents.html",
+    adminspectator: "adminspectator.html",
+    adminskinmarket: "adminskinmarket.html",
+    adminseasons: "adminseasons.html",
+    adminstatus: "adminstatus.html",
     adminreports: "adminreports.html",
     admincomms: "admincomms.html",
     adminrestore: "adminrestore.html",
@@ -489,6 +532,16 @@ function startServer() {
     console.log(`Herby Death Squad portal running on port ${PORT}`);
     console.log("[legacy-api] direct game execution paths retired");
     serverStatusService.start();
+    const stopReportContextCleanup = require('./services/reportContextCleanup').start();
+    server.once('close', stopReportContextCleanup);
+    const stopSteamHealth = require('./services/steamProviderHealth').getDefaultService().start();
+    server.once('close', stopSteamHealth);
+    const stopMarketplaceHealth = require('./services/marketplaceHealth').getDefaultService().start();
+    server.once('close', stopMarketplaceHealth);
+    const stopRconHealth = require('./services/rconHealth').getDefaultService().start();
+    server.once('close', stopRconHealth);
+    const stopDiscordHealth = require('./services/discordBridgeHealth').getDefaultService().start();
+    server.once('close', stopDiscordHealth);
     const membershipDiscordTimer = require("./services/membershipDiscordQueue").start();
     const subscriberCommunityTimer = require("./services/subscriberCommunity").start();
     server.once("close", () => { if (subscriberCommunityTimer) clearInterval(subscriberCommunityTimer); });

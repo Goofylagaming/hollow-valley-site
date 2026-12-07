@@ -126,5 +126,5 @@ test("the Groups page only shows teleport when the service reports it enabled", 
   const html = fs.readFileSync(path.join(__dirname, "..", "public", "groups.html"), "utf8");
   assert.match(js, /if\(!teleport\|\|!teleport\.enabled\|\|user\.steamId===steam\)return "";/);
   assert.match(js, /"\/api\/teleport",\{method:"POST"/);
-  assert.match(html, /\/assets\/groups\.js\?v=6/);
+  assert.match(html, /\/assets\/groups\.js\?v=8/);
 });

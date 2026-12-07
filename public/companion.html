@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Hollow Valley Companion: server status, events, friends and voice in one place.">
+  <title>Companion | Hollow Valley</title>
+  <link rel="stylesheet" href="/assets/styles.css?v=38">
+  <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
+  <link rel="stylesheet" href="/assets/snapshot-ui.css?v=5">
+  <link rel="stylesheet" href="/assets/companion.css?v=1">
+</head>
+<body class="hv-companion">
+  <div class="app-shell">
+    <div id="nav-slot"></div>
+    <main class="hv-companion-main">
+      <header class="hv-companion-head">
+        <p class="hv-companion-kicker">HOLLOW VALLEY · COMPANION</p>
+        <h1>Everything while you play</h1>
+        <p id="companion-signin" hidden><a href="/auth/steam">Sign in with Steam</a> to see friends and use voice.</p>
+      </header>
+      <section class="hv-companion-grid">
+        <article class="hv-companion-card" id="companion-server">
+          <h2>Server</h2>
+          <p class="hv-companion-big" id="companion-server-state">Checking…</p>
+          <p id="companion-server-detail"></p>
+        </article>
+        <article class="hv-companion-card" id="companion-events">
+          <h2>Events</h2>
+          <ul id="companion-event-list"></ul>
+          <a href="/events">All events</a>
+        </article>
+        <article class="hv-companion-card" id="companion-friends" hidden>
+          <h2>Friends online</h2>
+          <ul id="companion-friend-list"></ul>
+          <p id="companion-friend-requests"></p>
+          <a href="/friends">Friends</a>
+        </article>
+        <article class="hv-companion-card hv-companion-links">
+          <h2>Jump to</h2>
+          <a class="hv-companion-button" href="/voice" data-companion-window="voice">Proximity voice</a>
+          <a class="hv-companion-button" href="/livemap">Live map</a>
+          <a class="hv-companion-button" href="/groups/territory-wars/">Territory Wars</a>
+          <a class="hv-companion-button" href="/groups">My group</a>
+          <a class="hv-companion-button" href="/mydinos">My dinos</a>
+        </article>
+      </section>
+      <p class="hv-companion-foot" id="companion-updated"></p>
+    </main>
+  </div>
+  <script src="/assets/common.js?v=2026112001"></script>
+  <script src="/assets/companion.js?v=1"></script>
+</body>
+</html>

@@ -67,10 +67,11 @@ async function callAdmin(path, { method = 'GET', body } = {}) {
   }
 }
 
-async function call(path, { method = 'GET', body, timeoutMs: requestTimeoutMs } = {}) {
+async function call(path, { method = 'GET', body, timeoutMs: requestTimeoutMs, signal: requestSignal } = {}) {
   if (typeof globalThis.fetch !== 'function') throw new Error('A fetch implementation is required');
   const { baseUrl, token, timeoutMs } = requireConfig();
   const controller = new AbortController();
+  const signal = requestSignal ? AbortSignal.any([controller.signal, requestSignal]) : controller.signal;
   const effectiveTimeoutMs = requestTimeoutMs == null ? timeoutMs :
     Math.max(1000, Math.min(30000, Number(requestTimeoutMs) || timeoutMs));
   const timer = setTimeout(() => controller.abort(), effectiveTimeoutMs);
@@ -85,7 +86,7 @@ async function call(path, { method = 'GET', body, timeoutMs: requestTimeoutMs } 
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: controller.signal,
+      signal,
     });
     let payload = null;
     try { payload = await response.json(); } catch {}
@@ -447,6 +448,18 @@ function getStaffKillFeed({ limit = 20 } = {}) {
 function getCombatLeaderboard({ hours = 24 * 31 } = {}) {
   const safeHours = Math.max(1, Math.min(24 * 31, Number(hours) || 24 * 31));
   return call(`/leaderboards/combat?hours=${safeHours}`);
+}
+
+function getDiscordBridgeHealth({signal}={}) {
+  return call('/discord/health',{signal,timeoutMs:5000});
+}
+
+function getRconHealth({signal}={}) {
+  return call('/rcon/health',{signal,timeoutMs:5000});
+}
+
+function getMarketplaceHealth({signal}={}) {
+  return call('/marketplace/health',{signal,timeoutMs:5000});
 }
 
 const SUPPORTER_TIERS = new Set(['supporter', 'guardian', 'legend']);
@@ -865,6 +878,22 @@ function awardAdminEventBonus({
   });
 }
 
+function getAdminReportContext({reporterSteamId,reportedSteamId,occurredAt}) {
+  const params=new URLSearchParams({reporterSteamId:String(reporterSteamId||''),occurredAt:String(occurredAt||'')});
+  if(reportedSteamId)params.set('reportedSteamId',String(reportedSteamId));
+  return callAdmin('/combat/report-context?'+params.toString());
+}
+function getAdminIncidentMarketplaceContext({steamId,occurredAt}) {
+  return callAdmin('/incident-marketplace/context?'+new URLSearchParams({steamId:validateSteamId(steamId),occurredAt:String(occurredAt||'')}));
+}
+function getAdminIncidentPeerMarketplaceContext({steamId,occurredAt}) {
+  return callAdmin('/incident-marketplace/peer-context?'+new URLSearchParams({steamId:validateSteamId(steamId),occurredAt:String(occurredAt||'')}));
+}
+function getAdminIncidentOperationsContext({steamId,occurredAt}) {
+  return callAdmin('/incident-operations/context?'+new URLSearchParams({steamId:validateSteamId(steamId),occurredAt:String(occurredAt||'')}));
+}
+function getAdminSpectatorSummary() {return callAdmin('/spectator/summary');}
+
 function getAdminOperationsStatus({ force = false } = {}) {
   return callAdmin(`/status${force ? '?force=1' : ''}`);
 }
@@ -1055,6 +1084,7 @@ module.exports = {
   arcadeRequest: (action, body) => call("/admin-wallet/arcade/" + action, {method:"POST",body}),
   getTitleEvidence: steamIds => call('/title-evidence',{method:'POST',body:{steamIds}}),
   getAchievementReviews: () => callAdmin('/achievement-reviews'),
+  challengeAttendanceRequest: (action,body) => callAdmin('/challenge-attendance/'+action,{method:'POST',body}),
   decideAchievementReview: body => callAdmin('/achievement-reviews',{method:'POST',body}),
   publishTerritoryWarFeedEvent,
   getAdminChat: () => callAdmin('/chat'),
@@ -1084,6 +1114,9 @@ module.exports = {
   getMapActivity,
   getPlaytimeLeaderboard,
   getCombatLeaderboard,
+  getDiscordBridgeHealth,
+  getRconHealth,
+  getMarketplaceHealth,
   getPublicKillFeed,
   getStaffKillFeed,
   listMarketplaceCatalog,
@@ -1126,6 +1159,11 @@ module.exports = {
   confirmAdminEventAttendance,
   confirmAllAdminEventAttendance,
   awardAdminEventBonus,
+  getAdminReportContext,
+  getAdminIncidentMarketplaceContext,
+  getAdminIncidentPeerMarketplaceContext,
+  getAdminIncidentOperationsContext,
+  getAdminSpectatorSummary,
   getAdminOperationsStatus,
   getAdminAudit,
   getAdminRequests,
@@ -1187,7 +1225,18 @@ module.exports = {
 };
 
 module.exports.legacyRequest = (path, options) => call(`/legacy${path}`, options);
+module.exports.seasonTrackRequest = (action, body) => {
+  if (!['catalog','status','participation','sync'].includes(action)) throw new Error('Unsupported season request');
+  return call(`/season-track/${action}`, { method: 'POST', body });
+};
 module.exports.postTerritoryVictory = payload => call('/territory-results', {method:'POST',body:payload});
+module.exports.groupTreasuryRequest=(action,body)=>{
+  if(!['read','outcome','donate','cancel','closure-begin','closure-abort','closure-complete','spending-read','spend-status','spend-reserve','spend-commit','spend-release','spend-dispatch-territory','spend-settle-territory','group-event-preview','group-event-registrations','group-event-index','group-event-roster'].includes(action))throw new Error('Unsupported Group Treasury action');
+  return call(`/group-treasury/${action}`,{method:'POST',body}).catch(error=>{
+    if(typeof error.payload?.code==='string'&&/^[A-Z_]{1,80}$/.test(error.payload.code))error.code=error.payload.code;
+    throw error;
+  });
+};
 module.exports.postTerritoryHolderRewards = payload => call('/territory-holder-rewards', { method: 'POST', body: payload });
 module.exports.postTerritorySeasonArchive = payload => call('/territory-season-archives', { method: 'POST', body: payload });
 module.exports.dailyLogin = (action, body) => call('/admin-wallet/daily-login/' + action, { method:'POST', body });

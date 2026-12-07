@@ -76,5 +76,5 @@ test("the leaderboard escapes names and only accepts real hex colours", () => {
   const js = fs.readFileSync(path.join(__dirname, "../public/assets/leaderboard.js"), "utf8");
   assert.match(js, /const SAFE_COLOR = \/\^#\[0-9a-f\]\{6\}\$\/i;/);
   assert.match(js, /escapeHtml\(look\.badge\)/);
-  assert.match(fs.readFileSync(path.join(__dirname, "../public/leaderboard.html"), "utf8"), /leaderboard\.js\?v=8/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../public/leaderboard.html"), "utf8"), /leaderboard\.js\?v=9/);
 });

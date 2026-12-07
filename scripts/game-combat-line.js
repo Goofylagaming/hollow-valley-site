@@ -38,7 +38,7 @@ function cleanGender(value) {
 
 function cleanGrowth(value) {
   const number = Number(value);
-  if (!Number.isFinite(number) || number < 0 || number > 1.5) return null;
+  if (!Number.isFinite(number) || number < 0 || number > 1) return null;
   return Math.round(number * 1e6) / 1e6;
 }
 
@@ -62,7 +62,7 @@ function parseActorDino(payload) {
 }
 
 function parseVictimDino(outcome) {
-  return dinoFromMatch(/Dino:\s*([^,]+)\s*,\s*Gender:\s*([^,]+)\s*,\s*Growth:\s*([0-9]*\.?[0-9]+)/i.exec(String(outcome || '')));
+  return dinoFromMatch(/Dino:\s*([^,]+)\s*,\s*Gender:\s*([^,]+)\s*,\s*Growth:\s*([0-9]*\.?[0-9]+)(?=\s*(?:,|$))/i.exec(String(outcome || '')));
 }
 
 function parseKillLocation(text) {
@@ -82,10 +82,10 @@ function parseCombatLine(line) {
   if (!text.includes('LogTheIsleKillData:')) return null;
 
   const payload = text.split('LogTheIsleKillData:').slice(1).join('LogTheIsleKillData:').trim();
-  const actor = /^\[([^\]]+)\]\s*(.*?)\s*\[(\d{17})\]\s+Dino:\s*.*?\s+-\s+(.*)$/.exec(payload);
+  const actor = /^\[([^\]]+)\]\s*(.*?)\s*\[(\d{17})\]\s+Dino:\s*(.*?)\s+-\s+(.*)$/.exec(payload);
   if (!actor) return null;
 
-  const [, rawTime, actorName, actorSteamId, outcome] = actor;
+  const [, rawTime, actorName, actorSteamId, , outcome] = actor;
   const occurredAt = parseUnrealUtcTimestamp(text) || parseIsleLocalTimestamp(rawTime);
   if (!occurredAt) return null;
 
@@ -107,6 +107,7 @@ function parseCombatLine(line) {
       victimSpecies: victimDino.species || cleanSpeciesLabel(fallbackSpecies),
       victimGender: victimDino.gender,
       victimGrowth: victimDino.growth,
+      eventLocation: parseEventLocation(outcome),
       killerLocation: location,
       victimLocation: location,
     };
@@ -129,6 +130,19 @@ function parseCombatLine(line) {
   }
 
   return null;
+}
+
+function parseGrowth(value) {
+  if (typeof value !== 'string' || !/^(?:0(?:\.\d+)?|1(?:\.0+)?)$/.test(value.trim())) return null;
+  return Number(value.trim());
+}
+
+function parseEventLocation(value) {
+  const match = /\bat:\s*X=([+-]?\d+(?:\.\d+)?)\s+Y=([+-]?\d+(?:\.\d+)?)(?:\s|$)/i.exec(value);
+  if (!match) return null;
+  const x = Number(match[1]), y = Number(match[2]);
+  if (![x, y].every(number => Number.isFinite(number) && Math.abs(number) <= 1e7)) return null;
+  return { x, y };
 }
 
 module.exports = { parseUnrealUtcTimestamp, parseIsleLocalTimestamp, parseCombatLine, parseKillLocation };

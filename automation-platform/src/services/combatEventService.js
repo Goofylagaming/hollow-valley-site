@@ -29,6 +29,8 @@ db.exec(`
     ON combat_events(victim_steam_id, occurred_at DESC);
   CREATE INDEX IF NOT EXISTS idx_combat_events_semantic
     ON combat_events(occurred_at, victim_steam_id, killer_steam_id, source);
+  CREATE INDEX IF NOT EXISTS idx_combat_events_spectator_window
+    ON combat_events(source, julianday(occurred_at), killer_steam_id, victim_steam_id);
 
   CREATE TABLE IF NOT EXISTS combat_players (
     steam_id TEXT PRIMARY KEY,
@@ -68,6 +70,9 @@ for (const column of ['killer_x', 'killer_y', 'killer_z', 'victim_x', 'victim_y'
   }
 }
 const DAY_MS = 24 * HOUR_MS;
+for (const [name, type] of [['killer_species', 'TEXT'], ['victim_growth', 'REAL'], ['event_location', 'TEXT']]) {
+  if (!db.prepare('PRAGMA table_info(combat_events)').all().some(column => column.name === name)) db.exec(`ALTER TABLE combat_events ADD COLUMN ${name} ${type}`);
+}
 const BRISBANE_OFFSET_MS = 10 * HOUR_MS;
 
 function enabled(env = process.env) {
@@ -154,6 +159,15 @@ function readLocation(value) {
 }
 
 function normalizeEvent(input = {}, env = process.env) {
+  let eventLocation = null;
+  if (input.eventLocation != null) {
+    const { x, y } = input.eventLocation;
+    if (![x, y].every(value => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1e7)) throw feedError('COMBAT_EVENT_INVALID', 'Combat event location requires finite world coordinates.');
+    eventLocation = JSON.stringify({ x, y });
+  }
+  if (input.victimGrowth != null && (typeof input.victimGrowth !== 'number' || !Number.isFinite(input.victimGrowth) || input.victimGrowth < 0 || input.victimGrowth > 1)) {
+    throw feedError('COMBAT_EVENT_INVALID', 'Victim growth must be a number from zero to one.');
+  }
   const victimSteamId = validateSteamId(input.victimSteamId);
   const killerSteamId = validateSteamId(input.killerSteamId, { optional: true });
   const killerLocation = readLocation(input.killerLocation);
@@ -166,6 +180,8 @@ function normalizeEvent(input = {}, env = process.env) {
     victimSteamId,
     victimName: cleanName(input.victimName),
     victimSpecies: canonicalCombatSpecies(input.victimSpecies),
+    killerSpecies: killerSteamId ? canonicalCombatSpecies(input.killerSpecies) : null,
+    eventLocation,
     victimSpeciesLabel: cleanSpeciesLabel(input.victimSpecies),
     victimGrowth: cleanGrowth(input.victimGrowth),
     victimGender: cleanGender(input.victimGender),
@@ -218,7 +234,9 @@ function sameEvent(row, event) {
 function compatibleSpecies(row, event) {
   // Mixed-version replay stays idempotent without enriching or erasing the
   // original evidence. Two contradictory known species still fail closed.
-  return !row.victim_species || !event.victimSpecies || row.victim_species === event.victimSpecies;
+  return (!row.victim_species || !event.victimSpecies || row.victim_species === event.victimSpecies) &&
+    (!row.killer_species || !event.killerSpecies || row.killer_species === event.killerSpecies) &&
+    (!row.event_location || !event.eventLocation || row.event_location === event.eventLocation);
 }
 
 function blankDetail(value) {
@@ -336,10 +354,10 @@ function ingestEvent(input, { env = process.env } = {}) {
 
     db.prepare(`
       INSERT INTO combat_events
-        (id, occurred_at, killer_steam_id, killer_name, victim_steam_id, victim_name, source, victim_species,
+        (id, occurred_at, killer_steam_id, killer_name, victim_steam_id, victim_name, source, victim_species, killer_species, event_location,
          killer_x, killer_y, killer_z, victim_x, victim_y, victim_z,
          killer_species_label, killer_growth, killer_gender, victim_species_label, victim_growth, victim_gender)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       event.id,
       event.occurredAt,
@@ -349,6 +367,8 @@ function ingestEvent(input, { env = process.env } = {}) {
       event.victimName,
       event.source,
       event.victimSpecies,
+      event.killerSpecies,
+      event.eventLocation,
       event.killerLocation?.x ?? null,
       event.killerLocation?.y ?? null,
       event.killerLocation?.z ?? null,
@@ -627,7 +647,12 @@ function lastInvolvementAt(steamId) {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
+function reportContext(input){
+  return require('./reportContextService').createReportContextSource({combatDb:db,readChat:()=>require('./chatFeedService').list({limit:500})}).read(input);
+}
+
 module.exports = {
+  reportContext,
   enabled,
   lastInvolvementAt,
   configured,
