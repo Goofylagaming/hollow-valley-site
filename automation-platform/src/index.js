@@ -248,6 +248,11 @@ app.use('/api/website', (_req, res, next) => {
 app.use('/api/website', (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
+}, require('./routes/websiteDinoCareRoutes'));
+
+app.use('/api/website', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
 }, require('./routes/websiteAuctionRoutes'));
 
 app.use('/api/website', (_req, res, next) => {

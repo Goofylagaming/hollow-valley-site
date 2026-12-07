@@ -48,16 +48,18 @@ router.post('/credit', async (req, res) => {
       return res.status(400).json({ error: 'Credit amount must be a whole number between 1 and 1,000,000.' });
     }
 
+    // Streamer rewards (#47) send their own key, so a retried hour is never paid twice.
+    const rewardKey = /^streamer:[\w:-]{8,100}$/.test(String(req.body?.rewardKey || '')) ? String(req.body.rewardKey) : null;
     const result = await audit.run(
       'wallet',
       'admin_credit',
-      { steamId, amount },
+      { steamId, amount, rewardKey },
       async () => economy.applyWalletTransaction({
         steamId,
         amount,
-        kind: 'admin_credit',
-        reason: 'Admin Valley Coin credit',
-        idempotencyKey: `admin-credit:${randomUUID()}`,
+        kind: rewardKey ? 'streamer_reward' : 'admin_credit',
+        reason: rewardKey ? 'Streaming Hollow Valley' : 'Admin Valley Coin credit',
+        idempotencyKey: rewardKey ? `reward:${rewardKey}` : `admin-credit:${randomUUID()}`,
         referenceType: 'website_admin',
         metadata: { source: 'production-dashboard' },
       }),

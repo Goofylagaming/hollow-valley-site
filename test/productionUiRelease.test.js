@@ -135,7 +135,13 @@ test("all production wallet, marketplace, storage, admin and other page scripts 
         "Self-slay controls must load exactly once");
       assert.ok(actual.indexOf(selfSlay) > actual.indexOf("assets/dinohistory.js"),
         "Self-slay controls load after the existing dinosaur history");
-      assert.deepEqual(actual.filter(src => src !== selfSlay), baseline,
+      // Roadmap 2 #32 adds the Dino Care panel after the existing dinosaur history.
+      const dinoCare = "assets/dino-care.js";
+      assert.equal(actual.filter(src => src === dinoCare).length, 1,
+        "Dino Care controls must load exactly once");
+      assert.ok(actual.indexOf(dinoCare) > actual.indexOf("assets/dinohistory.js"),
+        "Dino Care controls load after the existing dinosaur history");
+      assert.deepEqual(actual.filter(src => src !== selfSlay && src !== dinoCare), baseline,
         "Existing My Dinosaurs scripts must retain their original order");
     } else if (page === "adminrestore.html") {
       // Roadmap #28 adds the Automatic Compensation panel after the restore builder.

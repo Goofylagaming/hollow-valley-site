@@ -23,16 +23,18 @@
   const SECTIONS = [
     { group: "Your server" },
     { id: "s-overview", label: "Overview", icon: "overview", pages: [
-      { id: "overview", label: "Overview", view: "v-overview" },
+      { id: "overview", label: "Overview", view: "v-overview", perm: "players.view" },
     ] },
     { id: "s-server", label: "Server", icon: "server", pages: [
-      { id: "controls", label: "Controls", view: "v-controls" },
+      { id: "controls", label: "Controls", view: "v-controls", perm: "server.save" },
       { id: "management", label: "Management", url: "/admin/server" },
       { id: "operations", label: "Operations & health", url: "/adminoperations" },
       { id: "incidents", label: "Incidents", url: "/adminincidents" },
+      { id: "backups", label: "Save backups & alerts", url: "/console/backups", perm: "backups.manage" },
     ] },
     { id: "s-players", label: "Players", icon: "players", pages: [
-      { id: "players", label: "Players", view: "v-players" },
+      { id: "players", label: "Players", view: "v-players", perm: "players.view" },
+      { id: "bans", label: "Bans & strikes", url: "/console/bans", perm: "players.view" },
       { id: "live", label: "Live players", url: "/adminlive" },
       { id: "records", label: "Records & tools", url: "/admin" },
       { id: "restore", label: "Dino restore", url: "/adminrestore" },
@@ -41,12 +43,12 @@
     ] },
     { group: "Gameplay" },
     { id: "s-growth", label: "Growth & AI", icon: "growth", pages: [
-      { id: "growth-ai", label: "Growth & AI", view: "v-growth-ai" },
+      { id: "growth-ai", label: "Growth & AI", view: "v-growth-ai", perm: "settings.edit" },
       { id: "growth-tools", label: "Growth test tools", url: "/adminoperations#growth-controls" },
       { id: "bodydrop", label: "Body drop", url: "/adminoperations#ops-global-bodydrop-toggle" },
     ] },
     { id: "s-events", label: "Events", icon: "events", pages: [
-      { id: "ai-event", label: "AI event", view: "v-ai-event" },
+      { id: "ai-event", label: "AI event", view: "v-ai-event", perm: "ai.events" },
       { id: "species-events", label: "Species coin events", url: "/adminoperations#species-events" },
       { id: "event-rewards", label: "Event rewards", url: "/events#event-admin-panel" },
       { id: "territory", label: "Territory Wars", url: "/adminterritorywars" },
@@ -66,6 +68,10 @@
       { id: "roadmap", label: "Roadmap ideas", url: "/adminroadmap" },
       { id: "rules", label: "Rules", url: "/adminrules" },
       { id: "activity", label: "Activity", url: "/adminactivity" },
+      { id: "streamers", label: "Streamers", url: "/console/streamers", perm: "streamers.manage" },
+    ] },
+    { id: "s-staff", label: "Staff team", icon: "players", pages: [
+      { id: "staff", label: "Staff, duty & log", url: "/console/staff", perm: "*" },
     ] },
     { id: "s-money", label: "Supporters & finance", icon: "money", pages: [
       { id: "supporters", label: "Supporters", url: "/adminsupporters" },
@@ -74,6 +80,9 @@
   ];
   const PAGES = new Map();
   for (const s of SECTIONS) for (const p of s.pages || []) PAGES.set(p.id, { ...p, section: s });
+  // Staff (#37) see only pages their role allows; pages without a perm stay owner-only.
+  let me = { owner: true, permissions: [] };
+  const mayOpen = (p) => me.owner || p.perm === "*" || (p.perm && me.permissions.includes(p.perm));
   const NATIVE = [...PAGES.values()].filter((p) => p.view).map((p) => p.view);
 
   const $ = (id) => document.getElementById(id);
@@ -86,8 +95,11 @@
 
   // ---------------------------------------------------------------- navigation
   const nav = $("nav");
+  function buildNav() {
+  nav.textContent = "";
   for (const s of SECTIONS) {
     if (s.group) { nav.appendChild(el("div", "nav-group", s.group)); continue; }
+    if (!s.pages.length) continue;
     const b = el("button", "nav-link");
     b.type = "button";
     b.dataset.section = s.id;
@@ -97,6 +109,26 @@
     b.addEventListener("click", () => { location.hash = s.pages[0].id; });
     nav.appendChild(b);
   }
+  }
+  buildNav();
+  // Ask who is signed in; for staff, drop pages they can't use and rebuild.
+  fetch("/api/console/me", { credentials: "same-origin", cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((who) => {
+      if (!who || who.owner) return;
+      me = who;
+      for (const s of SECTIONS) if (s.pages) s.pages = s.pages.filter(mayOpen);
+      for (const [id, p] of [...PAGES]) if (!mayOpen(p)) PAGES.delete(id);
+      for (let i = SECTIONS.length - 1; i >= 0; i -= 1) {
+        const next = SECTIONS[i + 1];
+        if (SECTIONS[i].group && (!next || next.group)) SECTIONS.splice(i, 1);
+      }
+      document.querySelector(".avatar")?.setAttribute("title", "Staff: " + who.role);
+      buildNav();
+      current = null;
+      route();
+    })
+    .catch(() => {});
 
   let current = null;
   function renderSubnav() {
@@ -120,7 +152,7 @@
   }
 
   function show(id) {
-    const page = PAGES.get(id) || PAGES.get("overview");
+    const page = PAGES.get(id) || PAGES.get("overview") || PAGES.values().next().value;
     const changedSection = !current || current.section !== page.section;
     current = page;
     if (changedSection) $("subnav-filter").value = "";
@@ -424,7 +456,7 @@
     if (loading) return;
     loading = true;
     $("refresh-btn").classList.add("spin");
-    const [l, m] = await Promise.allSettled([getJson("/api/admin-operations/live-players"), getJson("/api/admin/server-management")]);
+    const [l, m] = await Promise.allSettled([getJson("/api/admin-operations/live-players"), getJson(me.owner ? "/api/admin/server-management" : "/api/console/overview")]);
     loading = false;
     $("refresh-btn").classList.remove("spin");
     live = l.status === "fulfilled" ? l.value : null;
@@ -845,9 +877,11 @@
       confirmation = spec.confirm;
     }
     try {
-      const res = await fetch("/api/admin/server-management/console", {
+      const res = await fetch(me.owner ? "/api/admin/server-management/console" : "/api/console/jobs", {
         method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-HV-Owner-Action": "console-v1" },
+        headers: me.owner
+          ? { "Content-Type": "application/json", "X-HV-Owner-Action": "console-v1" }
+          : { "Content-Type": "application/json", "X-HV-Console-Action": "console-team-v1" },
         body: JSON.stringify({ action, params, confirmation }),
       });
       const data = await res.json().catch(() => ({}));
@@ -866,7 +900,7 @@
     for (let i = 0; i < 70; i += 1) {
       await new Promise((r) => setTimeout(r, 2000));
       try {
-        const res = await fetch("/api/admin/server-management/jobs/" + encodeURIComponent(job.id), { credentials: "same-origin", cache: "no-store" });
+        const res = await fetch((me.owner ? "/api/admin/server-management/jobs/" : "/api/console/jobs/") + encodeURIComponent(job.id), { credentials: "same-origin", cache: "no-store" });
         if (!res.ok) continue;
         const cur = (await res.json()).job;
         if (cur.state === "succeeded") { toast(`${label}: ${cur.result || "done"}`, "ok"); refresh(); return; }

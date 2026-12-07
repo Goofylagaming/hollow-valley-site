@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Save backups | Hollow Valley console</title>
+  <link rel="stylesheet" href="/assets/console-page.css?v=1">
+</head>
+<body>
+  <h1>Save backups and alerts</h1>
+  <p class="intro">The VPS copies player data and save files every 2 hours and keeps 48 hours of backups plus one a day for 14 days. Restoring is done on the VPS with the server stopped, so a mistake here can never wipe live saves.</p>
+
+  <section class="panel">
+    <h2>Latest backup</h2>
+    <table><tbody>
+      <tr><th>Status</th><td id="b-status">–</td></tr>
+      <tr><th>Taken</th><td id="b-at">–</td></tr>
+      <tr><th>Backup name</th><td id="b-name">–</td></tr>
+      <tr><th>Files</th><td id="b-files">–</td></tr>
+      <tr><th>Backups kept</th><td id="b-count">–</td></tr>
+      <tr><th>Backup task</th><td id="b-task">–</td></tr>
+    </tbody></table>
+    <p style="margin-top:12px"><button type="button" id="backup-now">Back up now</button></p>
+    <div class="msg" id="b-msg"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Restoring a backup</h2>
+    <ol class="muted">
+      <li>Tell players, then stop the game server and disable the watchdog task so it stays stopped.</li>
+      <li>On the VPS, in PowerShell as Administrator: <code>C:\HollowValley\Scripts\Restore-HollowValleySaves.ps1 -Backup <span id="r-name">20261207-141700</span></code></li>
+      <li>The script backs up the current saves first, then puts the chosen backup back.</li>
+      <li>Re-enable the watchdog to start the server.</li>
+    </ol>
+  </section>
+
+  <section class="panel">
+    <h2>Discord alerts</h2>
+    <p class="muted">When <code>SERVER_ALERTS_ENABLED=1</code> and <code>SERVER_ALERTS_WEBHOOK_URL</code> are set, staff get a message when the agent, game server or RCON goes down or comes back, when a restart countdown starts, and when backups fail. <code>SERVER_STATUS_CARD_ENABLED=1</code> adds a status card that updates every 5 minutes.</p>
+  </section>
+
+  <script src="/assets/console-page.js?v=1"></script>
+  <script>
+  (() => {
+    const { api, when, say } = window.HVConsole;
+    const $ = (id) => document.getElementById(id);
+    async function load() {
+      const o = await api("/api/console/overview");
+      const b = o.snapshot?.backups;
+      if (!b) { $("b-status").textContent = o.connected ? "The VPS agent is older than v0.6 and does not report backups yet." : "The VPS agent is offline."; return; }
+      $("b-status").innerHTML = b.ok == null ? "No backup yet" : (b.ok ? '<span class="tag on">OK</span>' : '<span class="tag bad">Failed</span>');
+      if (b.ok === false && b.message) $("b-status").append(" " + b.message);
+      $("b-at").textContent = when(b.at);
+      $("b-name").textContent = b.latest || "–";
+      if (b.latest) $("r-name").textContent = b.latest;
+      $("b-files").textContent = b.files == null ? "–" : `${b.files} files, ${(b.bytes / 1048576).toFixed(1)} MB`;
+      $("b-count").textContent = b.count ?? "–";
+      $("b-task").textContent = b.task;
+    }
+    $("backup-now").addEventListener("click", async () => {
+      try { await api("/api/console/jobs", { method: "POST", body: { action: "backup_saves" } }); say($("b-msg"), "Backup requested. Refresh in a minute.", true); }
+      catch (e) { say($("b-msg"), e.message); }
+    });
+    load().catch((e) => say($("b-msg"), e.message));
+  })();
+  </script>
+</body>
+</html>

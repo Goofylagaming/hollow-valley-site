@@ -1,4 +1,4 @@
-# Hollow Valley owner management agent v0.5
+# Hollow Valley owner management agent v0.6
 # Outbound HTTPS only. No inbound RDP, RCON, WinRM or arbitrary shell endpoint.
 # v0.3 adds the owner console actions. Every action is a fixed, named operation
 # with re-validated parameters: local RCON on 127.0.0.1, four allowlisted
@@ -7,6 +7,8 @@
 # as a script or command line.
 # v0.4 adds an instant restart that only runs when nobody is online.
 # v0.5 adds AI spawns at saved EventAI spawn points (EventAI pack 8 'anchorspawn').
+# v0.6 reports game save backups (HollowValley-SaveBackup.ps1) and can start the
+# "Hollow Valley Save Backup" task on demand. It never restores saves itself.
 [CmdletBinding()]
 param(
     [ValidateSet('https://hollow-valley-management-staging.onrender.com', 'https://hollowvalleyisle.com')]
@@ -79,6 +81,8 @@ try {
     $RconPasswordFile = 'C:\HollowValley\Secrets\rcon-password.txt'
     $SaveScript = 'C:\HollowValley\Scripts\AutoSave-HollowValley.ps1'
     $InstantRestartTask = 'Hollow Valley Instant Restart'
+    $SaveBackupTask = 'Hollow Valley Save Backup'
+    $SaveBackupStatus = 'C:\HollowValley\Backups\Saves\latest.json'
     $ModsDir = 'C:\HollowValley\TheIsleServer\TheIsle\Binaries\Win64\ue4ss\Mods'
     $EventAiSaved = Join-Path $ModsDir 'EventAI\Saved'
     $EventAiOwner = '76561198038977506'
@@ -166,6 +170,24 @@ try {
         return $state
     }
 
+    # Latest result written by HollowValley-SaveBackup.ps1. Only these fields leave the VPS.
+    function Read-BackupState {
+        $state = @{ task = (Get-TaskState -Name $SaveBackupTask) }
+        if (Test-Path -LiteralPath $SaveBackupStatus) {
+            try {
+                $raw = Get-Content -LiteralPath $SaveBackupStatus -Raw | ConvertFrom-Json
+                $state.ok = [bool]$raw.ok
+                $state.at = [string]$raw.at
+                $state.latest = [string]$raw.latest
+                $state.files = [int64]$raw.files
+                $state.bytes = [int64]$raw.bytes
+                $state.count = [int]$raw.count
+                $state.message = [string]$raw.message
+            } catch {}
+        }
+        return $state
+    }
+
     function Get-Snapshot {
         $processes = @(Get-Process -Name 'TheIsleServer-Win64-Shipping' -ErrorAction SilentlyContinue)
         $gamePid = $null
@@ -184,11 +206,12 @@ try {
             $states[$key] = Get-TaskState -Name $taskNames[$key]
         }
         return @{
-            agentVersion = 'v0.5-console'
+            agentVersion = 'v0.6-console'
             allowTaskWrites = [bool]$AllowTaskWrites
             consoleActions = $true
             settings = (Read-GameSettings)
             eventAi = (Read-EventAiState)
+            backups = (Read-BackupState)
             server = @{
                 pid = $gamePid
                 processCount = $processes.Count
@@ -438,6 +461,13 @@ try {
                 if ($online -gt 0) { throw "Not restarted: $online player(s) online. Use Restart with warnings instead." }
                 Start-ScheduledTask -TaskName $InstantRestartTask
                 return 'Nobody online: instant restart started. Save, stop, then the watchdog brings the server back (about 2 minutes).'
+            }
+            'backup_saves' {
+                $state = Get-TaskState -Name $SaveBackupTask
+                if ($state -eq 'Missing' -or $state -eq 'Disabled') { throw "The save backup task is $state on the VPS; run Install-HollowValley-SaveBackup.ps1 first." }
+                if ($state -eq 'Running') { throw 'A save backup is already running.' }
+                Start-ScheduledTask -TaskName $SaveBackupTask
+                return 'Save backup started. It saves the world, then copies player data (about a minute).'
             }
             'save' {
                 & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $SaveScript

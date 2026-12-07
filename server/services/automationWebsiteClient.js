@@ -190,6 +190,20 @@ function requestSelfSlay({ steamId, supporter = false }) {
   });
 }
 
+// Dino Care (#32): heal or unstuck the player's own dinosaur for Valley Coin.
+function getDinoCareState(steamId) {
+  return call(`/dino-care/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+function requestDinoCare({ steamId, service }) {
+  if (!['heal', 'unstuck'].includes(service)) throw new Error('Choose heal or unstuck.');
+  return call('/dino-care', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), service },
+    timeoutMs: 15000,
+  });
+}
+
 // Supporter tiers are only ever read from the signed-in account by the
 // website routes; anything else is dropped here.
 function tierQuery(supporterTier, joiner = '?') {
@@ -486,6 +500,17 @@ function adminCreditWallet({ steamId, amount }) {
   return call('/admin-wallet/credit', {
     method: 'POST',
     body: { steamId: validateSteamId(steamId), amount: credit },
+  });
+}
+
+// Streamer rewards (#47): a credit with a stable key, paid at most once per key.
+function creditStreamerReward({ steamId, amount, rewardKey }) {
+  const credit = Number(amount);
+  if (!Number.isSafeInteger(credit) || credit <= 0 || credit > 100000) throw new Error('Reward must be 1 to 100,000 coins');
+  if (!/^streamer:[\w:-]{8,100}$/.test(String(rewardKey || ''))) throw new Error('Invalid reward key');
+  return call('/admin-wallet/credit', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), amount: credit, rewardKey },
   });
 }
 
@@ -1118,6 +1143,9 @@ module.exports = {
   slayAdminPlayer,
   getSelfSlayState,
   requestSelfSlay,
+  getDinoCareState,
+  creditStreamerReward,
+  requestDinoCare,
   getTeleportState,
   requestTeleport,
   listAuctions,
