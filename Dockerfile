@@ -8,6 +8,10 @@ RUN npm install --omit=dev
 COPY server ./server
 # Shared event request validation used by the website and automation service.
 COPY automation-platform/src/services/eventSchedule.js ./automation-platform/src/services/eventSchedule.js
+# Group events and treasury code shared with the automation service (required by server/services).
+COPY automation-platform/src/services/groupEventRegistration.js ./automation-platform/src/services/groupEventRegistration.js
+COPY automation-platform/src/services/groupTreasuryCatalog.js ./automation-platform/src/services/groupTreasuryCatalog.js
+COPY automation-platform/src/services/groupTreasuryTerritoryProof.js ./automation-platform/src/services/groupTreasuryTerritoryProof.js
 COPY public ./public
 COPY landing ./landing
 COPY mydinos ./mydinos
