@@ -24,7 +24,7 @@
 -- puts that player on a cooldown (15 min default, kept across restarts).
 
 local MOD_NAME    = "HerbiCare"
-local MOD_VERSION = "v002"
+local MOD_VERSION = "v002.1"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -774,13 +774,11 @@ local function giveNutrients(pawn, share)
     return true, table.concat(changed, ", ")
 end
 
--- private chat line through the AdminActions mod (same as Dino Care)
+-- Private chat line. The mod can't reach the chat box on this build, so the
+-- management agent (v0.8.1+) picks these up and sends them over RCON (0x11).
+local OUTBOX_PATH = SAVED_DIR .. "/outbox.ndjson"
 local function tellPlayer(steam, text)
-    if MODS_ROOT == nil then return end
-    local hex = text:gsub(".", function(c) return string.format("%02x", c:byte()) end)
-    local id = string.format("herbi-%d-%d", os.time(), math.random(100000, 999999))
-    appendLine(MODS_ROOT .. "/AdminActions/Saved/inbox.ndjson", string.format(
-        '{"id":"%s","steam":"%s","args":["private_message","%s","auto"]}', id, steam, hex))
+    appendLine(OUTBOX_PATH, string.format('{"steam":"%s","text":"%s"}', jsonEscape(steam), jsonEscape(text)))
 end
 
 -- cooldowns survive restarts

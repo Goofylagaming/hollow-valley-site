@@ -17,6 +17,10 @@
 # website, which checks the sender's staff role. The website can then ask for
 # three fixed AdminActions mod calls: staff_teleport, staff_unstuck, staff_slay.
 # Up to 5 jobs are run per poll so staff replies are not held up.
+# v0.8.1 relays player messages from the HerbiCare mod (e.g. "next fruit drop
+# in 15 min"): it reads Mods\HerbiCare\Saved\outbox.ndjson and sends each line
+# with the game's own direct-message RCON command (0x11). Steam ID must be 17
+# digits, text is cleaned and capped, and at most 10 are sent per poll.
 [CmdletBinding()]
 param(
     [ValidateSet('https://hollow-valley-management-staging.onrender.com', 'https://hollowvalleyisle.com')]
@@ -546,6 +550,36 @@ try {
     }
 
     # AdminActions mod (v009+) reads one JSON line per call; fixed verbs only.
+    # HerbiCare player messages (v0.8.1). The mod can't reach the chat box
+    # itself, so it leaves {"steam":"...","text":"..."} lines for the agent.
+    function Send-HerbiCareMessages {
+        $outbox = Join-Path $ModsDir 'HerbiCare\Saved\outbox.ndjson'
+        $stash = $outbox + '.sending'
+        if (-not (Test-Path -LiteralPath $stash)) {
+            if (-not (Test-Path -LiteralPath $outbox)) { return 0 }
+            Move-Item -LiteralPath $outbox -Destination $stash -Force
+        }
+        $lines = @(Get-Content -LiteralPath $stash -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '\S' })
+        Remove-Item -LiteralPath $stash -Force -ErrorAction SilentlyContinue
+        $sent = 0
+        foreach ($line in ($lines | Select-Object -Last 10)) {
+            try {
+                $m = $line | ConvertFrom-Json
+                $steam = [string]$m.steam
+                if ($steam -notmatch '^\d{17}$') { continue }
+                $text = ([string]$m.text) -replace '[\x00-\x1f\x7f]', ' ' -replace ',', ' -' -replace '\s+', ' '
+                $text = $text.Trim()
+                if (-not $text) { continue }
+                if ($text.Length -gt 180) { $text = $text.Substring(0, 180) }
+                $null = Invoke-HVRcon -Code 0x11 -Arguments "$steam,$text"
+                $sent++
+            } catch {
+                Write-Warning ("HerbiCare message failed: " + $_.Exception.GetType().Name)
+            }
+        }
+        return $sent
+    }
+
     function Invoke-AdminActions {
         param([string]$Steam, [string[]]$Arguments, [string]$JobId)
         $Steam = Assert-SteamId $Steam
@@ -778,6 +812,11 @@ try {
                 }
             } catch {
                 Write-Warning ("Staff chat read failed: " + $_.Exception.GetType().Name)
+            }
+            try {
+                $null = Send-HerbiCareMessages
+            } catch {
+                Write-Warning ("HerbiCare outbox failed: " + $_.Exception.GetType().Name)
             }
             for ($jobRound = 0; $jobRound -lt 5; $jobRound++) {
                 $next = Invoke-RestMethod -Uri ($apiBase + '/next') -Method Get -Headers $headers -TimeoutSec 15

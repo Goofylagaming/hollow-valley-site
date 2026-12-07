@@ -29,7 +29,8 @@ Any player can type `!fruitdrop` (or `!fruit`, optionally `!fruit melon`) in
 game chat. The mod reads chat from `TheIsle.log`, spawns one big fruit in front
 of them (random kind from `fruitdrop_kinds`), adds `fruitdrop_nutrient_bonus`
 (15% of a full bar) to each of alpha (carb), beta (protein) and gamma (lipid),
-and sends them a private chat line through AdminActions. Each player then waits
+and leaves them a private chat line in `Saved/outbox.ndjson`, which the
+management agent (v0.8.1+) sends with the RCON direct-message command. Each player then waits
 `fruitdrop_cooldown_minutes` (15); cooldowns are kept in
 `Saved/fruitdrop-cooldowns.txt` so a restart does not reset them.
 
