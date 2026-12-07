@@ -24,7 +24,7 @@
 -- puts that player on a cooldown (15 min default, kept across restarts).
 
 local MOD_NAME    = "HerbiCare"
-local MOD_VERSION = "v002.2"
+local MOD_VERSION = "v002.3"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -122,6 +122,8 @@ local DEFAULTS = {
     fruitdrop_mode                = "plant", -- plant = an edible ground plant (melon/pumpkin); fruit = a loose fruit actor
     fruitdrop_plant_kinds         = "melon,pumpkin",
     fruitdrop_lifetime_minutes    = "10",    -- dropped plants/fruit disappear after this
+    fruitdrop_link_zone           = "true",  -- tie the dropped plant to the player's migration zone
+    nutrient_full_value           = "auto",  -- value of a full nutrient bar: auto, 1 or 100
     fruitdrop_cooldown_minutes    = "15",
     fruitdrop_nutrient_bonus      = "0.15",  -- share of a full bar added to each nutrient (0-0.5)
     fruitdrop_kinds               = "orange,mango,melon,papaya,banana,jackfruit,coconut,pumpkin,cashew,brazilnut",
@@ -657,6 +659,7 @@ local function fruitDrop(steam, kind, scale, count)
     pcall(function() local v = pawn:GetActorForwardVector(); fwd = { X = v.X, Y = v.Y } end)
     local fm = cfgNum("fruitdrop_food_multiplier")
     local made = 0
+    local zoneNote = ""
     for i = 1, count do
         local off = 250 + (i - 1) * 80
         local side = (i % 2 == 0) and 60 or -60
@@ -671,6 +674,24 @@ local function fruitDrop(steam, kind, scale, count)
                 local v = prop(fruit, p)
                 if type(v) == "number" then setProp(fruit, p, v * fm) end
             end
+            if plantMode then
+                local function inZone()
+                    local ok2, r = pcall(function() return pawn:IsPlantInMyActiveMigration(fruit) end)
+                    return ok2 and tostring(r) or "err"
+                end
+                local before = inZone()
+                local linked = "off"
+                if cfgBool("fruitdrop_link_zone") then
+                    local zone = prop(pawn, "PlayerMigrationZone")
+                    if valid(zone) then
+                        linked = setProp(fruit, "Spawner", zone) and "spawner" or "spawner-failed"
+                    else
+                        linked = "player has no zone"
+                    end
+                end
+                zoneNote = string.format(" inZone %s->%s (%s)", before, inZone(), linked)
+                log("fruitdrop zone check:" .. zoneNote)
+            end
             local life = cfgNum("fruitdrop_lifetime_minutes") * 60
             if life > 0 then pcall(function() fruit:SetLifeSpan(life) end) end
             pcall(function() fruit:SetReplicates(true) end)
@@ -682,7 +703,7 @@ local function fruitDrop(steam, kind, scale, count)
         end
     end
     if made == 0 then return false, "spawn failed" end
-    return true, string.format("dropped %d %s (scale %.1f)", made, cname, scale)
+    return true, string.format("dropped %d %s (scale %.1f)%s", made, cname, scale, zoneNote)
 end
 
 
@@ -812,17 +833,51 @@ local function giveNutrients(pawn, share)
         cur[label] = v
         if v and v > top then top = v end
     end
-    local full = (top <= 1.0) and 1.0 or 100.0
-    local changed = {}
+    local full = tonumber(cfg.nutrient_full_value)
+    if full == nil then
+        -- auto: look at every online dinosaur; any value above 1 means a 0-100 scale
+        local seenTop = top
+        for _, d in ipairs(playerPawns()) do
+            local s2 = prop(d, "NutrientsStruct")
+            for _, field in pairs(KNOWN_NUTRIENT_FIELDS) do
+                local v
+                pcall(function() v = tonumber(s2[field]) end)
+                if v and v > seenTop then seenTop = v end
+            end
+        end
+        if seenTop > 1.0 then full = 100.0 elseif seenTop > 0 then full = 1.0 else full = nil end
+    end
+    if full == nil then
+        log("giveNutrients: scale unknown (every online value is 0); set nutrient_full_value")
+        return false, "nutrient scale unknown"
+    end
+    local changed, newVals = {}, {}
+    for label, field in pairs(slots) do
+        if cur[label] ~= nil then newVals[field] = math.min(full, cur[label] + full * share) end
+    end
+    -- preferred: the game's own setter with the whole struct
+    local all = { "CarbValue", "ProteinValue", "LipidValue", "LastNutrientEaten", "bMalnutrition", "BonesValue",
+        "CannibalValue", "MagyValue", "RottenFleshValue", "MushroomsValue" }
+    local whole = {}
+    for _, f in ipairs(all) do
+        local v
+        pcall(function() v = st[f] end)
+        if v ~= nil and (type(v) == "number" or type(v) == "boolean") then whole[f] = v end
+    end
+    for f, v in pairs(newVals) do whole[f] = v end
+    local viaSetter = pcall(function() pawn:SetNutrientsStruct(whole) end)
     for label, field in pairs(slots) do
         if cur[label] ~= nil then
-            local nv = math.min(full, cur[label] + full * share)
-            local ok = pcall(function() st[field] = nv end)
             local after
             pcall(function() after = tonumber(prop(pawn, "NutrientsStruct")[field]) end)
-            changed[#changed + 1] = string.format("%s %s->%s%s", label, fmt(cur[label]), fmt(after), ok and "" or " (write failed)")
+            if after == nil or math.abs(after - newVals[field]) > 1e-3 then
+                pcall(function() st[field] = newVals[field] end)
+                pcall(function() after = tonumber(prop(pawn, "NutrientsStruct")[field]) end)
+            end
+            changed[#changed + 1] = string.format("%s %s->%s", label, fmt(cur[label]), fmt(after))
         end
     end
+    changed[#changed + 1] = "full=" .. fmt(full) .. (viaSetter and " setter" or " direct")
     pcall(function() pawn:ForceNetUpdate() end)
     log("giveNutrients: " .. table.concat(changed, ", "))
     return true, table.concat(changed, ", ")
@@ -959,6 +1014,21 @@ local function handle(tokens)
         if pawn == nil then return false, err end
         local d = describeNutrients(pawn); log("nutrients " .. tostring(tokens[2]) .. ": " .. d); return true, d
     elseif verb == "chatdrop" then return chatFruitDrop(tokens[2] or "", tokens[3])
+    elseif verb == "nutrientsall" then
+        local out = {}
+        for _, d in ipairs(playerPawns()) do
+            local s2 = prop(d, "NutrientsStruct")
+            local parts = {}
+            for _, f in ipairs({ "CarbValue", "ProteinValue", "LipidValue", "BonesValue", "MushroomsValue", "bMalnutrition" }) do
+                local v
+                pcall(function() v = s2[f] end)
+                parts[#parts + 1] = f .. "=" .. fmt(v)
+            end
+            out[#out + 1] = className(d) .. " " .. table.concat(parts, " ")
+        end
+        local msg = #out > 0 and table.concat(out, " || ") or "no players"
+        log("nutrientsall: " .. msg)
+        return true, msg
     elseif verb == "cooldownreset" then
         if cooldowns == nil then loadCooldowns() end
         if tokens[2] then cooldowns[tokens[2]] = nil else cooldowns = {} end
