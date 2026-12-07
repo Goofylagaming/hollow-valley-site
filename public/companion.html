@@ -3,52 +3,273 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Hollow Valley Companion: server status, events, friends and voice in one place.">
+  <meta name="description" content="Hollow Valley Companion: server status, proximity voice, minimap, quests and friends in one place.">
+  <meta name="robots" content="noindex">
   <title>Companion | Hollow Valley</title>
-  <link rel="stylesheet" href="/assets/styles.css?v=38">
-  <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
-  <link rel="stylesheet" href="/assets/snapshot-ui.css?v=5">
-  <link rel="stylesheet" href="/assets/companion.css?v=1">
+  <link rel="stylesheet" href="/assets/companion.css?v=2">
 </head>
-<body class="hv-companion">
-  <div class="app-shell">
-    <div id="nav-slot"></div>
-    <main class="hv-companion-main">
-      <header class="hv-companion-head">
-        <p class="hv-companion-kicker">HOLLOW VALLEY · COMPANION</p>
-        <h1>Everything while you play</h1>
-        <p id="companion-signin" hidden><a href="/auth/steam">Sign in with Steam</a> to see friends and use voice.</p>
-      </header>
-      <section class="hv-companion-grid">
-        <article class="hv-companion-card" id="companion-server">
-          <h2>Server</h2>
-          <p class="hv-companion-big" id="companion-server-state">Checking…</p>
-          <p id="companion-server-detail"></p>
-        </article>
-        <article class="hv-companion-card" id="companion-events">
-          <h2>Events</h2>
-          <ul id="companion-event-list"></ul>
-          <a href="/events">All events</a>
-        </article>
-        <article class="hv-companion-card" id="companion-friends" hidden>
-          <h2>Friends online</h2>
-          <ul id="companion-friend-list"></ul>
-          <p id="companion-friend-requests"></p>
-          <a href="/friends">Friends</a>
-        </article>
-        <article class="hv-companion-card hv-companion-links">
-          <h2>Jump to</h2>
-          <a class="hv-companion-button" href="/voice" data-companion-window="voice">Proximity voice</a>
-          <a class="hv-companion-button" href="/livemap">Live map</a>
-          <a class="hv-companion-button" href="/groups/territory-wars/">Territory Wars</a>
-          <a class="hv-companion-button" href="/groups">My group</a>
-          <a class="hv-companion-button" href="/mydinos">My dinos</a>
+<body class="hvc">
+  <div class="hvc-bg" aria-hidden="true"></div>
+
+  <header class="hvc-titlebar">
+    <div class="hvc-brand">
+      <span class="hvc-mark">HV</span>
+      <b>HOLLOW VALLEY</b>
+      <small>COMPANION</small>
+      <small class="hvc-version" id="hvc-version"></small>
+    </div>
+    <div class="hvc-window" id="hvc-window" hidden>
+      <button type="button" data-window="minimize" aria-label="Minimise"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
+      <button type="button" data-window="maximize" aria-label="Maximise"><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9"/></svg></button>
+      <button type="button" data-window="close" class="close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></button>
+    </div>
+  </header>
+
+  <div class="hvc-shell">
+    <aside class="hvc-side">
+      <div class="hvc-profile">
+        <div class="hvc-avatar" id="hvc-avatar"><span id="hvc-avatar-initial">?</span><i id="hvc-presence"></i></div>
+        <div>
+          <strong id="hvc-name">Loading…</strong>
+          <small id="hvc-presence-text"></small>
+        </div>
+      </div>
+      <nav class="hvc-nav" id="hvc-nav">
+        <a href="#dashboard" data-section="dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Dashboard</a>
+        <a href="#news" data-section="news"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5"/></svg>News</a>
+        <a href="#quests" data-section="quests"><svg viewBox="0 0 24 24"><path d="M7 4h11v14a2 2 0 0 1-2 2H6"/><path d="M4 7a3 3 0 0 1 3-3v13a3 3 0 1 1-3-3z"/><path d="M11 9h4M11 13h4"/></svg>Quests</a>
+        <a href="#friends" data-section="friends"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Friends &amp; Messages<em id="hvc-friend-badge" hidden></em></a>
+        <a href="#voice" data-section="voice"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Voice<em class="dot" id="hvc-voice-dot" hidden></em></a>
+        <a href="#overlay" data-section="overlay"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Overlay</a>
+        <a href="#hotkeys" data-section="hotkeys"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Hotkeys</a>
+        <a href="#supporter" data-section="supporter"><svg viewBox="0 0 24 24"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg>Supporter</a>
+        <a href="#settings" data-section="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</a>
+      </nav>
+      <div class="hvc-side-foot">
+        <a class="hvc-ghost" href="/auth/steam?returnTo=/companion" id="hvc-signin" hidden>Sign in with Steam</a>
+        <button type="button" class="hvc-ghost" id="hvc-signout" hidden><svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Sign out</button>
+      </div>
+    </aside>
+
+    <main class="hvc-main">
+      <!-- DASHBOARD -->
+      <section class="hvc-section" id="section-dashboard">
+        <header class="hvc-head"><small>OVERVIEW</small><h1>Dashboard</h1></header>
+        <div class="hvc-dash">
+          <div class="hvc-col">
+            <article class="hvc-card hvc-game">
+              <div class="hvc-icon"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/></svg></div>
+              <div class="hvc-grow">
+                <h2 id="hvc-game-title">Checking…</h2>
+                <p id="hvc-game-detail">Looking for your dinosaur on Hollow Valley.</p>
+              </div>
+              <div class="hvc-chip" id="hvc-overlay-chip"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Overlay: <b id="hvc-overlay-chip-text">off</b></div>
+            </article>
+
+            <article class="hvc-card hvc-voice">
+              <div class="hvc-row">
+                <div class="hvc-icon" id="hvc-voice-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></div>
+                <div class="hvc-grow">
+                  <h2>Proximity Voice · <span id="hvc-voice-state" data-state="off">Off</span></h2>
+                  <p id="hvc-voice-key">Open mic (F8)</p>
+                </div>
+                <button type="button" class="hvc-square" id="hvc-voice-mute" title="Mute or unmute" disabled><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+                <button type="button" class="hvc-square" id="hvc-voice-popout" title="Voice window on top of the game"><svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/></svg></button>
+                <button type="button" class="hvc-primary" id="hvc-voice-connect">Connect</button>
+              </div>
+              <div class="hvc-meters">
+                <div><small>MIC LEVEL</small><div class="hvc-meter"><span id="hvc-mic-level"></span></div></div>
+                <div><small>INCOMING</small><div class="hvc-meter"><span id="hvc-in-level"></span></div></div>
+              </div>
+              <p class="hvc-voice-detail" id="hvc-voice-detail">Voice is off. Connect while you're on the server and nearby players can hear you.</p>
+              <a class="hvc-link" href="#voice">Voice settings →</a>
+            </article>
+
+            <div class="hvc-trio">
+              <article class="hvc-card hvc-mini">
+                <small>SERVER</small>
+                <p class="hvc-big" id="hvc-server-state" data-state="unknown">Checking…</p>
+                <p id="hvc-server-detail"></p>
+              </article>
+              <article class="hvc-card hvc-mini">
+                <small>NEXT EVENT</small>
+                <p class="hvc-strong" id="hvc-next-event">Nothing in the next 24 hours</p>
+                <p id="hvc-next-event-when"></p>
+              </article>
+              <article class="hvc-card hvc-mini">
+                <small>DAILY QUESTS</small>
+                <p class="hvc-big" id="hvc-quest-count">–</p>
+                <div class="hvc-meter thin"><span id="hvc-quest-bar"></span></div>
+              </article>
+            </div>
+          </div>
+
+          <article class="hvc-card hvc-minimap">
+            <small>MINIMAP</small>
+            <div class="hvc-map" id="hvc-map">
+              <img src="/assets/gateway-map.webp?v=1" alt="" draggable="false">
+              <span class="hvc-map-label" id="hvc-map-label">Not in game</span>
+            </div>
+            <p class="hvc-map-meta" id="hvc-map-meta"></p>
+            <a class="hvc-link" href="#overlay">Overlay settings →</a>
+          </article>
+        </div>
+      </section>
+
+      <!-- NEWS -->
+      <section class="hvc-section" id="section-news" hidden>
+        <header class="hvc-head"><small>WHAT'S NEW</small><h1>News</h1></header>
+        <div class="hvc-list" id="hvc-news-list"><p class="hvc-empty">Loading updates…</p></div>
+        <a class="hvc-link" href="/updates" target="_blank" rel="noopener">All updates on the website →</a>
+      </section>
+
+      <!-- QUESTS -->
+      <section class="hvc-section" id="section-quests" hidden>
+        <header class="hvc-head"><small>PROGRESS</small><h1>Quests</h1></header>
+        <div class="hvc-stats">
+          <div class="hvc-card"><small>COMPLETED</small><p class="hvc-big" id="hvc-quests-done">–</p></div>
+          <div class="hvc-card"><small>ACTIVE BOOST</small><p class="hvc-big" id="hvc-quests-boost">–</p></div>
+          <div class="hvc-card"><small>STREAK</small><p class="hvc-big" id="hvc-quests-streak">–</p></div>
+        </div>
+        <div class="hvc-list" id="hvc-quest-list"><p class="hvc-empty">Loading quests…</p></div>
+        <a class="hvc-link" href="/quests">Open the full quest board →</a>
+      </section>
+
+      <!-- FRIENDS -->
+      <section class="hvc-section" id="section-friends" hidden>
+        <header class="hvc-head"><small>COMMUNITY</small><h1>Friends &amp; Messages</h1></header>
+        <div class="hvc-two">
+          <article class="hvc-card">
+            <small>ONLINE NOW</small>
+            <ul class="hvc-people" id="hvc-friends-online"><li class="hvc-empty">Loading…</li></ul>
+          </article>
+          <article class="hvc-card">
+            <small>REQUESTS</small>
+            <p class="hvc-big" id="hvc-friend-requests">0</p>
+            <p>Friend requests waiting for you.</p>
+            <a class="hvc-button" href="/friends">Manage friends</a>
+            <hr>
+            <small>IN-GAME MESSAGES</small>
+            <p>Send private messages to friends in game and pick how they show up.</p>
+            <a class="hvc-button" href="/quests#messages">Open messages</a>
+          </article>
+        </div>
+        <article class="hvc-card">
+          <small>ALL FRIENDS</small>
+          <ul class="hvc-people" id="hvc-friends-all"></ul>
         </article>
       </section>
-      <p class="hv-companion-foot" id="companion-updated"></p>
+
+      <!-- VOICE -->
+      <section class="hvc-section" id="section-voice" hidden>
+        <header class="hvc-head"><small>PROXIMITY</small><h1>Voice</h1></header>
+        <article class="hvc-card hvc-voice-big">
+          <div class="hvc-row">
+            <div class="hvc-grow">
+              <h2 id="hvc-voice-label">Voice is off</h2>
+              <p id="hvc-voice-detail2">Connect while you're on the server. People near your dinosaur hear you, and voice fades out by 100 metres.</p>
+              <p class="hvc-nearby" id="hvc-voice-nearby"></p>
+            </div>
+            <button type="button" class="hvc-primary" id="hvc-voice-connect2">Connect</button>
+          </div>
+        </article>
+        <div class="hvc-two">
+          <article class="hvc-card app-only">
+            <small>HOW YOU TALK</small>
+            <label class="hvc-radio"><input type="radio" name="voice-mode" value="open"> <span><b>Open mic</b> Your mic opens when you speak. Quiet room noise is gated out. The talk key mutes and unmutes.</span></label>
+            <label class="hvc-radio"><input type="radio" name="voice-mode" value="toggle"> <span><b>Press to talk</b> You start muted. Press the talk key to talk, and press it again when you're done.</span></label>
+            <label class="hvc-check"><input type="checkbox" id="hvc-voice-auto"> Connect voice when the app starts</label>
+            <p class="hvc-note">Talk key: <kbd id="hvc-voice-key2">F8</kbd> <a href="#hotkeys">Change</a></p>
+          </article>
+          <article class="hvc-card">
+            <small>GOOD TO KNOW</small>
+            <ul class="hvc-bullets">
+              <li>Names are never shown. You only see how many people nearby can hear you.</li>
+              <li>Headphones stop the game and other players echoing back.</li>
+              <li>Volume follows positions, which update about every second.</li>
+              <li>Your microphone is used by the voice page only, never by the rest of the app.</li>
+            </ul>
+            <a class="hvc-link browser-only" href="/voice">Open voice in this browser →</a>
+          </article>
+        </div>
+      </section>
+
+      <!-- OVERLAY -->
+      <section class="hvc-section" id="section-overlay" hidden>
+        <header class="hvc-head"><small>IN GAME</small><h1>Overlay</h1></header>
+        <div class="hvc-two">
+          <article class="hvc-card app-only">
+            <div class="hvc-row">
+              <div class="hvc-grow"><h2>Minimap overlay</h2><p>A small see-through minimap that sits on top of The Isle. Run the game in windowed or borderless mode; exclusive fullscreen hides it.</p></div>
+              <button type="button" class="hvc-primary" id="hvc-overlay-toggle">Show overlay</button>
+            </div>
+            <label class="hvc-check"><input type="checkbox" id="hvc-overlay-click"> Clicks go through to the game</label>
+            <label class="hvc-field">Corner
+              <select id="hvc-overlay-corner"><option value="top-left">Top left</option><option value="top-right">Top right</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select>
+            </label>
+            <label class="hvc-field">Size <input type="range" id="hvc-overlay-size" min="220" max="480" step="10"></label>
+            <label class="hvc-field">Opacity <input type="range" id="hvc-overlay-opacity" min="0.3" max="1" step="0.05"></label>
+            <p class="hvc-note">Show or hide it from the game with <kbd id="hvc-overlay-key">Ctrl+Shift+O</kbd>.</p>
+          </article>
+          <article class="hvc-card">
+            <small>GROUP POSITIONS</small>
+            <label class="hvc-check"><input type="checkbox" id="hvc-share" disabled> Share my position with my group</label>
+            <p id="hvc-share-note">Group members show on your minimap only when you both switch this on.</p>
+            <a class="hvc-link browser-only" href="/overlay" target="_blank" rel="noopener">Open the overlay on a second screen →</a>
+          </article>
+        </div>
+      </section>
+
+      <!-- HOTKEYS -->
+      <section class="hvc-section" id="section-hotkeys" hidden>
+        <header class="hvc-head"><small>CONTROLS</small><h1>Hotkeys</h1></header>
+        <article class="hvc-card app-only">
+          <p>These work while the game has focus. Click a key, then press the new one. Function keys (F1–F24) and numpad keys work on their own; letters and numbers need Ctrl, Alt or Shift so they don't clash with the game.</p>
+          <div class="hvc-keys" id="hvc-keys">
+            <div class="hvc-key-row" data-hotkey="talk"><span><b>Talk</b><small>Mute and unmute voice</small></span><button type="button" class="hvc-keycap"></button><button type="button" class="hvc-clear">Clear</button><em></em></div>
+            <div class="hvc-key-row" data-hotkey="overlay"><span><b>Overlay</b><small>Show or hide the minimap overlay</small></span><button type="button" class="hvc-keycap"></button><button type="button" class="hvc-clear">Clear</button><em></em></div>
+            <div class="hvc-key-row" data-hotkey="voiceWindow"><span><b>Voice window</b><small>Pop the voice panel over the game</small></span><button type="button" class="hvc-keycap"></button><button type="button" class="hvc-clear">Clear</button><em></em></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- SUPPORTER -->
+      <section class="hvc-section" id="section-supporter" hidden>
+        <header class="hvc-head"><small>BACK THE VALLEY</small><h1>Supporter</h1></header>
+        <article class="hvc-card hvc-support">
+          <div class="hvc-grow">
+            <h2>Keep Hollow Valley running</h2>
+            <p>Supporters keep the Australian server online and get monthly Valley Coin, supporter skins and perks. Every tier helps pay for the box the valley runs on.</p>
+          </div>
+          <a class="hvc-primary" href="/supporter">See supporter tiers</a>
+        </article>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="hvc-section" id="section-settings" hidden>
+        <header class="hvc-head"><small>APP</small><h1>Settings</h1></header>
+        <article class="hvc-card app-only">
+          <label class="hvc-check"><input type="checkbox" id="hvc-set-tray"> Closing the window keeps the app in the tray</label>
+          <label class="hvc-check"><input type="checkbox" id="hvc-set-login"> Start with Windows</label>
+          <label class="hvc-check"><input type="checkbox" id="hvc-set-alerts"> Desktop alerts (server down or back, events, friends, friend requests)</label>
+        </article>
+        <article class="hvc-card">
+          <small>ACCOUNT</small>
+          <p id="hvc-account-line">Not signed in.</p>
+          <div class="hvc-row-gap">
+            <a class="hvc-button" href="/profile">Profile</a>
+            <a class="hvc-button" href="/mydinos">My dinosaurs</a>
+            <a class="hvc-button" href="/livemap">Live map</a>
+          </div>
+        </article>
+        <p class="hvc-foot" id="hvc-updated"></p>
+      </section>
+
+      <p class="hvc-browser-note browser-only">You're viewing the companion in a browser. Voice controls, the game overlay and hotkeys work in the Windows app.</p>
     </main>
   </div>
+
   <script src="/assets/common.js?v=2026112001"></script>
-  <script src="/assets/companion.js?v=1"></script>
+  <script src="/assets/companion.js?v=2"></script>
 </body>
 </html>
