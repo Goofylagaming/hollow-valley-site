@@ -25,6 +25,25 @@ const run = (fn) => (req, res) => {
       });
   }
 };
+// Nesting leaderboard (roadmap #54): hatchlings with a recorded parent whose
+// life started inside [from, to), counted for each parent's player.
+router.get(
+  "/nesting",
+  requireWebsiteToken,
+  run((req, s) => {
+    const from = Number(req.query.from);
+    const to = Number(req.query.to);
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || to <= from || to - from > 32 * 86400000)
+      throw Object.assign(new Error("Invalid period"), { status: 400 });
+    const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 20));
+    legacy.reconcile();
+    const rows = s.db.prepare(`SELECT p.steam_id AS steamId, MAX(p.name) AS name, COUNT(DISTINCT c.id) AS hatchlings
+      FROM vl_parents vp JOIN vl_lives c ON c.id = vp.child JOIN vl_lives p ON p.id = vp.parent
+      WHERE c.started_at >= ? AND c.started_at < ? AND c.steam_id != p.steam_id
+      GROUP BY p.steam_id ORDER BY hatchlings DESC, MIN(c.started_at) ASC LIMIT ?`).all(from, to, limit);
+    return { from, to, rows: rows.map((r) => ({ steamId: String(r.steamId), name: String(r.name), hatchlings: Number(r.hatchlings) })) };
+  }),
+);
 router.get(
   "/overview",
   requireWebsiteToken,

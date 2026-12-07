@@ -38,12 +38,12 @@ test("/merch serves the merch page instead of the homepage", async (t) => {
   assert.match(html, /From US\$35/);
   assert.match(html, /products\/hollow-valley-death-squad-singlet/);
   assert.doesNotMatch(html, new RegExp(HIDDEN_CHROMIE_PRODUCT));
-  assert.doesNotMatch(html, /Find your next adventure/);
+  assert.doesNotMatch(html, /Around the Valley/);
 
   const unknown = await fetch(base + "/not-a-merch-page");
   assert.equal(unknown.status, 200);
   const home = await unknown.text();
-  assert.match(home, /Find your next adventure/);
+  assert.match(home, /Around the Valley/);
   assert.doesNotMatch(home, /Already ordered by the Death Squad/);
 });
 
@@ -55,11 +55,11 @@ test("merch stays in the nav and homepage hub, and Chromie has no shop link or p
   const server = read("server/index.js");
 
   assert.match(server, /"reports", "merch"/);
-  assert.ok(nav.indexOf('href="/supporter">SUPPORTER') < nav.indexOf('href="/merch">MERCH'));
-  assert.ok(nav.indexOf('href="/merch">MERCH') < nav.indexOf('id="help-nav-group"'));
+  assert.ok(nav.indexOf('>Supporter</a>') < nav.indexOf('href="/merch">Merch</a>'));
+  assert.ok(nav.indexOf('href="/merch">Merch</a>') < nav.indexOf('id="help-nav-group"'));
   assert.doesNotMatch(nav, /marketplace[\s\S]{0,80}merch|merch[\s\S]{0,40}Marketplace/i);
 
-  const community = home.slice(home.indexOf('class="home-hub-community"'), home.indexOf('class="home-hub-updates"'));
+  const community = home.slice(home.indexOf('class="home-hub-community'), home.indexOf('class="home-hub-updates'));
   assert.match(community, /href="\/merch"/);
   assert.match(community, /<b>Merch<\/b>/);
   assert.match(common, /\/partials\/nav\.html\?v=liveplayers1/);

@@ -14,7 +14,7 @@ test("Hollow Valley primary navigation exposes the Primalbound browser game for 
   assert.match(anchor, /target="_blank"/);
   assert.match(anchor, /rel="[^"]*noopener[^"]*"/);
   assert.match(anchor, /rel="[^"]*noreferrer[^"]*"/);
-  assert.match(anchor, /PRIMALBOUND/);
+  assert.match(anchor, /Primalbound/i);
   assert.doesNotMatch(anchor, /hidden|admin-only|onclick/i);
   assert.ok(nav.indexOf('id="primalbound-nav-link"') < nav.indexOf('id="admin-nav-group"'), "Game link should be outside admin-only controls");
 });

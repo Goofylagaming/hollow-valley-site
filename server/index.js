@@ -9,6 +9,7 @@ const { db } = require("./db");
 const { SqliteSessionStore } = require("./sessionStore");
 const { requireAdmin } = require("./middleware/requireAuth");
 const { isFinanceOwner, requireFinanceOwner } = require("./middleware/requireFinanceOwner");
+const consoleAccess = require("./services/consoleAccess");
 const { isAuthorized: isTerritoryAdmin, requireTerritoryAdmin } = require("./middleware/requireTerritoryAdmin");
 const { skinShareCodeRedaction } = require("./middleware/skinShareCodeRedaction");
 const { getSkinStudioSafety, startSkinSharePolicySync } = require("./middleware/skinStudioSafety");
@@ -351,6 +352,16 @@ function createApp() {
   app.use("/api/daily-bonus", dailyBonusRouter);
   app.use("/api/bodydrop", bodydropRouter);
   app.use("/api/self-slay", selfSlayRouter);
+  app.use("/api/dino-care", require("./routes/dinoCare"));
+  app.use("/api/streamers", require("./routes/streamers"));
+  app.use("/api/live-feed", require("./routes/liveFeed").createRouter());
+  app.use("/api/loot-drops", require("./routes/lootDrops"));
+  app.use("/api/nesting-leaderboard", require("./routes/nestingLeaderboard"));
+  app.use("/api/pack-check", require("./routes/packCheck").router);
+  app.use("/api/viewer-rewards", require("./routes/viewerRewards"));
+  app.use("/api/staff-applications", require("./routes/staffApplications"));
+  app.use("/api/dino-guides", require("./routes/dinoGuides"));
+  app.use("/api/overlay", require("./routes/overlay"));
   app.use("/api/teleport", teleportRouter);
   app.use("/api/private-messages", privateMessagesRouter);
   app.use("/api/auctions", auctionsRouter);
@@ -404,6 +415,8 @@ function createApp() {
   app.use("/api/admin/finance", requireFinanceOwner, adminFinanceRouter);
   // Owner-only UI; agent uses a separate bearer-authenticated outbound HTTPS channel.
   app.use("/api/admin/server-management", requireFinanceOwner, ownerServerManagementRouter);
+  // Bans, strikes and the staff team (#36, #37). Owner always; staff only when CONSOLE_STAFF_ENABLED=1.
+  app.use("/api/console", consoleAccess.requireConsole(), require("./routes/consoleTeam"));
   app.use("/api/binarylane-management", binaryLaneManagementRouter);
   app.use("/api/hvs-desktop-readonly", desktopReadOnlyManagementRouter);
   app.use("/api/admin-bodydrop-reset", adminBodyDropResetRouter);
@@ -412,7 +425,7 @@ function createApp() {
   app.use("/api/dinostorage", legacyDirectGameApiRetired);
   app.all(["/api/park", "/api/playerdata", "/api/redeem", "/api/parked", "/api/admin"], legacyDirectGameApiRetired);
 
-  const PAGE_ROUTES = ["death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "voice", "reports", "merch"];
+  const PAGE_ROUTES = ["live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch", "death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery"];
   // Player companion page (#30): hidden until COMPANION_ENABLED=1.
   app.get("/companion", (req, res, next) => {
     if (process.env.COMPANION_ENABLED !== "1") return next();
@@ -437,8 +450,23 @@ function createApp() {
     res.sendFile(path.join(__dirname, "pages", "adminServerManagement.html"));
   });
   // Owner console: one place for every admin tool. Same owner-only gate as finance.
-  app.get(["/console", "/console/"], requireFinanceOwner, (_req, res) => {
+  app.get(["/console", "/console/"], consoleAccess.requireConsole(), (_req, res) => {
     res.sendFile(path.join(__dirname, "pages", "console.html"));
+  });
+  app.get(["/console/bans", "/console/bans/"], consoleAccess.requireConsole("players.view"), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleBans.html"));
+  });
+  app.get(["/console/backups", "/console/backups/"], consoleAccess.requireConsole("backups.manage"), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleBackups.html"));
+  });
+  app.get(["/console/community", "/console/community/"], consoleAccess.requireConsole(), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleCommunity.html"));
+  });
+  app.get(["/console/streamers", "/console/streamers/"], consoleAccess.requireConsole("streamers.manage"), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleStreamers.html"));
+  });
+  app.get(["/console/staff", "/console/staff/"], consoleAccess.requireConsole(), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleStaff.html"));
   });
 
   const ADMIN_PAGE_ROUTES = {
@@ -519,6 +547,37 @@ function startServer() {
     server.once("close", () => { if (subscriberCommunityTimer) clearInterval(subscriberCommunityTimer); });
     server.once("close", () => { if (membershipDiscordTimer) clearInterval(membershipDiscordTimer); });
     const subscriberFundingTimer = require("./services/subscriberFunding").getDefaultService().start();
+    const banTimer = require("./services/playerBans").start({
+      getOnline: () => serverStatusService.getState().players,
+      queueKick: require("./services/serverManagement").queueSystemKick,
+    });
+    server.once("close", () => { if (banTimer) clearInterval(banTimer); });
+    const streamerTimer = require("./services/streamers").start({
+      credit: (args) => require("./services/automationWebsiteClient").creditStreamerReward(args),
+    });
+    server.once("close", () => { if (streamerTimer) clearInterval(streamerTimer); });
+    const rewardCredit = (args) => require("./services/automationWebsiteClient").creditReward(args);
+    const systemAnnounce = (message) => {
+      try { require("./services/serverManagement").queueConsoleAction({ action: "announce", params: { message }, system: true }); }
+      catch (error) { console.warn("[announce]", error.message); }
+    };
+    const lootTimer = require("./services/lootDrops").start({ credit: rewardCredit, announce: systemAnnounce });
+    server.once("close", () => { if (lootTimer) clearInterval(lootTimer); });
+    const queueSkipTimer = require("./services/supporterQueueSkip").start({
+      queue: (job) => require("./services/serverManagement").queueConsoleAction(job),
+    });
+    server.once("close", () => { if (queueSkipTimer) clearInterval(queueSkipTimer); });
+    const nestingTimer = require("./services/nestingLeaderboard").start({
+      client: require("./services/automationWebsiteClient"), credit: rewardCredit,
+    });
+    server.once("close", () => { if (nestingTimer) clearInterval(nestingTimer); });
+    const viewerTimer = require("./services/viewerRewards").start({ credit: rewardCredit });
+    server.once("close", () => { if (viewerTimer) clearInterval(viewerTimer); });
+    const alertTimer = require("./services/serverAlerts").start({
+      getHealth: () => require("./services/serverManagement").heartbeat(),
+      getStatus: () => serverStatusService.getState(),
+    });
+    server.once("close", () => { if (alertTimer) clearInterval(alertTimer); });
     const bountyGroupTimer = require("./services/bountyGroupSync").start();
     server.once("close", () => { if (bountyGroupTimer) clearInterval(bountyGroupTimer); });
     server.once("close", () => { if (subscriberFundingTimer) clearInterval(subscriberFundingTimer); });

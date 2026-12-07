@@ -91,7 +91,7 @@ main.arcade.arcade-lobby {
 .arcade-kicker {
   margin: 0;
   color: #d8a928;
-  font: 600 11px Oswald, sans-serif;
+  font: 600 13px Oswald, sans-serif;
   letter-spacing: .16em;
   text-transform: uppercase;
 }
@@ -112,7 +112,7 @@ main.arcade.arcade-lobby {
 .arcade-stat small, .arcade-xp-label small {
   display: block;
   color: #a08b76;
-  font: 600 10px Oswald, sans-serif;
+  font: 600 12px Oswald, sans-serif;
   letter-spacing: .12em;
   text-transform: uppercase;
 }
@@ -168,7 +168,7 @@ html.arcade-rail-collapsed #arcade-rail { display: none; }
 .arcade-rail-panel h2 {
   margin: 8px 4px;
   color: #d8a928;
-  font: 600 11px Oswald, sans-serif;
+  font: 600 13px Oswald, sans-serif;
   letter-spacing: .16em;
   text-transform: uppercase;
 }
@@ -215,7 +215,7 @@ html.arcade-rail-collapsed #arcade-rail { display: none; }
   display: block;
   overflow: hidden;
   color: #a08b76;
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -254,7 +254,7 @@ html.arcade-rail-collapsed #arcade-rail { display: none; }
   padding: 12px 14px;
   list-style: none;
 }
-#arcade-recent-list li { color: #d5e0cc; font-size: 13px; white-space: nowrap; }
+#arcade-recent-list li { color: #d5e0cc; font-size: 14px; white-space: nowrap; }
 #arcade-recent-list li + li::before { margin-right: 22px; color: #d8a928; content: "·"; }
 .arcade-podium {
   display: flex;

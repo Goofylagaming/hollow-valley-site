@@ -191,6 +191,20 @@ function requestSelfSlay({ steamId, supporter = false }) {
   });
 }
 
+// Dino Care (#32): heal or unstuck the player's own dinosaur for Valley Coin.
+function getDinoCareState(steamId) {
+  return call(`/dino-care/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+function requestDinoCare({ steamId, service }) {
+  if (!['heal', 'unstuck'].includes(service)) throw new Error('Choose heal or unstuck.');
+  return call('/dino-care', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), service },
+    timeoutMs: 15000,
+  });
+}
+
 // Supporter tiers are only ever read from the signed-in account by the
 // website routes; anything else is dropped here.
 function tierQuery(supporterTier, joiner = '?') {
@@ -417,6 +431,15 @@ function getPublicKillFeed({ limit = 12 } = {}) {
   return call(`/kill-feed?limit=${safeLimit}`);
 }
 
+function getNestingLeaderboard({ from, to, limit = 20 }) {
+  return call(`/legacy/nesting?from=${Number(from)}&to=${Number(to)}&limit=${Number(limit) || 20}`);
+}
+
+function getGlobalChat({ limit = 50 } = {}) {
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
+  return call(`/chat/global?limit=${safeLimit}`);
+}
+
 function getStaffKillFeed({ limit = 20 } = {}) {
   const safeLimit = Math.max(1, Math.min(20, Number(limit) || 20));
   return callAdmin(`/combat/kills?limit=${safeLimit}`);
@@ -499,6 +522,19 @@ function adminCreditWallet({ steamId, amount }) {
   return call('/admin-wallet/credit', {
     method: 'POST',
     body: { steamId: validateSteamId(steamId), amount: credit },
+  });
+}
+
+// Streamer rewards (#47): a credit with a stable key, paid at most once per key.
+// One-time website rewards. The key prefix names the reward type, and the
+// wallet pays each key once, so retries are safe.
+function creditReward({ steamId, amount, rewardKey }) {
+  const credit = Number(amount);
+  if (!Number.isSafeInteger(credit) || credit <= 0 || credit > 100000) throw new Error('Reward must be 1 to 100,000 coins');
+  if (!/^(streamer|viewer|nesting|loot):[\w:-]{8,100}$/.test(String(rewardKey || ''))) throw new Error('Invalid reward key');
+  return call('/admin-wallet/credit', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), amount: credit, rewardKey },
   });
 }
 
@@ -1156,6 +1192,12 @@ module.exports = {
   slayAdminPlayer,
   getSelfSlayState,
   requestSelfSlay,
+  getDinoCareState,
+  creditStreamerReward: creditReward,
+  creditReward,
+  getGlobalChat,
+  getNestingLeaderboard,
+  requestDinoCare,
   getTeleportState,
   requestTeleport,
   listAuctions,

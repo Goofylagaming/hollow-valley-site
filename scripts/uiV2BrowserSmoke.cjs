@@ -83,10 +83,10 @@ async function checkPage(browser, origin, route, size, name, opts = {}) {
     }
 
     if (route === "/") {
-      assert.equal(await page.locator("#home-roadmap-stages > .roadmap-stage").count(), 6,
+      assert.equal(await page.locator("#home-roadmap-stages > .roadmap-stage").count(), 12,
         "Homepage must preserve all roadmap stages");
-      assert.equal(await page.locator(".roadmap-feature").count(), 31,
-        "Homepage must retain all 31 community roadmap features");
+      assert.equal(await page.locator(".roadmap-feature").count(), 59,
+        "Homepage must retain all 59 community roadmap features");
       assert.ok(await page.locator("#roadmap-suggestion-form").count(),
         "The roadmap suggestion form must remain reachable");
     }
@@ -98,9 +98,9 @@ async function checkPage(browser, origin, route, size, name, opts = {}) {
         "Desktop My Stuff dropdown must open");
       assert.equal(await page.locator('#my-stuff-submenu a[href="/dinostorage/"]').isVisible(), true,
         "Dino Storage must be visible in the desktop submenu");
-      // The intro panel now contains shortcut links. Click its heading so the
-      // outside-click check does not follow one of those links off the homepage.
-      await page.locator("#home-hub-intro-heading").click();
+      // Click a non-link "why" tile below the open menu so the outside-click
+      // check does not follow a link off the homepage.
+      await page.locator(".hv-why-grid li").last().click();
       assert.equal(await myStuff.getAttribute("aria-expanded"), "false",
         "Clicking outside desktop dropdown must close it");
     }
@@ -110,7 +110,12 @@ async function checkPage(browser, origin, route, size, name, opts = {}) {
       assert.equal(await menu.isVisible(), true, name + " mobile navigation toggle hidden");
       await menu.click();
       assert.equal(await page.locator(".main-nav").evaluate((el) => el.classList.contains("open")), true, name + " mobile nav not opened");
+      // UI 2027: Wallet lives in the My Valley group of the mobile drawer.
+      const myValley = page.locator("#my-stuff-nav-group > button");
+      await myValley.click();
       assert.equal(await page.locator('.main-nav a[href="/wallet"]').isVisible(), true, name + " Wallet hidden in mobile menu");
+      await page.keyboard.press("Escape");
+      assert.equal(await myValley.getAttribute("aria-expanded"), "false", name + " Escape must close My Valley");
       if (route === "/") {
         const communityButton = page.locator("#community-nav-group > button");
         await communityButton.click();
