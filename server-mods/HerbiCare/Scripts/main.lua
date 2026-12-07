@@ -1,0 +1,710 @@
+-- HerbiCare v001
+-- Herbivore quality-of-life for Hollow Valley (The Isle: Evrima, UE4SS 3.x Lua).
+--
+-- Three parts, all controlled from Saved/config.txt:
+--   1. Probe (read-only): logs plant / fruit / migration-zone values and which
+--      nutrient functions fire, so the boost can be tuned from real numbers.
+--   2. Plant boost (OFF by default): multiplies ATIEdiblePlant.NutrientMultiplier
+--      (and optionally the plant food values) on every plant on the map.
+--   3. Fruit drops (experimental): spawns a bigger fruit next to a player,
+--      the herbivore version of a body drop.
+--
+-- Commands: one per line in Saved/commands.txt (consumed every 2 s), or the
+-- usual Saved/inbox.ndjson records ({"id":..,"steam":..,"args":[...]}).
+--   probe                         run the probe now
+--   status                        log current settings and counters
+--   reload                        re-read config.txt (boost applies/restores)
+--   boost on|off                  switch the plant boost (not saved to config)
+--   fruitdrop <steam64> [kind] [scale] [count]
+--   fruitkinds                    log the fruit classes seen on the map
+
+local MOD_NAME    = "HerbiCare"
+local MOD_VERSION = "v001"
+
+local function resolveModRoot()
+    local source = debug.getinfo(1, "S").source or ""
+    if source:sub(1, 1) == "@" then source = source:sub(2) end
+    source = source:gsub("\\", "/")
+    return source:match("^(.*)/Scripts/[^/]+$")
+end
+
+local MOD_ROOT     = assert(resolveModRoot(), "HerbiCare cannot resolve its Scripts directory")
+local MODS_ROOT    = MOD_ROOT:match("^(.*)/[^/]+$")
+local SAVED_DIR    = MOD_ROOT .. "/Saved"
+local CONFIG_PATH  = SAVED_DIR .. "/config.txt"
+local COMMANDS     = SAVED_DIR .. "/commands.txt"
+local INBOX_PATH   = SAVED_DIR .. "/inbox.ndjson"
+local PROBE_DIR    = SAVED_DIR .. "/probes"
+local RESULTS_FILE = MODS_ROOT and (MODS_ROOT .. "/CommandBridge/Saved/results.ndjson") or nil
+local RELOAD_FLAG  = SAVED_DIR .. "/reload.flag"
+
+local function log(msg)
+    print(string.format("[%s] %s\n", MOD_NAME, tostring(msg)))
+end
+
+---------------------------------------------------------------------------
+-- small file helpers
+---------------------------------------------------------------------------
+local function fileExists(path)
+    local f = io.open(path, "rb")
+    if f == nil then return false end
+    f:close()
+    return true
+end
+
+local function readAll(path)
+    local f = io.open(path, "rb")
+    if f == nil then return nil end
+    local body = f:read("*a")
+    f:close()
+    return body
+end
+
+local function appendLine(path, line)
+    local f = io.open(path, "ab")
+    if f == nil then return false end
+    f:write(line .. "\n")
+    f:close()
+    return true
+end
+
+local function ensureDir(path)
+    os.execute('mkdir "' .. path:gsub("/", "\\") .. '" 2>nul')
+end
+
+local function takeFile(path)
+    -- rename first so a writer appending at the same moment is not lost
+    if not fileExists(path) then return nil end
+    local stash = path .. ".processing"
+    if not fileExists(stash) then
+        if not os.rename(path, stash) then return nil end
+    end
+    local body = readAll(stash)
+    os.remove(stash)
+    return body
+end
+
+local function jsonEscape(s)
+    s = tostring(s or "")
+    return (s:gsub("\\", "\\\\"):gsub('"', '\\"'):gsub("\n", "\\n"):gsub("\r", "\\r"):gsub("\t", "\\t"))
+end
+
+local function jsonReadString(body, key)
+    return string.match(body or "", '"' .. key .. '"%s*:%s*"([^"]*)"')
+end
+
+---------------------------------------------------------------------------
+-- config
+---------------------------------------------------------------------------
+local DEFAULTS = {
+    probe_on_boot                 = "true",  -- run one probe ~2 min after boot
+    probe_hooks                   = "true",  -- log nutrient function calls (read-only)
+    probe_hook_minutes            = "30",    -- hooks stop logging after this
+    probe_hook_log_limit          = "400",   -- max hook lines per boot
+    boost_enabled                 = "false", -- plant boost master switch
+    plant_nutrient_multiplier     = "1.5",   -- x NutrientMultiplier on every plant
+    plant_food_value_multiplier   = "1.0",   -- x FoodValueCarb/Protein/Lipid on every plant
+    plant_force_can_give_nutrients= "false", -- set bCanGiveNutrients=true on every plant
+    zone_spawn_multiplier         = "1.0",   -- x MigrationSpawnMultiplier on migration zones
+    zone_respawn_time_multiplier  = "1.0",   -- x FoodRespawnTimeMultiplier (lower = faster)
+    boost_batch_size              = "400",   -- plants touched per 2 s tick
+    fruitdrop_enabled             = "true",
+    fruitdrop_default_scale       = "2.5",
+    fruitdrop_max_scale           = "4.0",
+    fruitdrop_food_multiplier     = "3.0",   -- x food values on dropped fruit
+    fruitdrop_max_count           = "5",
+}
+
+local cfg = {}
+
+local function cfgBool(k) return tostring(cfg[k]):lower() == "true" end
+local function cfgNum(k)  return tonumber(cfg[k]) or tonumber(DEFAULTS[k]) or 0 end
+
+local function writeDefaultConfig()
+    local keys = {}
+    for k in pairs(DEFAULTS) do keys[#keys + 1] = k end
+    table.sort(keys)
+    local f = io.open(CONFIG_PATH, "wb")
+    if f == nil then return end
+    f:write("# HerbiCare settings. Edit, then put the word reload in commands.txt.\n")
+    for _, k in ipairs(keys) do f:write(k .. "=" .. DEFAULTS[k] .. "\n") end
+    f:close()
+end
+
+local function loadConfig()
+    for k, v in pairs(DEFAULTS) do cfg[k] = v end
+    if not fileExists(CONFIG_PATH) then writeDefaultConfig() end
+    local body = readAll(CONFIG_PATH) or ""
+    for line in body:gmatch("[^\r\n]+") do
+        local k, v = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
+        if k and v and not line:match("^%s*#") then cfg[k] = v end
+    end
+    -- safety clamps
+    cfg.plant_nutrient_multiplier   = tostring(math.max(0.1, math.min(5, cfgNum("plant_nutrient_multiplier"))))
+    cfg.plant_food_value_multiplier = tostring(math.max(0.1, math.min(5, cfgNum("plant_food_value_multiplier"))))
+    cfg.zone_spawn_multiplier       = tostring(math.max(0.1, math.min(5, cfgNum("zone_spawn_multiplier"))))
+    cfg.zone_respawn_time_multiplier= tostring(math.max(0.1, math.min(5, cfgNum("zone_respawn_time_multiplier"))))
+end
+
+---------------------------------------------------------------------------
+-- UE helpers
+---------------------------------------------------------------------------
+local function valid(obj)
+    if obj == nil then return false end
+    local ok, v = pcall(function() return obj:IsValid() end)
+    return ok and v == true
+end
+
+local function findAll(name)
+    local ok, list = pcall(function() return FindAllOf(name) end)
+    if ok and type(list) == "table" then return list end
+    return {}
+end
+
+local function prop(obj, name)
+    local ok, v = pcall(function() return obj[name] end)
+    if not ok then return nil end
+    return v
+end
+
+local function setProp(obj, name, value)
+    return pcall(function() obj[name] = value end)
+end
+
+local function fmt(v)
+    if v == nil then return "nil" end
+    local t = type(v)
+    if t == "number" then return string.format("%.4g", v) end
+    if t == "boolean" or t == "string" then return tostring(v) end
+    local ok, s = pcall(function() return v:GetFullName() end)
+    if ok and s then return s end
+    ok, s = pcall(function() return v:ToString() end)
+    if ok and s then return s end
+    return tostring(v)
+end
+
+local function className(obj)
+    local ok, n = pcall(function() return obj:GetClass():GetFName():ToString() end)
+    if ok and n then return n end
+    return "?"
+end
+
+local function classFullName(obj)
+    local ok, n = pcall(function() return obj:GetClass():GetFullName() end)
+    if ok and n then return n end
+    return "?"
+end
+
+local function addrOf(obj)
+    local ok, a = pcall(function() return obj:GetAddress() end)
+    if ok then return a end
+    return nil
+end
+
+local function location(actor)
+    local ok, loc = pcall(function() return actor:K2_GetActorLocation() end)
+    if ok and loc then return { X = loc.X, Y = loc.Y, Z = loc.Z } end
+    return nil
+end
+
+local function dist2(a, b)
+    local dx, dy, dz = a.X - b.X, a.Y - b.Y, a.Z - b.Z
+    return dx * dx + dy * dy + dz * dz
+end
+
+local function findGameMode()
+    for _, name in ipairs({ "BP_SurvivalGameMode_C", "TISurvivalGameMode", "TIGameModeBase", "GameModeBase" }) do
+        local gm
+        pcall(function() gm = FindFirstOf(name) end)
+        if valid(gm) then return gm end
+    end
+    return nil
+end
+
+local function playerPawns()
+    local out = {}
+    for _, d in ipairs(findAll("TIDinosaurBase")) do
+        if valid(d) then
+            local ctrl = prop(d, "Controller")
+            if valid(ctrl) and className(ctrl):find("PlayerController") then
+                out[#out + 1] = d
+            end
+        end
+    end
+    return out
+end
+
+local function pawnForSteam(steam)
+    local gm = findGameMode()
+    if gm == nil then return nil, "no game mode" end
+    local ctrl
+    pcall(function() ctrl = gm:GetControllerBySteamId(steam) end)
+    if not valid(ctrl) then return nil, "player not found or not online" end
+    local pawn
+    pcall(function() pawn = ctrl:K2_GetPawn() end)
+    if not valid(pawn) then return nil, "player has no pawn" end
+    return pawn, nil
+end
+
+---------------------------------------------------------------------------
+-- 1. Probe
+---------------------------------------------------------------------------
+local PLANT_PROPS = {
+    "NutrientMultiplier", "bCanGiveNutrients", "bCanBeEaten", "bIsJuvenileOnly", "MigrationPlant",
+    "FoodValueCarb", "FoodValueProtein", "FoodValueLipid",
+    "CarbProportion", "ProteinProportion", "LipidProportion",
+    "RootsCarbProportion", "RootsProteinProportion", "RootsLipidProportion",
+    "bHasRoots", "bWasConsumed", "bIsTreeType", "bIsStaticSpawner",
+    "MinAmountOfFruits", "MaxAmountOfFruits", "FruitBaseToSpawn", "Spawner",
+}
+local FRUIT_PROPS = {
+    "FoodIntakeMultiplier", "FoodValue", "MaxFoodValue", "NutrientMultiplier",
+    "FoodValueCarb", "FoodValueProtein", "FoodValueLipid",
+    "CarbProportion", "ProteinProportion", "LipidProportion", "bRemovedHusk", "bOpened",
+}
+local ZONE_PROPS = {
+    "ZoneDebugLabel", "bShouldUseMigration", "bShouldZoneSpawnPlants", "bEligibleForSpeciesMigration",
+    "bEligibleForPlayerMigration", "bJuvenilesZone", "AssignedHerbivore", "MigrationSpawnMultiplier",
+    "FoodRespawnTimeMultiplier", "AmountToBeSpawned", "BaseAmountToBeSpawned", "MinimumZoneAmountToBeSpawned",
+    "bBecameMassMigration", "bStayActive", "bMigrateHere", "NumberOfActivations", "EdiblePlantClassToSpawn",
+}
+local MANAGER_PROPS = {
+    "TimeBetweenMigrationChecks", "SpeciesMigrationDefaultDuration", "SpeciesMigrationDefaultRestDuration",
+    "SpeciesMigrationMaxDuration", "TimeToCheckForMassMigration", "TimeToWaitToDisableMassMigration",
+    "TimeToWaitWithNoMigrations", "bMigrationSystemEnabled", "bMigrationsEnabled", "bShouldHaveMassMigration",
+    "MasterMigrationZone", "LastSetMassMigrationZone",
+}
+local DINO_PROPS = {
+    "PlayerMigrationZone", "PreviousPlayerMigrationZone", "LastNutrientEaten", "bMalnutrition",
+    "NutrientsStruct", "FoodValue", "MaxFoodValue", "bGroupMigrationQualified", "bGroupMigrationOnCooldown",
+}
+
+local function dumpProps(lines, prefix, obj, props)
+    local parts = {}
+    for _, p in ipairs(props) do
+        local v = prop(obj, p)
+        if v ~= nil then parts[#parts + 1] = p .. "=" .. fmt(v) end
+    end
+    lines[#lines + 1] = prefix .. table.concat(parts, " ")
+end
+
+local function runProbe(reason)
+    ensureDir(PROBE_DIR)
+    local lines = {}
+    local function add(s) lines[#lines + 1] = s end
+    add(string.format("HerbiCare %s probe | %s | reason=%s | boost=%s", MOD_VERSION, os.date("!%Y-%m-%dT%H:%M:%SZ"),
+        tostring(reason), tostring(cfgBool("boost_enabled"))))
+
+    -- plants: counts per class, NutrientMultiplier histogram, 3 samples per class
+    local plants = findAll("TIEdiblePlant")
+    add(string.format("PLANTS total=%d", #plants))
+    local perClass, samples, hist, migr = {}, {}, {}, { yes = 0, no = 0 }
+    for _, p in ipairs(plants) do
+        if valid(p) then
+            local cn = className(p)
+            perClass[cn] = (perClass[cn] or 0) + 1
+            local nm = prop(p, "NutrientMultiplier")
+            local key = cn .. " NM=" .. fmt(nm)
+            hist[key] = (hist[key] or 0) + 1
+            if prop(p, "MigrationPlant") == true then migr.yes = migr.yes + 1 else migr.no = migr.no + 1 end
+            samples[cn] = samples[cn] or {}
+            if #samples[cn] < 3 then samples[cn][#samples[cn] + 1] = p end
+        end
+    end
+    add(string.format("PLANTS MigrationPlant=true:%d false:%d", migr.yes, migr.no))
+    for cn, n in pairs(perClass) do add(string.format("PLANT CLASS %s count=%d", cn, n)) end
+    for k, n in pairs(hist) do add(string.format("PLANT HIST %s count=%d", k, n)) end
+    for cn, list in pairs(samples) do
+        for i, p in ipairs(list) do
+            add(string.format("PLANT SAMPLE %s #%d class=%s", cn, i, classFullName(p)))
+            dumpProps(lines, "   ", p, PLANT_PROPS)
+            local ok, fv = pcall(function() return p:GetFoodValue() end)
+            add("   GetFoodValue()=" .. (ok and fmt(fv) or ("ERR " .. tostring(fv))))
+        end
+    end
+
+    -- fruit
+    local fruit = findAll("TIFruitBase")
+    add(string.format("FRUIT total=%d", #fruit))
+    local fSeen = {}
+    for _, f in ipairs(fruit) do
+        if valid(f) then
+            local cn = className(f)
+            fSeen[cn] = (fSeen[cn] or 0) + 1
+            if fSeen[cn] <= 2 then
+                add(string.format("FRUIT SAMPLE %s class=%s", cn, classFullName(f)))
+                dumpProps(lines, "   ", f, FRUIT_PROPS)
+            end
+        end
+    end
+    for cn, n in pairs(fSeen) do add(string.format("FRUIT CLASS %s count=%d", cn, n)) end
+
+    -- migration zones / spawners
+    local zones = findAll("TIEdibleSpawner")
+    add(string.format("ZONES total=%d", #zones))
+    for i, z in ipairs(zones) do
+        if valid(z) and i <= 60 then
+            dumpProps(lines, string.format("ZONE #%d %s ", i, className(z)), z, ZONE_PROPS)
+            local ok, act = pcall(function() return z:GetIsMigrationActive() end)
+            if ok then add("   GetIsMigrationActive()=" .. fmt(act)) end
+        end
+    end
+    for _, m in ipairs(findAll("TIMigrationManager")) do
+        if valid(m) then dumpProps(lines, "MANAGER " .. className(m) .. " ", m, MANAGER_PROPS) end
+    end
+
+    -- online players: zone + is nearest plant "in my migration"
+    local pawns = playerPawns()
+    add(string.format("PLAYERS online pawns=%d", #pawns))
+    for _, d in ipairs(pawns) do
+        local loc = location(d)
+        dumpProps(lines, "PLAYER " .. className(d) .. " ", d, DINO_PROPS)
+        if loc then
+            local best, bestD
+            for _, p in ipairs(plants) do
+                local pl = valid(p) and location(p)
+                if pl then
+                    local dd = dist2(loc, pl)
+                    if bestD == nil or dd < bestD then best, bestD = p, dd end
+                end
+            end
+            if best then
+                add(string.format("   nearest plant %s at %.0f m, NM=%s MigrationPlant=%s", className(best),
+                    math.sqrt(bestD) / 100, fmt(prop(best, "NutrientMultiplier")), fmt(prop(best, "MigrationPlant"))))
+                local ok, r = pcall(function() return d:IsPlantInMyActiveMigration(best) end)
+                add("   IsPlantInMyActiveMigration(nearest)=" .. (ok and fmt(r) or ("ERR " .. tostring(r))))
+                local ok2, r2 = pcall(function() return d:IsMyActiveMigrationZone(prop(best, "Spawner")) end)
+                add("   IsMyActiveMigrationZone(plant.Spawner)=" .. (ok2 and fmt(r2) or ("ERR " .. tostring(r2))))
+            end
+        end
+    end
+
+    local path = string.format("%s/probe-%s.txt", PROBE_DIR, os.date("!%Y%m%d-%H%M%S"))
+    local f = io.open(path, "wb")
+    if f then f:write(table.concat(lines, "\n") .. "\n"); f:close() end
+    log(string.format("probe done: plants=%d fruit=%d zones=%d players=%d -> %s", #plants, #fruit, #zones, #pawns, path))
+    return true, "probe written to " .. path
+end
+
+-- hooks: read-only, rate-limited logging of who calls the nutrient functions
+local hookLog = { count = 0, stopAt = 0, ids = {} }
+local HOOK_TARGETS = {
+    "/Script/TheIsle.TIDinosaurBase:IsPlantInMyActiveMigration",
+    "/Script/TheIsle.TIDinosaurBase:IsMyActiveMigrationZone",
+    "/Script/TheIsle.TIDinosaurBase:SetServerLastNutrientEaten",
+    "/Script/TheIsle.TIDinosaurBase:AddNutrient",
+    "/Script/TheIsle.TICharacterBase:AddNutrient",
+    "/Script/TheIsle.TIDinosaurBase:SetNutrientValue",
+    "/Script/TheIsle.TIDinosaurBase:CheckAndApplyNutrientBoost",
+    "/Script/TheIsle.TIDinosaurBase:OnEnteredPlayerMigrationZone",
+    "/Script/TheIsle.TIEdiblePlant:SetFoodValue",
+    "/Script/TheIsle.TIEdiblePlant:SetNutrientFoodValue",
+    "/Script/TheIsle.TIEdiblePlant:GetFoodValue",
+    "/Script/TheIsle.TIEdiblePlant:CanGiveNutrients",
+    "/Script/TheIsle.TIFruitBase:CalculateAndSetFoodWeightValues",
+}
+
+local function installHooks()
+    if RegisterHook == nil then log("RegisterHook missing; hooks skipped"); return end
+    hookLog.stopAt = os.time() + cfgNum("probe_hook_minutes") * 60
+    local limit = cfgNum("probe_hook_log_limit")
+    for _, fn in ipairs(HOOK_TARGETS) do
+        local short = fn:match(":(.+)$")
+        local ok, pre, post = pcall(function()
+            return RegisterHook(fn, function(ctx, ...)
+                if hookLog.count >= limit or os.time() > hookLog.stopAt then return end
+                hookLog.count = hookLog.count + 1
+                local args = {}
+                for i, a in ipairs({ ... }) do
+                    local v
+                    pcall(function() v = a:get() end)
+                    args[i] = fmt(v)
+                end
+                local self
+                pcall(function() self = ctx:get() end)
+                log(string.format("HOOK %s self=%s args=[%s]", short, self and className(self) or "?",
+                    table.concat(args, ", ")))
+            end)
+        end)
+        if ok then
+            hookLog.ids[#hookLog.ids + 1] = { fn, pre, post }
+            log("hook ok: " .. fn)
+        else
+            log("hook skipped: " .. fn .. " (" .. tostring(pre) .. ")")
+        end
+    end
+end
+
+local function removeHooksIfExpired()
+    if #hookLog.ids == 0 then return end
+    if os.time() <= hookLog.stopAt and hookLog.count < cfgNum("probe_hook_log_limit") then return end
+    if UnregisterHook ~= nil then
+        for _, h in ipairs(hookLog.ids) do pcall(function() UnregisterHook(h[1], h[2], h[3]) end) end
+    end
+    log(string.format("hooks finished after %d lines", hookLog.count))
+    hookLog.ids = {}
+end
+
+---------------------------------------------------------------------------
+-- 2. Plant boost
+---------------------------------------------------------------------------
+-- original values per actor address, so values never compound and can be restored
+local plantOrig, zoneOrig = {}, {}
+local boostCursor, boostList, boostStats = 1, nil, { touched = 0, restored = 0, passes = 0 }
+
+local function nearlyEq(a, b) return a ~= nil and b ~= nil and math.abs(a - b) < 1e-4 end
+
+local function applyToPlant(p, on)
+    local a = addrOf(p)
+    if a == nil then return end
+    local nm = prop(p, "NutrientMultiplier")
+    if type(nm) ~= "number" then return end
+    local rec = plantOrig[a]
+    local mult = cfgNum("plant_nutrient_multiplier")
+    local fmult = cfgNum("plant_food_value_multiplier")
+    -- new actor at a reused address: current value is not what we set
+    if rec and not nearlyEq(nm, rec.setNM) then rec = nil end
+    if rec == nil then
+        rec = { NM = nm, C = prop(p, "FoodValueCarb"), P = prop(p, "FoodValueProtein"), L = prop(p, "FoodValueLipid"),
+                CG = prop(p, "bCanGiveNutrients") }
+        plantOrig[a] = rec
+    end
+    if on then
+        rec.setNM = rec.NM * mult
+        setProp(p, "NutrientMultiplier", rec.setNM)
+        if type(rec.C) == "number" then setProp(p, "FoodValueCarb", rec.C * fmult) end
+        if type(rec.P) == "number" then setProp(p, "FoodValueProtein", rec.P * fmult) end
+        if type(rec.L) == "number" then setProp(p, "FoodValueLipid", rec.L * fmult) end
+        if cfgBool("plant_force_can_give_nutrients") then
+            pcall(function() p:SetCanGiveNutrients(true) end)
+            setProp(p, "bCanGiveNutrients", true)
+        end
+        boostStats.touched = boostStats.touched + 1
+    else
+        setProp(p, "NutrientMultiplier", rec.NM)
+        if type(rec.C) == "number" then setProp(p, "FoodValueCarb", rec.C) end
+        if type(rec.P) == "number" then setProp(p, "FoodValueProtein", rec.P) end
+        if type(rec.L) == "number" then setProp(p, "FoodValueLipid", rec.L) end
+        if type(rec.CG) == "boolean" then setProp(p, "bCanGiveNutrients", rec.CG) end
+        plantOrig[a] = nil
+        boostStats.restored = boostStats.restored + 1
+    end
+end
+
+local function applyZones(on)
+    for _, z in ipairs(findAll("TIEdibleSpawner")) do
+        if valid(z) then
+            local a = addrOf(z)
+            local rec = zoneOrig[a]
+            if rec == nil then
+                rec = { S = prop(z, "MigrationSpawnMultiplier"), R = prop(z, "FoodRespawnTimeMultiplier") }
+                zoneOrig[a] = rec
+            end
+            if type(rec.S) == "number" then
+                setProp(z, "MigrationSpawnMultiplier", on and rec.S * cfgNum("zone_spawn_multiplier") or rec.S)
+            end
+            if type(rec.R) == "number" then
+                setProp(z, "FoodRespawnTimeMultiplier", on and rec.R * cfgNum("zone_respawn_time_multiplier") or rec.R)
+            end
+        end
+    end
+end
+
+-- walks the plant list in batches so a 10x plant map does not hitch the server
+local function boostTick()
+    local on = cfgBool("boost_enabled")
+    if not on and next(plantOrig) == nil then return end
+    if boostList == nil or boostCursor > #boostList then
+        boostList = findAll("TIEdiblePlant")
+        boostCursor = 1
+        boostStats.passes = boostStats.passes + 1
+        applyZones(on)
+        if not on then
+            -- restore pass: only actors we changed
+            for _, p in ipairs(boostList) do
+                if valid(p) and plantOrig[addrOf(p)] then applyToPlant(p, false) end
+            end
+            plantOrig = {}
+            boostList = nil
+            return
+        end
+    end
+    local last = math.min(#boostList, boostCursor + cfgNum("boost_batch_size") - 1)
+    for i = boostCursor, last do
+        local p = boostList[i]
+        if valid(p) then pcall(applyToPlant, p, true) end
+    end
+    boostCursor = last + 1
+end
+
+---------------------------------------------------------------------------
+-- 3. Fruit drops
+---------------------------------------------------------------------------
+local FRUIT_KINDS = { orange = "Orange", melon = "Melon", coconut = "Coconut", jackfruit = "Jackfruit" }
+
+local function fruitClassFor(kind)
+    local want = FRUIT_KINDS[(kind or "orange"):lower()] or kind
+    for _, f in ipairs(findAll("TIFruitBase")) do
+        if valid(f) and className(f):lower():find(want:lower(), 1, true) then
+            local ok, cls = pcall(function() return f:GetClass() end)
+            if ok and cls then return cls, className(f) end
+        end
+    end
+    return nil
+end
+
+local function fruitKinds()
+    local seen = {}
+    for _, f in ipairs(findAll("TIFruitBase")) do
+        if valid(f) then seen[classFullName(f)] = (seen[classFullName(f)] or 0) + 1 end
+    end
+    local out = {}
+    for k, n in pairs(seen) do out[#out + 1] = k .. " x" .. n end
+    local msg = #out > 0 and table.concat(out, "; ") or "no fruit actors on the map"
+    log("fruit kinds: " .. msg)
+    return true, msg
+end
+
+local function fruitDrop(steam, kind, scale, count)
+    if not cfgBool("fruitdrop_enabled") then return false, "fruit drops are switched off" end
+    if type(steam) ~= "string" or not steam:match("^%d+$") then return false, "need a Steam64 id" end
+    local pawn, err = pawnForSteam(steam)
+    if pawn == nil then return false, err end
+    local cls, cname = fruitClassFor(kind)
+    if cls == nil then return false, "no " .. tostring(kind or "orange") .. " on the map to copy" end
+    scale = math.max(0.5, math.min(cfgNum("fruitdrop_max_scale"), tonumber(scale) or cfgNum("fruitdrop_default_scale")))
+    count = math.max(1, math.min(cfgNum("fruitdrop_max_count"), math.floor(tonumber(count) or 1)))
+    local gm = findGameMode()
+    local world
+    pcall(function() world = gm:GetWorld() end)
+    if world == nil then return false, "no world" end
+    local loc = location(pawn)
+    local fwd = { X = 1, Y = 0 }
+    pcall(function() local v = pawn:GetActorForwardVector(); fwd = { X = v.X, Y = v.Y } end)
+    local fm = cfgNum("fruitdrop_food_multiplier")
+    local made = 0
+    for i = 1, count do
+        local off = 250 + (i - 1) * 80
+        local side = (i % 2 == 0) and 60 or -60
+        local spot = { X = loc.X + fwd.X * off - fwd.Y * side, Y = loc.Y + fwd.Y * off + fwd.X * side, Z = loc.Z + 150 }
+        local fruit
+        local ok, e = pcall(function() fruit = world:SpawnActor(cls, spot, { Pitch = 0, Yaw = 0, Roll = 0 }) end)
+        if ok and valid(fruit) then
+            pcall(function() fruit:SetActorScale3D({ X = scale, Y = scale, Z = scale }) end)
+            for _, p in ipairs({ "FoodValue", "MaxFoodValue", "FoodValueCarb", "FoodValueProtein", "FoodValueLipid" }) do
+                local v = prop(fruit, p)
+                if type(v) == "number" then setProp(fruit, p, v * fm) end
+            end
+            pcall(function() fruit:SetReplicates(true) end)
+            pcall(function() fruit:ForceNetUpdate() end)
+            made = made + 1
+            log(string.format("fruitdrop %s for %s scale=%.2f", cname, steam, scale))
+        else
+            log("fruitdrop spawn failed: " .. tostring(e))
+        end
+    end
+    if made == 0 then return false, "spawn failed" end
+    return true, string.format("dropped %d %s (scale %.1f)", made, cname, scale)
+end
+
+---------------------------------------------------------------------------
+-- commands
+---------------------------------------------------------------------------
+local function statusText()
+    return string.format("HerbiCare %s | boost=%s nm=x%s food=x%s zoneSpawn=x%s zoneRespawn=x%s | tracked=%d touched=%d passes=%d | hookLines=%d",
+        MOD_VERSION, tostring(cfgBool("boost_enabled")), cfg.plant_nutrient_multiplier, cfg.plant_food_value_multiplier,
+        cfg.zone_spawn_multiplier, cfg.zone_respawn_time_multiplier, (function() local n = 0 for _ in pairs(plantOrig) do n = n + 1 end return n end)(),
+        boostStats.touched, boostStats.passes, hookLog.count)
+end
+
+local function handle(tokens)
+    local verb = (tokens[1] or ""):lower()
+    if verb == "probe" then return runProbe("command")
+    elseif verb == "status" then local s = statusText(); log(s); return true, s
+    elseif verb == "reload" then loadConfig(); boostList = nil; return true, "config reloaded"
+    elseif verb == "boost" then
+        local v = (tokens[2] or ""):lower()
+        if v ~= "on" and v ~= "off" then return false, "usage: boost on|off" end
+        cfg.boost_enabled = (v == "on") and "true" or "false"
+        boostList = nil
+        return true, "boost " .. v
+    elseif verb == "fruitdrop" then return fruitDrop(tokens[2], tokens[3], tokens[4], tokens[5])
+    elseif verb == "fruitkinds" then return fruitKinds()
+    end
+    return false, "unknown command: " .. tostring(verb)
+end
+
+local seenIds = {}
+local function pollCommands()
+    local body = takeFile(COMMANDS)
+    if body then
+        for line in body:gmatch("[^\r\n]+") do
+            local tokens = {}
+            for t in line:gmatch("%S+") do tokens[#tokens + 1] = t end
+            if #tokens > 0 then
+                local ok, r1, r2 = pcall(handle, tokens)
+                log(string.format("cmd '%s' -> %s %s", line, tostring(ok and r1), tostring(ok and r2 or r1)))
+            end
+        end
+    end
+    local inbox = takeFile(INBOX_PATH)
+    if inbox then
+        for line in inbox:gmatch("[^\r\n]+") do
+            local id = jsonReadString(line, "id") or ""
+            if id ~= "" and not seenIds[id] then
+                seenIds[id] = true
+                local tokens = {}
+                local argsBlock = line:match('"args"%s*:%s*%[([^%]]*)%]')
+                if argsBlock then for v in argsBlock:gmatch('"([^"]*)"') do tokens[#tokens + 1] = v end end
+                local steam = jsonReadString(line, "steam") or ""
+                -- fruitdrop from the website targets the requesting player
+                if (tokens[1] or "") == "fruitdrop" and (tokens[2] == nil or tokens[2] == "") then tokens[2] = steam end
+                local ok, r1, r2 = pcall(handle, tokens)
+                if not ok then r1, r2 = false, "handler error: " .. tostring(r1) end
+                if RESULTS_FILE then
+                    appendLine(RESULTS_FILE, string.format(
+                        '{"id":"%s","ts":%d,"source":"HerbiCare","steam":"%s","ok":%s,"msg":"%s"}',
+                        jsonEscape(id), os.time(), jsonEscape(steam), tostring(r1 == true), jsonEscape(r2)))
+                end
+            end
+        end
+    end
+end
+
+---------------------------------------------------------------------------
+-- boot
+---------------------------------------------------------------------------
+local function safe(label, fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then log(label .. " failed: " .. tostring(err)) end
+end
+
+log("Loading " .. MOD_VERSION)
+ensureDir(SAVED_DIR)
+loadConfig()
+
+if LoopInGameThreadWithDelay ~= nil then
+    local bootTicks = 0
+    local probed = false
+    local hooked = false
+    LoopInGameThreadWithDelay(2000, function()
+        bootTicks = bootTicks + 1
+        if not hooked and bootTicks >= 15 then
+            hooked = true
+            if cfgBool("probe_hooks") then safe("installHooks", installHooks) end
+        end
+        if not probed and bootTicks >= 60 then -- ~2 min after load, once plants exist
+            probed = true
+            if cfgBool("probe_on_boot") then safe("probe", runProbe, "boot") end
+        end
+        safe("pollCommands", pollCommands)
+        if bootTicks >= 60 then safe("boostTick", boostTick) end
+        safe("hooks", removeHooksIfExpired)
+        if fileExists(RELOAD_FLAG) then
+            os.remove(RELOAD_FLAG)
+            if RestartCurrentMod ~= nil then log("RELOAD"); RestartCurrentMod() end
+        end
+    end)
+end
+
+log("Loaded " .. MOD_VERSION .. " | " .. statusText())
