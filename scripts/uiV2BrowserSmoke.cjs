@@ -83,10 +83,10 @@ async function checkPage(browser, origin, route, size, name, opts = {}) {
     }
 
     if (route === "/") {
-      assert.equal(await page.locator("#home-roadmap-stages > .roadmap-stage").count(), 6,
+      assert.equal(await page.locator("#home-roadmap-stages > .roadmap-stage").count(), 10,
         "Homepage must preserve all roadmap stages");
-      assert.equal(await page.locator(".roadmap-feature").count(), 31,
-        "Homepage must retain all 31 community roadmap features");
+      assert.equal(await page.locator(".roadmap-feature").count(), 49,
+        "Homepage must retain all 49 community roadmap features");
       assert.ok(await page.locator("#roadmap-suggestion-form").count(),
         "The roadmap suggestion form must remain reachable");
     }
