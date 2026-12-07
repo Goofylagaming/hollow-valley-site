@@ -1,3 +1,16 @@
 /* Bounty board. Shares the auction layout helpers in auctions.css. */
 .bounty-card .bounty-total { font-size: 1.6rem; font-weight: 700; margin: 4px 0 6px; }
 .bounty-card.is-you { outline: 2px solid var(--red, #d9534f); }
+
+/* Heat / Wanted levels. */
+.heat-you { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; margin: 6px 0 12px; }
+.heat-you b { font-size: 1.4rem; }
+.heat-level { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; border: 1px solid currentColor; }
+.heat-level.l0 { color: #8a948c; }
+.heat-level.l1 { color: #e0b74a; }
+.heat-level.l2 { color: #ef8a3c; }
+.heat-level.l3 { color: #e5533d; }
+.heat-level.l4 { color: #ff3b5c; background: rgba(255, 59, 92, .12); }
+.heat-bar { display: block; height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); margin-top: 4px; overflow: hidden; min-width: 120px; }
+.heat-bar i { display: block; height: 100%; background: linear-gradient(90deg, #e0b74a, #ff3b5c); }
+.heat-panel .groups-row small { margin-left: 6px; }

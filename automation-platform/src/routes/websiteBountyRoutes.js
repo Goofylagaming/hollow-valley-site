@@ -63,4 +63,9 @@ router.post('/bounties/:id/cancel', requireWebsiteToken, (req, res) => {
   catch (error) { sendError(res, error, 'Unable to cancel the bounty.'); }
 });
 
+router.post('/bounties/groups', requireWebsiteToken, (req, res) => {
+  try { res.json(bounties.syncGroups(req.body?.members)); }
+  catch (error) { sendError(res, error, 'Unable to sync groups.'); }
+});
+
 module.exports = router;

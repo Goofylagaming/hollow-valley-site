@@ -64,6 +64,7 @@ test('title routes require same-origin authenticated identity and ignore forged 
 
 test('retiring title roadmap votes preserves history and frees all active ballot slots', () => {
   const voting = require('../server/services/roadmapCommunity');
+  voting.setVotableForTest([6, 28]);
   db.prepare('INSERT INTO roadmap_votes (steam_id, feature_id) VALUES (?, 1)').run(a);
   for (const id of [6,28]) voting.setVote(a,id,true);
   assert.deepEqual(voting.voteSummary(a).myVotes,[6,28]);

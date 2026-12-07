@@ -401,6 +401,11 @@ function ingestEvent(input, { env = process.env } = {}) {
       console.warn('[bounty]', error.message);
     }
     try {
+      require('./heatService').recordKill(saved);
+    } catch (error) {
+      console.warn('[heat]', error.message);
+    }
+    try {
       require('./crateExtrasService').recordKill(saved);
     } catch (error) {
       console.warn('[crate-earn]', error.message);

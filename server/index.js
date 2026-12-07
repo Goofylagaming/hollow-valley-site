@@ -36,6 +36,7 @@ const teleportRouter = require("./routes/teleport");
 const privateMessagesRouter = require("./routes/privateMessages");
 const auctionsRouter = require("./routes/auctions");
 const bountiesRouter = require("./routes/bounties");
+const heatRouter = require("./routes/heat");
 const pointsRouter = require("./routes/points");
 const serverStatusRouter = require("./routes/serverStatus");
 const eventsRouter = require("./routes/events");
@@ -354,6 +355,7 @@ function createApp() {
   app.use("/api/private-messages", privateMessagesRouter);
   app.use("/api/auctions", auctionsRouter);
   app.use("/api/bounties", bountiesRouter);
+  app.use("/api/heat", heatRouter);
   app.use("/api/points", pointsRouter);
   app.use("/api/server-status", serverStatusRouter);
   app.use("/api/component-status", require("./routes/componentStatus").createRouter());
@@ -517,6 +519,8 @@ function startServer() {
     server.once("close", () => { if (subscriberCommunityTimer) clearInterval(subscriberCommunityTimer); });
     server.once("close", () => { if (membershipDiscordTimer) clearInterval(membershipDiscordTimer); });
     const subscriberFundingTimer = require("./services/subscriberFunding").getDefaultService().start();
+    const bountyGroupTimer = require("./services/bountyGroupSync").start();
+    server.once("close", () => { if (bountyGroupTimer) clearInterval(bountyGroupTimer); });
     server.once("close", () => { if (subscriberFundingTimer) clearInterval(subscriberFundingTimer); });
     if (TERRITORY_WARS_ADMIN_TEST_ENABLED) {
       const territoryRouter = require("./routes/territoryWars");

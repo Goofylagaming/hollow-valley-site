@@ -159,6 +159,39 @@ router.get('/dinostorage/admin-restore', (_req, res) => {
   res.json({ adminRestore: adminRestore.getAdminRestoreState() });
 });
 
+// Automatic world events: read-only status of the scheduler.
+router.get('/world-events', (_req, res) => {
+  try { return res.json(require('../services/worldEventsService').state()); }
+  catch (error) { return res.status(500).json({ error: error.message }); }
+});
+
+// Automatic Compensation: restore a dinosaur from the last valid snapshot
+// before a verified server failure. The website supplies the staff Steam ID.
+router.get('/compensation', (req, res) => {
+  try {
+    const compensation = require('../services/compensationService');
+    if (!req.query.steamId) return res.json({ state: compensation.state(), grants: compensation.recentGrants() });
+    return res.json(compensation.candidates({ steamId: req.query.steamId, before: req.query.before }));
+  } catch (error) {
+    return res.status(Number.isInteger(error.status) ? error.status : 500).json(error.payload || { error: error.message });
+  }
+});
+
+router.post('/compensation', async (req, res) => {
+  try {
+    const compensation = require('../services/compensationService');
+    return res.status(201).json(await compensation.grant({
+      steamId: req.body?.steamId,
+      snapshotId: req.body?.snapshotId,
+      incidentAt: req.body?.incidentAt,
+      reason: req.body?.reason,
+      staffSteamId: req.body?.staffSteamId,
+    }));
+  } catch (error) {
+    return res.status(Number.isInteger(error.status) ? error.status : 500).json(error.payload || { error: error.message });
+  }
+});
+
 router.post('/dinostorage/admin-restore-json', async (req, res) => {
   try {
     const restore = await audit.run(
