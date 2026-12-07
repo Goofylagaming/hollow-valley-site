@@ -33,6 +33,12 @@
     28: { status: 'building', note: "Staff restore tools are built and tested behind a switch that is off. Live presence samples keep a three-day history of each player's dinosaur; after a verified failure, staff pick the last valid snapshot before it and restore growth, sex, Prime and active mutations as a new DinoStorage slot with full nutrients. Parent and elder mutations, health and live game verification are not covered yet. Not live." },
     29: { status: 'partial', note: "Live: the public website and game-server status page. Expanded service checks and staff-reviewed incident history are developed and tested but are not live. Existing status signals do not verify every game action, Discord message or marketplace delivery." },
     30: { status: 'partial', added: '2026-11-11', note: 'Live: private browser sanctuary, patrol and migration alerts, per-life visit counters and profile toggles. Tracking starts with the next dinosaur observation. The Windows companion and verified in-game notification delivery remain unfinished.' },
+    32: { status: 'building', note: "Heal to full health and Unstuck are built behind a switch that is off. Each is paid in Valley Coin, refunded if the game doesn't apply it, has its own cooldown and is blocked for a few minutes after a recorded fight. Both need an in-game test of the new game-mod commands. Growth pause and sex change need more game-mod research." },
+    34: { status: 'building', note: "The website half is built behind a switch that is off: a compact minimap page with your own dinosaur, quick actions on number keys, and group members' positions only when both of you choose to share. The Windows companion still needs to show it over the game, with global hotkeys and push-to-talk voice." },
+    36: { status: 'building', note: "Timed and permanent bans, unbans and strikes that add up to automatic bans are built behind a switch that is off. Banned players are kicked whenever they are seen online. Not live." },
+    37: { status: 'building', note: "Staff roles with set permissions, duty clock-in and a log of every staff action are built behind a switch that is off. Money and finance stay owner-only. Not live." },
+    41: { status: 'building', note: "Scheduled game save backups with a safe manual restore, Discord alerts when the server, agent, RCON or backups have a problem, and a self-updating Discord status card are built but not installed or switched on." },
+    47: { status: 'building', note: "Streamer sign-up, staff approval, a Live now page, one Discord announcement per stream and Valley Coin for each full hour streamed (daily cap) are built behind a switch that is off. Viewer watch rewards need Twitch account linking and are not included yet." },
     31: { status: 'building', note: "Territory Wars remains in development. South Plains, West Rail, Highland and Forks Plains are the active territories, contested on Friday 7–9pm and Saturday 10am–6pm Brisbane. Seasons are weekly and end when the Saturday window closes; the group with the most hours held wins 20,000 Valley Coin, and holder coins pay only while a group member is online. Website Groups, holder coins, kill momentum and re-challenge protection are built behind flags that default off. Live game verification is unfinished, so the system is not marked complete." },
   };
   const stages = [
@@ -78,6 +84,32 @@
       [28, 'Automatic Compensation System', 'After a verified server failure kills or corrupts a dinosaur, an admin could restore growth, mutations, nutrients and Prime state from the most recent valid snapshot with one action.'],
       [29, 'Server Health Status Page', 'A public status page for Game Server, Website, RCON Bridge, Discord Bot, Marketplace, Steam linking and Live Map, including incident history without exposing sensitive server information.'],
       [30, 'Hollow Valley Companion App', 'Eventually combine VOIP, Territory overlay, notifications, server status, friends and groups, and event alerts in the planned Windows companion, connecting the game with Hollow Valley’s community features.']
+    ] },
+    { title: 'Roadmap 2 · Player convenience', subtitle: 'Less hassle, more playing', features: [
+      [32, 'Dino Care Tools', 'Unstuck, heal, growth pause and sex change for your own dinosaur, paid in Valley Coin with cooldowns, and never usable in the middle of a fight.'],
+      [33, 'Item Inventory', 'One page for everything you own: tokens, body drops, skins and Dino Storage slots.'],
+      [34, 'In-game Overlay', 'A minimap, quest tracker, park and body-drop hotkeys and push-to-talk voice shown over the game through the Hollow Valley companion.'],
+      [35, 'Choose Your Spawn', 'Pick a spawn region when you start a new dinosaur.']
+    ] },
+    { title: 'Roadmap 2 · Fair play and staff', subtitle: 'A safer, better-run server', features: [
+      [36, 'Bans and Strikes', 'Timed and permanent bans from the console, and strikes that add up to automatic timeouts.'],
+      [37, 'Staff Team', 'Helpers with limited console permissions, duty clock-in and a private log of every staff action.'],
+      [38, 'AFK and Cheat Checks', 'Idle players removed at spawn, and impossible speed or teleports flagged for staff review.'],
+      [39, 'Damage Log', 'Every player-to-player hit recorded, feeding Death Recaps and Player Reports.'],
+      [40, 'Full Server Settings Editor', 'Every server setting editable from the console, with a before-and-after view, a backup and one-click undo.'],
+      [41, 'Save Backups and Alerts', 'Scheduled game save backups with restore, a Discord status card and restart countdown, and staff alerts when something breaks.']
+    ] },
+    { title: 'Roadmap 2 · World rules', subtitle: 'A fairer, livelier island', features: [
+      [42, 'Species Caps and Apex Queue', 'Limits per species, with a fair queue for apex slots such as Rex.'],
+      [43, 'Zones', 'Safe and sanctuary zones with their own rules and camping limits, shown on the Live Map.'],
+      [44, 'Weather and Seasons', 'Storms and seasonal weather, with a forecast on the website and in Discord.'],
+      [45, 'Prime Goals', 'Survival goals that unlock Prime for your dinosaur.'],
+      [46, 'Arena Nights', 'Scheduled arena fights that bring players together in one place.']
+    ] },
+    { title: 'Roadmap 2 · Growing the community', subtitle: 'Bring your friends and your viewers', features: [
+      [47, 'Streamer Program', 'A streamer list, live alerts in Discord and Valley Coin for streaming Hollow Valley.'],
+      [48, 'Invite Rewards', 'Track Discord invites and reward players whose friends stay for a week.'],
+      [49, 'Skin Rentals', 'Rent a premium skin for 7 days with Valley Coin.']
     ] }
   ];
   const container = document.getElementById('home-roadmap-stages');
