@@ -10,6 +10,7 @@ const workdir = fs.mkdtempSync(path.join(os.tmpdir(), "hv-roadmap-votes-"));
 process.env.DB_PATH = path.join(workdir, "roadmap.sqlite");
 const { db } = require("../server/db");
 const voting = require("../server/services/roadmapCommunity");
+voting.setVotableForTest([6, 28]); // stand-in idea features for ballot mechanics
 const express = require("express");
 const router = require("../server/routes/roadmapCommunity");
 const steam1 = "76561198000000001";
@@ -314,4 +315,8 @@ test('challenge votes remain historical and free the three active ballot slots',
 
 test('spectator development preserves historical votes and frees all active ballot slots',()=>{
  const steam='76561198000000027';db.prepare('INSERT INTO roadmap_votes(steam_id,feature_id) VALUES(?,27)').run(steam);for(const id of [6,28])voting.setVote(steam,id,true);const result=voting.voteSummary(steam);assert.equal(result.counts[27],1);assert.deepEqual(result.myVotes,[6,28]);assert.equal(result.eligibleFeatureIds.includes(27),false);assert.throws(()=>voting.setVote(steam,27,true),{code:'FEATURE_NOT_VOTABLE'});assert.equal(db.prepare('SELECT COUNT(*) n FROM roadmap_votes WHERE steam_id=? AND feature_id=27').get(steam).n,1);db.prepare('DELETE FROM roadmap_votes WHERE steam_id=?').run(steam);
+});
+
+test("every roadmap feature has left idea voting; old votes stay recorded", () => {
+  assert.deepEqual(voting.VOTABLE_FEATURE_IDS, []);
 });

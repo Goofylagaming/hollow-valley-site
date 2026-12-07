@@ -179,3 +179,32 @@ test('targets can be found by in-game name or Steam ID', (t) => {
   assert.deepEqual(bounties.searchTargets('x'), []);
   assert.deepEqual(bounties.searchTargets('100%_'), []);
 });
+
+test('a kill by a group-mate pays nothing and leaves the bounty open', (t) => {
+  const { bounties, store } = load(t);
+  fund(store, OTHER, 1000);
+  bounties.placeBounty({ placerSteamId: OTHER, targetSteamId: TARGET, amount: 300, idempotencyKey: key(), now: T0, env: ON });
+  bounties.syncGroups([{ steamId: HUNTER, groupId: 7 }, { steamId: TARGET, groupId: 7 }]);
+  const result = kill(bounties, HUNTER, TARGET);
+  assert.equal(result.friendly, 'same-group');
+  assert.equal(result.claimed, null);
+  assert.equal(balance(store, HUNTER), 0);
+  assert.equal(bounties.board().open.length, 1);
+  // Leaving the group makes the next kill count.
+  bounties.syncGroups([{ steamId: HUNTER, groupId: 7 }]);
+  assert.equal(kill(bounties, HUNTER, TARGET, undefined, T0 + 2 * HOUR).claimed.amount, 300);
+});
+
+test('killing the same player again within the repeat window does not pay or grow a streak', (t) => {
+  const { bounties, store, combat } = load(t);
+  fund(store, OTHER, 1000);
+  const insert = combat._test.db.prepare("INSERT INTO combat_events (id, occurred_at, killer_steam_id, victim_steam_id, source) VALUES (?, ?, ?, ?, 'test')");
+  insert.run('earlier', new Date(T0).toISOString(), HUNTER, TARGET);
+  bounties.placeBounty({ placerSteamId: OTHER, targetSteamId: TARGET, amount: 200, idempotencyKey: key(), now: T0, env: ON });
+  const result = bounties.recordKill({ id: 'again', occurred_at: new Date(T0 + 2 * HOUR).toISOString(), killer_steam_id: HUNTER, victim_steam_id: TARGET }, { now: T0 + 2 * HOUR, env: ON });
+  assert.equal(result.friendly, 'repeat-kill');
+  assert.equal(result.claimed, null);
+  assert.equal(bounties.state(HUNTER, { env: ON }).yourStreak, 0);
+  const later = bounties.recordKill({ id: 'later', occurred_at: new Date(T0 + 7 * HOUR).toISOString(), killer_steam_id: HUNTER, victim_steam_id: TARGET }, { now: T0 + 7 * HOUR, env: ON });
+  assert.equal(later.claimed.amount, 200);
+});

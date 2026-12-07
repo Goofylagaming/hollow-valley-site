@@ -58,4 +58,37 @@ router.post("/upload", requireAdmin, async (req, res) => {
   }
 });
 
+// Automatic Compensation (roadmap #28): pick the last valid snapshot before a
+// verified failure and restore it into a new DinoStorage slot in one action.
+router.get("/compensation", requireAdmin, async (req, res) => {
+  const steamId = String(req.query?.steamId || "").trim();
+  if (steamId && !/^\d{17}$/.test(steamId)) return res.status(400).json({ error: "A valid 17-digit Steam ID is required." });
+  try {
+    return res.json(await automation.getCompensation(steamId ? { steamId, before: String(req.query?.before || "") } : {}));
+  } catch (error) {
+    const mapped = mapAutomationError(error, "Could not load compensation snapshots.");
+    return res.status(mapped.status).json(mapped.body);
+  }
+});
+
+router.post("/compensation", requireAdmin, async (req, res) => {
+  const steamId = String(req.body?.steamId || "").trim();
+  const staffSteamId = String(req.user?.steam_id || "");
+  if (!/^\d{17}$/.test(steamId)) return res.status(400).json({ error: "A valid 17-digit Steam ID is required." });
+  if (!/^\d{17}$/.test(staffSteamId)) return res.status(400).json({ error: "Link your Steam account before granting compensation." });
+  if (req.body?.confirm !== true) return res.status(400).json({ error: "Confirm the compensation first." });
+  try {
+    return res.status(201).json(await automation.grantCompensation({
+      steamId,
+      snapshotId: req.body?.snapshotId,
+      incidentAt: String(req.body?.incidentAt || ""),
+      reason: String(req.body?.reason || "").slice(0, 300),
+      staffSteamId,
+    }));
+  } catch (error) {
+    const mapped = mapAutomationError(error, "Could not grant compensation.");
+    return res.status(mapped.status).json(mapped.body);
+  }
+});
+
 module.exports = router;

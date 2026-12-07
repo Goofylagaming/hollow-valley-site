@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=4">
   <link rel="stylesheet" href="/assets/auctions.css?v=1">
-  <link rel="stylesheet" href="/assets/bounties.css?v=1">
+  <link rel="stylesheet" href="/assets/bounties.css?v=2">
 </head>
 <body>
   <div class="app-shell">
@@ -23,6 +23,14 @@
       </section>
       <div id="bounty-alert" class="skin-alert" role="status" aria-live="polite" hidden></div>
       <div id="bounty-closed" class="panel auction-note" hidden>The bounty board is not open yet. Check back soon.</div>
+
+      <section class="panel heat-panel" id="heat-panel" hidden>
+        <div class="list-heading"><span>HEAT · WANTED LEVELS</span><span id="heat-rules">Repeated kills raise your threat level</span></div>
+        <div class="heat-you" id="heat-you" hidden></div>
+        <div id="heat-list" class="auction-staff-list" aria-live="polite"></div>
+        <p class="section-intro auction-small" id="heat-note"></p>
+        <div id="heat-honours" class="auction-staff-list"></div>
+      </section>
 
       <div id="bounty-app" hidden>
         <section class="auction-stats" aria-label="Bounty overview">
@@ -64,5 +72,6 @@
   </div>
   <script src="/assets/common.js?v=2026112001"></script>
   <script src="/assets/bounties.js?v=1"></script>
+  <script src="/assets/heat-board.js?v=1"></script>
 </body>
 </html>
