@@ -503,6 +503,17 @@ function adminCreditWallet({ steamId, amount }) {
   });
 }
 
+// Streamer rewards (#47): a credit with a stable key, paid at most once per key.
+function creditStreamerReward({ steamId, amount, rewardKey }) {
+  const credit = Number(amount);
+  if (!Number.isSafeInteger(credit) || credit <= 0 || credit > 100000) throw new Error('Reward must be 1 to 100,000 coins');
+  if (!/^streamer:[\w:-]{8,100}$/.test(String(rewardKey || ''))) throw new Error('Invalid reward key');
+  return call('/admin-wallet/credit', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), amount: credit, rewardKey },
+  });
+}
+
 function getDinoMarketplaceState() {
   return call('/marketplace/state');
 }
@@ -1133,6 +1144,7 @@ module.exports = {
   getSelfSlayState,
   requestSelfSlay,
   getDinoCareState,
+  creditStreamerReward,
   requestDinoCare,
   getTeleportState,
   requestTeleport,

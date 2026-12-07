@@ -336,6 +336,7 @@ function createApp() {
   app.use("/api/bodydrop", bodydropRouter);
   app.use("/api/self-slay", selfSlayRouter);
   app.use("/api/dino-care", require("./routes/dinoCare"));
+  app.use("/api/streamers", require("./routes/streamers"));
   app.use("/api/teleport", teleportRouter);
   app.use("/api/private-messages", privateMessagesRouter);
   app.use("/api/auctions", auctionsRouter);
@@ -382,7 +383,7 @@ function createApp() {
   app.use("/api/dinostorage", legacyDirectGameApiRetired);
   app.all(["/api/park", "/api/playerdata", "/api/redeem", "/api/parked", "/api/admin"], legacyDirectGameApiRetired);
 
-  const PAGE_ROUTES = ["legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch"];
+  const PAGE_ROUTES = ["streamers", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch"];
   for (const page of PAGE_ROUTES) {
     app.get(`/${page}`, (req, res) => {
       res.sendFile(path.join(__dirname, "..", "public", `${page}.html`));
@@ -410,6 +411,9 @@ function createApp() {
   });
   app.get(["/console/backups", "/console/backups/"], consoleAccess.requireConsole("backups.manage"), (_req, res) => {
     res.sendFile(path.join(__dirname, "pages", "consoleBackups.html"));
+  });
+  app.get(["/console/streamers", "/console/streamers/"], consoleAccess.requireConsole("streamers.manage"), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleStreamers.html"));
   });
   app.get(["/console/staff", "/console/staff/"], consoleAccess.requireConsole(), (_req, res) => {
     res.sendFile(path.join(__dirname, "pages", "consoleStaff.html"));
@@ -484,6 +488,10 @@ function startServer() {
       queueKick: require("./services/serverManagement").queueSystemKick,
     });
     server.once("close", () => { if (banTimer) clearInterval(banTimer); });
+    const streamerTimer = require("./services/streamers").start({
+      credit: (args) => require("./services/automationWebsiteClient").creditStreamerReward(args),
+    });
+    server.once("close", () => { if (streamerTimer) clearInterval(streamerTimer); });
     const alertTimer = require("./services/serverAlerts").start({
       getHealth: () => require("./services/serverManagement").heartbeat(),
       getStatus: () => serverStatusService.getState(),

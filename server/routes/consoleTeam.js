@@ -127,6 +127,20 @@ router.get("/jobs/:id", (req, res) => {
   catch (e) { fail(res, e); }
 });
 
+// ---------------------------------------------------------------- streamers (#47)
+router.get("/streamers", need("streamers.manage"), (_req, res) => {
+  try { res.json({ config: require("../services/streamers").config(), streamers: require("../services/streamers").listAll() }); }
+  catch (e) { fail(res, e); }
+});
+router.post("/streamers/:steamId/review", sameOriginWrite, need("streamers.manage"), (req, res) => {
+  try {
+    const decision = req.body?.decision === "approve" ? "approved" : req.body?.decision === "reject" ? "rejected" : null;
+    const streamer = require("../services/streamers").review(req.params.steamId, decision, req.consoleAccess.steamId);
+    access.audit(req.consoleAccess, "streamer_" + streamer.status, { target: streamer.steamId, detail: streamer.twitchLogin });
+    res.json({ streamer });
+  } catch (e) { fail(res, e); }
+});
+
 // ---------------------------------------------------------------- staff team
 router.get("/staff", (req, res) => {
   res.json({

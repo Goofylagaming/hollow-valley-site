@@ -24,6 +24,7 @@ const PERMISSIONS = Object.freeze({
   "settings.edit": "Change growth, AI and other game settings",
   "ai.events": "Start and stop AI events and spawns",
   "backups.manage": "Run and restore game save backups",
+  "streamers.manage": "Approve streamers for the streamer program",
   "audit.view": "Read the staff action log",
 });
 
@@ -32,7 +33,7 @@ const ROLES = Object.freeze({
   helper: ["players.view", "players.message", "strikes.manage"],
   moderator: ["players.view", "players.message", "players.kick", "strikes.manage", "bans.manage", "server.save"],
   admin: ["players.view", "players.message", "players.kick", "strikes.manage", "bans.manage", "server.save",
-    "server.restart", "ai.events", "audit.view"],
+    "server.restart", "ai.events", "streamers.manage", "audit.view"],
 });
 
 // Which permission each existing console job needs.

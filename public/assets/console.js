@@ -68,6 +68,7 @@
       { id: "roadmap", label: "Roadmap ideas", url: "/adminroadmap" },
       { id: "rules", label: "Rules", url: "/adminrules" },
       { id: "activity", label: "Activity", url: "/adminactivity" },
+      { id: "streamers", label: "Streamers", url: "/console/streamers", perm: "streamers.manage" },
     ] },
     { id: "s-staff", label: "Staff team", icon: "players", pages: [
       { id: "staff", label: "Staff, duty & log", url: "/console/staff", perm: "*" },
