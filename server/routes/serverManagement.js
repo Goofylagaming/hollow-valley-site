@@ -98,6 +98,25 @@ agentRouter.get("/probe", (_req, res) => {
   res.json({ ok: true, writesEnabled: management.writesEnabled() });
 });
 
+// New "!" chat lines the agent read from the game log (agent v0.8+).
+agentRouter.post("/staff-chat", (req, res) => {
+  try {
+    if (JSON.stringify(req.body || {}).length > 40_000) {
+      return res.status(413).json({ error: "Chat payload too large." });
+    }
+    const staffCommands = require("../services/staffGameCommands");
+    const serverStatus = require("../services/serverStatus");
+    const result = staffCommands.receiveChat(req.body?.lines, {
+      queue: (action, params, actor) => {
+        try { management.queueStaffJob(action, params, actor); }
+        catch (e) { console.warn("[staff-game-commands] job not queued:", action, e?.message); }
+      },
+      getOnline: () => serverStatus.getState().players,
+    });
+    res.json({ ok: true, ...result });
+  } catch (e) { rejectError(res, e); }
+});
+
 agentRouter.get("/next", (_req, res) => {
   try {
     res.json({ job: management.leaseNextJob(), writesEnabled: management.writesEnabled() });
