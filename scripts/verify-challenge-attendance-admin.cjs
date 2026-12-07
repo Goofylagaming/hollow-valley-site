@@ -21,7 +21,7 @@ app.get(['/api/events/attendance/mine','/api/events/admin/attendance'],(_req,res
 app.get('/api/events/admin/players',(_req,res)=>res.json({players:[]}));
 app.get('/api/events/admin/group-registrations/events',(_req,res)=>res.json({events:[],nextEventId:null}));
 app.get('/api/server-status',(_req,res)=>res.json({configured:false}));
-app.post('/api/wallet/daily-login/claim',(_req,res)=>res.json({duplicate:true,amount:0}));
+app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/player-milestones',(_req,res)=>res.json({enabled:false,steamId:null,cursor:0,events:[],preferences:{},inGameAvailable:false,stats:null}));app.post('/api/wallet/daily-login/claim',(_req,res)=>res.json({duplicate:true,amount:0}));
 let drop=false,hold=false,held=null,confirmations=0;
 app.use('/api/admin/challenge-attendance',(req,res,next)=>{
  if(req.path.endsWith('/confirm'))confirmations++;

@@ -17,7 +17,7 @@ app.get('/api/me',(req,res)=>res.json({loggedIn:Boolean(req.user),user:req.user|
 app.get('/api/quests',(_req,res)=>res.json({trackingEnabled:true,activeBoostPercent:5,quests:[{id:'daily-consecutive-1h',cadence:'daily',thresholdSeconds:3600,progressSeconds:600,completed:false}],challenges:[]}));
 app.get('/api/server-status',(_req,res)=>res.json({configured:false}));
 app.get('/api/season-track/capabilities',(_req,res)=>res.json({enabled:false,managementAvailable:false,readOnly:true}));
-app.post('/api/wallet/daily-login/claim',(_req,res)=>res.json({duplicate:true,amount:0}));
+app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/player-milestones',(_req,res)=>res.json({enabled:false,steamId:null,cursor:0,events:[],preferences:{},inGameAvailable:false,stats:null}));app.post('/api/wallet/daily-login/claim',(_req,res)=>res.json({duplicate:true,amount:0}));
 app.use('/api/dynamic-challenges',(req,res,next)=>{
   if(req.method==='POST')writes++;
   if(req.method==='POST'&&drop){drop=false;res.json=()=>{res.status(200).type('application/json');res.write('{',()=>res.destroy());return res;};}
