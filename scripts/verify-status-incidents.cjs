@@ -23,7 +23,7 @@ app.use('/api/component-status',require('../server/routes/componentStatus').crea
 app.get('/healthz',(_req,res)=>res.json({ok:true}));app.get('/readyz',(_req,res)=>res.json({ok:true}));app.get('/api/me',(_req,res)=>res.json({loggedIn:false,user:null,steamLoginConfigured:false}));
 app.get('/api/server-status',(_req,res)=>res.json({configured:true,online:true,stale:false,lastChecked:new Date().toISOString(),playerCount:2,maxPlayers:100}));
 app.use('/api/status-incidents',(req,res,next)=>failHistory&&req.path==='/'?res.status(503).json({error:'Synthetic unavailable source'}):next());app.use('/api/status-incidents',require('../server/routes/statusIncidents').createRouters({db,now:()=>clock}).publicRouter);
-app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.originalUrl);res.status(404).json({error:'Unexpected fixture route'});});
+app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/player-milestones',(_req,res)=>res.status(503).json({error:'Fixture milestones unavailable'}));app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.originalUrl);res.status(404).json({error:'Unexpected fixture route'});});
 app.get('/status',(_req,res)=>res.sendFile(path.resolve(__dirname,'../public/status.html')));app.use(express.static(path.resolve(__dirname,'../public')));
 (async()=>{
  await steam.poll();await marketplace.poll();await rcon.poll();await discord.poll();

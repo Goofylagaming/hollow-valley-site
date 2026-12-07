@@ -36,7 +36,7 @@ app.get('/api/gallery/:id/image',(req,res)=>{
   const image=db.prepare("SELECT image FROM gallery_images WHERE id=? AND status='approved'").get(req.params.id);
   if(!image?.image)return res.sendStatus(404);res.type('png').send(Buffer.from(image.image));
 });
-app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected fixture API'});});
+app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/teleport',(_req,res)=>res.json({enabled:false}));app.get('/api/player-milestones',(_req,res)=>res.status(503).json({error:'Fixture milestones unavailable'}));app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected fixture API'});});
 app.get('/groups',(_req,res)=>res.sendFile(path.join(__dirname,'../public/groups.html')));
 app.use(express.static(path.join(__dirname,'../public')));
 db.exec(`CREATE TABLE territory_groups(id INTEGER PRIMARY KEY,name TEXT,leader_user_id INTEGER);

@@ -21,7 +21,7 @@ app.get(['/api/events/attendance/mine','/api/events/admin/attendance'],(_req,res
 app.get('/api/events/admin/players',(_req,res)=>res.json({players:[]}));
 app.get('/api/events/admin/group-registrations/events',(_req,res)=>res.json({events:[],nextEventId:null}));
 app.get('/api/server-status',(_req,res)=>res.json({configured:false}));
-app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/player-milestones',(_req,res)=>res.json({enabled:false,steamId:null,cursor:0,events:[],preferences:{},inGameAvailable:false,stats:null}));app.post('/api/wallet/daily-login/claim',(_req,res)=>res.json({duplicate:true,amount:0}));
+app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/player-milestones',(_req,res)=>res.status(503).json({error:'Fixture milestones unavailable'}));app.post('/api/wallet/daily-login/claim',(_req,res)=>res.json({duplicate:true,amount:0}));
 let drop=false,hold=false,held=null,confirmations=0;
 app.use('/api/admin/challenge-attendance',(req,res,next)=>{
  if(req.path.endsWith('/confirm'))confirmations++;
@@ -62,7 +62,7 @@ async function until(fn){for(let n=0;n<300;n++){if(fn())return;await new Promise
    await page.goto(recoveryUrl);await page.locator('#attendance-evidence-panel').waitFor();await idle();assert.equal(await page.locator('#attendance-evidence-summary p').count(),0);assert.match(await page.locator('#attendance-evidence-status').textContent(),/unavailable to this account/);
    await context.clearCookies();await page.click('#attendance-evidence-refresh');await idle();assert.equal(await page.locator('#attendance-evidence-panel').isVisible(),false);
    await cookie(PLAYER);await page.reload();await idle();assert.equal(await page.locator('#attendance-evidence-panel').isVisible(),false);
-   await cookie(STAFF);await page.reload();await page.locator('#attendance-evidence-panel').waitFor();await idle();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+   await cookie(STAFF);await page.reload();await page.locator('#attendance-evidence-panel').waitFor();await idle();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,JSON.stringify(await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,8).map(e=>({tag:e.tagName,id:e.id,class:String(e.className),right:Math.round(e.getBoundingClientRect().right)}))}))));
    process.env.DYNAMIC_CHALLENGES_EVENTS_ENABLED='0';await page.click('#attendance-evidence-refresh');await idle();assert.equal(await page.locator('#attendance-evidence-panel').isVisible(),false);process.env.DYNAMIC_CHALLENGES_EVENTS_ENABLED='1';
    assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);await context.close();console.log(`PASS ${width}px actual Events staff attendance: fixed reviews, explicit confirm/retry, revocation, conflict, preview, account changes, safe text and member privacy`);
   }

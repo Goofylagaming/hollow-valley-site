@@ -17,7 +17,7 @@ app.get('/api/me',(req,res)=>res.json({loggedIn:Boolean(req.user),user:req.user|
 app.get('/api/quests',(_req,res)=>res.json({trackingEnabled:true,activeBoostPercent:5,quests:[{id:'daily-consecutive-1h',cadence:'daily',thresholdSeconds:3600,progressSeconds:600,completed:false}],challenges:[]}));
 app.get('/api/server-status',(_req,res)=>res.json({configured:false}));
 app.get('/api/season-track/capabilities',(_req,res)=>res.json({enabled:false,managementAvailable:false,readOnly:true}));
-app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/player-milestones',(_req,res)=>res.json({enabled:false,steamId:null,cursor:0,events:[],preferences:{},inGameAvailable:false,stats:null}));app.post('/api/wallet/daily-login/claim',(_req,res)=>res.json({duplicate:true,amount:0}));
+app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/player-milestones',(_req,res)=>res.status(503).json({error:'Fixture milestones unavailable'}));app.post('/api/wallet/daily-login/claim',(_req,res)=>res.json({duplicate:true,amount:0}));
 app.use('/api/dynamic-challenges',(req,res,next)=>{
   if(req.method==='POST')writes++;
   if(req.method==='POST'&&drop){drop=false;res.json=()=>{res.status(200).type('application/json');res.write('{',()=>res.destroy());return res;};}
@@ -100,7 +100,7 @@ async function until(fn){for(let n=0;n<300;n++){if(fn())return;await new Promise
     await confirm();assert.equal(writes,beforePausedStop+2);assert.equal(store.challenges.status(B).revision,stoppedRevision);
     assert.equal(db.prepare('SELECT count(*) n FROM dc_observations WHERE steam_id=?').get(B).n,0);
     process.env.DYNAMIC_CHALLENGES_ENABLED='1';assert.equal(store.challenges.status(B).challenges[1].progress,0);
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,JSON.stringify(await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,8).map(e=>({tag:e.tagName,id:e.id,class:String(e.className),right:Math.round(e.getBoundingClientRect().right)}))}))));
     process.env.DYNAMIC_CHALLENGES_ENABLED='0';await page.reload();await idle();assert.equal(await page.locator('#dynamic-challenges').isVisible(),false);process.env.DYNAMIC_CHALLENGES_ENABLED='1';
     assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);await context.close();console.log(`PASS ${width}px real Quests: original board, explicit consent, lost reply/retry, evidence progress, stale revision, preview, delayed read/account switch, session loss, paused deletion and blocked enrollment`);
   }

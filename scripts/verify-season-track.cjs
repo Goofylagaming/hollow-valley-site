@@ -36,7 +36,7 @@ web.get('/api/me', (req, res) => res.json({ loggedIn: Boolean(req.user), user: r
 web.get('/api/quests', (_req, res) => res.json({ trackingEnabled: true, quests: [], challenges: [] }));
 web.get('/api/dynamic-challenges/capabilities', (_req, res) => res.json({ enabled: false, managementAvailable: false, readOnly: true }));
 web.get('/api/server-status', (_req, res) => res.json({ configured: false }));
-web.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));web.get('/api/player-milestones',(_req,res)=>res.json({enabled:false,steamId:null,cursor:0,events:[],preferences:{},inGameAvailable:false,stats:null}));web.post('/api/wallet/daily-login/claim', (_req, res) => res.json({ duplicate: true, amount: 0 }));
+web.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));web.get('/api/player-milestones',(_req,res)=>res.status(503).json({error:'Fixture milestones unavailable'}));web.post('/api/wallet/daily-login/claim', (_req, res) => res.json({ duplicate: true, amount: 0 }));
 web.use('/api/season-track', (req, res, next) => {
   if (req.method === 'POST') writes++;
   if (req.method === 'POST' && req.path === '/participation' && drop) { drop = false; res.json = () => { res.status(200).type('application/json'); res.write('{', () => res.destroy()); return res; }; }
