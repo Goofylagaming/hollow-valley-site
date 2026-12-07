@@ -1,0 +1,293 @@
+/* Hollow Valley UI 2027 — one shared layer loaded last on every page.
+   It sets the type scale, colours, header, My Valley tab bar, cards and buttons
+   so pages stop drifting apart. Page CSS still controls page-specific layout. */
+:root {
+  --hv-bg: #04110d;
+  --hv-surface: #0a1f19;
+  --hv-surface-2: #0e2a21;
+  --hv-surface-3: #133429;
+  --hv-line: rgba(126, 196, 160, .16);
+  --hv-line-strong: rgba(126, 196, 160, .30);
+  --hv-text: #f2f5ef;
+  --hv-muted: #b5c5bd;
+  --hv-faint: #8fa49a;
+  --hv-cream: #f6e7c1;
+  --hv-gold: #e9b949;
+  --hv-mint: #34e39b;
+  --hv-mint-ink: #04241a;
+  --hv-red: #ef5c65;
+  --hv-radius: 14px;
+  --hv-radius-sm: 9px;
+  --hv-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+  --hv-display: Cinzel, Georgia, "Times New Roman", serif;
+  --hv-sans: Manrope, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --hv-header: 68px;
+  --snap-topbar: 68px;
+  --snap-muted: #b5c5bd;
+  --snap-muted-2: #8fa49a;
+}
+
+html { scroll-padding-top: calc(var(--hv-header) + 12px); }
+body {
+  font-family: var(--hv-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--hv-text);
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: 2px solid var(--hv-gold); outline-offset: 2px; }
+
+.hv-skip-link {
+  position: absolute; left: 12px; top: -60px; z-index: 2000;
+  padding: 10px 14px; border-radius: 8px;
+  background: var(--hv-mint); color: var(--hv-mint-ink); font-weight: 800; text-decoration: none;
+}
+.hv-skip-link:focus { top: 10px; }
+
+/* HEADER ------------------------------------------------------------- */
+#nav-slot { min-height: var(--hv-header); }
+.topbar.snapshot-topbar.hv-topbar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: var(--hv-header);
+  min-height: var(--hv-header);
+  padding: 0 clamp(14px, 3vw, 36px);
+  background: rgba(4, 17, 13, .92);
+  border-bottom: 1px solid var(--hv-line);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .28);
+  backdrop-filter: saturate(140%) blur(12px);
+  -webkit-backdrop-filter: saturate(140%) blur(12px);
+}
+.hv-topbar .brand { flex: none; color: var(--hv-cream); }
+.hv-topbar .snapshot-wordmark {
+  display: flex; gap: .32em;
+  font-family: var(--hv-display);
+  font-size: 19px; font-weight: 700;
+  letter-spacing: .08em; line-height: 1;
+  text-shadow: none;
+}
+.hv-topbar .snapshot-wordmark b:last-child { font-size: inherit; color: var(--hv-gold); }
+
+.hv-topbar .main-nav {
+  flex: 1 1 auto;
+  display: flex; align-items: center; justify-content: center;
+  gap: 2px; margin: 0; overflow: visible; flex-wrap: nowrap;
+}
+.hv-topbar .main-nav > a,
+.hv-topbar .main-nav > .nav-group > button {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 40px; padding: 0 14px;
+  border: 0; border-radius: 999px;
+  background: transparent; color: #dfe8e3;
+  font: 700 14.5px/1 var(--hv-sans);
+  letter-spacing: 0; text-transform: none; white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+.hv-topbar .main-nav > .nav-group > button span { font-size: 11px; color: var(--hv-faint); }
+.hv-topbar .main-nav > a:hover,
+.hv-topbar .main-nav > .nav-group > button:hover,
+.hv-topbar .main-nav > .nav-group.open > button { background: rgba(255, 255, 255, .06); color: #fff; }
+.hv-topbar .main-nav > a.is-active,
+.hv-topbar .main-nav > .nav-group.has-current > button,
+.hv-topbar .main-nav > .nav-group > button.is-active { background: rgba(52, 227, 155, .12); color: #fff; }
+.hv-topbar .main-nav > a.hv-nav-supporter { color: var(--hv-gold); }
+
+.hv-topbar .nav-group { position: relative; }
+.hv-topbar .nav-group .mega-menu {
+  position: absolute; top: calc(100% + 10px); left: 50%; right: auto;
+  transform: translateX(-50%);
+  width: 300px; max-width: 94vw; padding: 8px;
+  border: 1px solid var(--hv-line-strong); border-radius: var(--hv-radius);
+  background: #0b211a; box-shadow: var(--hv-shadow);
+}
+.hv-topbar .nav-group .mega-menu.hv-menu-wide {
+  width: 560px; display: none;
+  grid-template-columns: 1fr 1fr; column-gap: 6px;
+}
+.hv-topbar .nav-group.open .mega-menu.hv-menu-wide { display: grid; }
+.hv-topbar .nav-group .mega-menu .hv-menu-label {
+  grid-column: 1 / -1;
+  margin: 8px 12px 2px; color: var(--hv-faint);
+  font: 800 12px/1.2 var(--hv-sans); letter-spacing: .1em; text-transform: uppercase;
+}
+.hv-topbar .nav-group .mega-menu .hv-menu-label:first-child { margin-top: 4px; }
+.hv-topbar .nav-group .mega-menu a {
+  display: block; padding: 10px 12px; min-height: 0;
+  border-radius: var(--hv-radius-sm);
+  color: var(--hv-text); text-decoration: none;
+  font: 700 14.5px/1.3 var(--hv-sans); letter-spacing: 0; text-transform: none;
+}
+.hv-topbar .nav-group .mega-menu a small {
+  display: block; margin-top: 3px; color: var(--hv-muted);
+  font: 500 13px/1.35 var(--hv-sans);
+}
+.hv-topbar .nav-group .mega-menu a:hover,
+.hv-topbar .nav-group .mega-menu a.is-active { background: rgba(52, 227, 155, .10); color: #fff; }
+.hv-topbar #my-stuff-nav-group .mega-menu,
+.hv-topbar #marketplace-nav-group .mega-menu,
+.hv-topbar #community-nav-group .mega-menu { left: 50%; right: auto; transform: translateX(-50%); }
+.hv-topbar #help-nav-group .mega-menu,
+.hv-topbar #admin-nav-group .mega-menu { left: auto; right: 0; transform: none; }
+.hv-topbar .nav-group:not(.open):hover .mega-menu { display: none; }
+.hv-topbar .nav-group.open .mega-menu { display: grid; }
+.hv-topbar .nav-group .mega-menu:not(.hv-menu-wide) { grid-template-columns: 1fr; }
+
+.hv-topbar .snapshot-topbar-tools { flex: none; display: flex; align-items: center; gap: 8px; }
+.hv-discord-link {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 40px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--hv-line-strong);
+  color: #dfe8e3; text-decoration: none; font: 700 14px/1 var(--hv-sans);
+}
+.hv-discord-link:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.hv-topbar #auth-area { display: flex; align-items: center; gap: 6px; }
+.hv-topbar #auth-area .steam-signin,
+.hv-topbar #auth-area > a:first-child {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 40px; padding: 0 16px 0 5px; border-radius: 999px; border: 0;
+  background: var(--hv-mint); color: var(--hv-mint-ink);
+  font: 800 14px/1 var(--hv-sans); text-transform: none; letter-spacing: 0;
+  text-decoration: none; box-shadow: none;
+}
+.hv-topbar #auth-area .snapshot-avatar {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: rgba(4, 36, 26, .9); color: var(--hv-mint); font-size: 12px; font-weight: 800;
+  overflow: hidden;
+}
+.hv-topbar #auth-area .snapshot-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.hv-topbar #auth-area .logout-link {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  color: var(--hv-faint); text-decoration: none; font-size: 15px;
+}
+.hv-topbar .menu-toggle { display: none; }
+
+@media (max-width: 1180px) {
+  .hv-topbar .main-nav > a, .hv-topbar .main-nav > .nav-group > button { padding: 0 10px; font-size: 14px; }
+  .hv-discord-link span { display: none; }
+  .hv-discord-link { width: 40px; padding: 0; justify-content: center; }
+}
+@media (max-width: 1050px) {
+  /* backdrop-filter would make the fixed menu panel size itself to the header */
+  .topbar.snapshot-topbar.hv-topbar { gap: 10px; backdrop-filter: none; -webkit-backdrop-filter: none; background: #04110d; }
+  .hv-topbar .brand { margin-right: auto; }
+  .hv-topbar .menu-toggle {
+    order: 3; display: grid; place-content: center; gap: 4px;
+    width: 42px; height: 42px; border-radius: 12px;
+    border: 1px solid var(--hv-line-strong); background: transparent; cursor: pointer;
+  }
+  .hv-topbar .menu-toggle span { display: block; width: 18px; height: 2px; border-radius: 2px; background: var(--hv-text); }
+  .hv-topbar .snapshot-topbar-tools { order: 2; }
+  .hv-topbar .main-nav {
+    display: none; position: fixed; inset: var(--hv-header) 0 0 0;
+    flex-direction: column; align-items: stretch; justify-content: flex-start;
+    gap: 4px; padding: 14px 16px 40px; overflow-y: auto;
+    background: #06150f; border-top: 1px solid var(--hv-line);
+  }
+  .hv-topbar .main-nav.open { display: flex; }
+  .hv-topbar .main-nav.open > .nav-group:not([hidden]) { display: block; width: 100%; }
+  .hv-topbar .main-nav > a,
+  .hv-topbar .main-nav > .nav-group > button,
+  .hv-topbar .main-nav.open > .nav-group > button {
+    width: 100%; justify-content: space-between; min-height: 50px;
+    padding: 0 14px; border-radius: 12px; font-size: 16px;
+  }
+  .hv-topbar .nav-group .mega-menu,
+  .hv-topbar .nav-group .mega-menu.hv-menu-wide,
+  .hv-topbar #my-stuff-nav-group .mega-menu,
+  .hv-topbar #marketplace-nav-group .mega-menu,
+  .hv-topbar #community-nav-group .mega-menu,
+  .hv-topbar #admin-nav-group .mega-menu,
+  .hv-topbar #help-nav-group .mega-menu {
+    position: static; transform: none; width: 100%; max-width: none;
+    grid-template-columns: 1fr; margin: 2px 0 8px;
+    box-shadow: none; background: rgba(255, 255, 255, .03); border-color: var(--hv-line);
+  }
+}
+@media (max-width: 520px) {
+  .topbar.snapshot-topbar.hv-topbar { gap: 8px; padding: 0 12px; }
+  .hv-topbar .snapshot-wordmark { font-size: 15px; }
+  .hv-discord-link { display: none; }
+  .hv-topbar #auth-area .steam-signin { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hv-topbar #auth-area .steam-signin { padding-right: 12px; font-size: 13px; }
+  .hv-topbar #auth-area .logout-link { display: none; }
+}
+
+/* MY VALLEY TAB BAR (replaces the fixed left sidebar) ------------------ */
+.my-stuff-rail {
+  position: sticky; top: var(--hv-header); left: auto; bottom: auto; z-index: 900;
+  width: auto; margin: 0; padding: 0 clamp(14px, 3vw, 36px);
+  border: 0; border-bottom: 1px solid var(--hv-line); border-radius: 0;
+  background: rgba(6, 21, 16, .94); box-shadow: none;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  overflow: visible;
+}
+.my-stuff-rail h3 { display: none; }
+.my-stuff-rail .my-stuff-nav {
+  display: flex; gap: 4px; max-width: 1320px; margin: 0 auto;
+  overflow-x: auto; scrollbar-width: none; padding: 8px 0;
+}
+.my-stuff-rail .my-stuff-nav::-webkit-scrollbar { display: none; }
+.my-stuff-rail .my-stuff-nav a {
+  display: inline-flex; flex: none; align-items: center; gap: 7px;
+  min-height: 36px; padding: 0 13px; border-radius: 999px;
+  color: var(--hv-muted); background: transparent;
+  font: 700 14px/1 var(--hv-sans); white-space: nowrap;
+}
+.my-stuff-rail .my-stuff-nav a .rail-icon { font-size: 13px; width: auto; color: inherit; opacity: .8; }
+.my-stuff-rail .my-stuff-nav a:hover { color: #fff; background: rgba(255, 255, 255, .06); }
+.my-stuff-rail .my-stuff-nav a.is-active { color: var(--hv-mint-ink); background: var(--hv-mint); }
+.my-stuff-rail .my-stuff-nav a.is-active .rail-icon { opacity: 1; }
+.my-stuff-rail .rail-divider { flex: none; width: 1px; height: 22px; margin: auto 6px; background: var(--hv-line-strong); }
+body.has-my-stuff-rail main {
+  width: auto !important;
+  max-width: 1320px !important;
+  margin: 0 auto !important;
+  padding: 24px clamp(14px, 3vw, 36px) 48px !important;
+}
+body.has-my-stuff-rail footer:not(.hv-home-footer) { margin-left: 0; }
+
+/* PAGE HEADERS -------------------------------------------------------- */
+.page-header h1,
+.skin-page-header h1,
+.profile-page-header h1 {
+  font-family: var(--hv-display) !important;
+  font-size: clamp(24px, 3vw, 32px) !important;
+  font-weight: 700 !important;
+  letter-spacing: .01em !important;
+  color: var(--hv-cream) !important;
+}
+.page-header .overline { font-size: 12.5px !important; letter-spacing: .12em !important; }
+.page-header .section-intro { font-size: 15px !important; color: var(--hv-muted) !important; }
+
+/* SHARED HEADINGS ------------------------------------------------------ */
+/* One display face for page titles, one sans for everything below them. */
+main h1 { font-family: var(--hv-display) !important; letter-spacing: .01em; }
+main h2, main h3 { font-family: var(--hv-sans) !important; font-weight: 800; letter-spacing: -.01em; }
+main .home-roadmap h2 { font-family: var(--hv-display) !important; font-weight: 700; }
+
+/* BUTTONS ------------------------------------------------------------- */
+.btn, .button, button.primary, .primary-button {
+  border-radius: 10px;
+  font-family: var(--hv-sans);
+  font-weight: 800;
+}
+
+/* FOOTER -------------------------------------------------------------- */
+.site-footer, footer.snapshot-footer {
+  font-size: 13px;
+  color: var(--hv-faint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hv-topbar *, .my-stuff-rail * { transition: none !important; }
+}
+
+/* Calm, even page background (the fixed photo banner caused visible bands). */
+body {
+  background:
+    radial-gradient(1200px 600px at 50% -200px, rgba(52, 227, 155, .08), transparent 70%),
+    var(--hv-bg) !important;
+}
+.hv-topbar .snapshot-wordmark { white-space: nowrap; }

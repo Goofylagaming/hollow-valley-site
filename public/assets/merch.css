@@ -6,7 +6,7 @@
   border-radius: 12px;
   background: linear-gradient(100deg, #071c16f2, #123a28d9), url("/assets/images/hollow-valley-banner.png") center / cover;
 }
-.merch-kicker { margin: 0; color: #a3ddb0; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-wrap: balance; }
+.merch-kicker { margin: 0; color: #a3ddb0; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-wrap: balance; }
 .merch-hero h1 { margin: 14px 0; color: #f4e6c9; font: 600 clamp(32px, 4vw, 52px) / 1.12 Georgia, serif; }
 .merch-hero p { max-width: 40rem; margin: 0; color: #c8d5c9; font-size: 15px; line-height: 1.7; }
 .merch-primary {
@@ -44,19 +44,19 @@
 .merch-card figcaption {
   margin-top: 8px;
   color: #a3ddb0;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: .14em;
   text-transform: uppercase;
 }
 .merch-card h3 { margin: 12px 0 6px; color: #f5e6bb; font: 600 22px / 1.25 Georgia, serif; }
-.merch-card p { margin: 0; color: #bdd0c2; font-size: 13px; line-height: 1.65; }
+.merch-card p { margin: 0; color: #bdd0c2; font-size: 14px; line-height: 1.65; }
 .merch-price { margin-top: 10px; color: #f0d48a; font-weight: 750; }
 .merch-card a {
   display: inline-block;
   margin-top: 12px;
   color: #e8cc8a;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 750;
   text-decoration: underline;
   text-underline-offset: 4px;

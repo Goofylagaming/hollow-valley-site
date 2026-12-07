@@ -30,7 +30,7 @@ body {
   background:
     linear-gradient(rgba(0, 14, 11, .92), rgba(0, 10, 8, .96)),
     url('/assets/images/hollow-valley-banner.png') center top / cover fixed no-repeat;
-  font-size: 13px;
+  font-size: 14px;
 }
 body::before { display:none !important; }
 
@@ -89,7 +89,7 @@ body::before { display:none !important; }
   border-radius:6px;
   color:#e8eeeb;
   background:transparent;
-  font-size:9px;
+  font-size:12px;
   font-weight:700;
   letter-spacing:0;
   text-transform:none;
@@ -115,7 +115,7 @@ body::before { display:none !important; }
   outline:none;
   color:#eaf3ef;
   background:rgba(2,18,15,.78);
-  font-size:9px;
+  font-size:12px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.02);
 }
 .snapshot-search input::placeholder { color:#96a59f; }
@@ -144,7 +144,7 @@ body::before { display:none !important; }
   color:#fff;
   background:transparent;
   text-decoration:none;
-  font-size:13px;
+  font-size:14px;
 }
 .snapshot-notify:hover { background:rgba(255,255,255,.05); }
 .snapshot-topbar #auth-area { display:flex; align-items:center; gap:4px; }
@@ -159,7 +159,7 @@ body::before { display:none !important; }
   border-radius:7px;
   color:#fff;
   background:rgba(0,0,0,.18);
-  font-size:9px;
+  font-size:12px;
   font-weight:700;
   text-decoration:none;
 }
@@ -174,7 +174,7 @@ body::before { display:none !important; }
   background:
     linear-gradient(135deg, rgba(37,219,144,.22), rgba(3,27,21,.86)),
     url('/assets/images/hollow-valley-banner.png') 66% 45% / 220px auto no-repeat;
-  font-size:8px;
+  font-size:12px;
   overflow:hidden;
 }
 .snapshot-topbar .logout-link {
@@ -188,7 +188,7 @@ body::before { display:none !important; }
   border-radius:6px;
   color:#92aaa1;
   background:transparent;
-  font-size:11px;
+  font-size:13px;
 }
 .snapshot-topbar .logout-link:hover { color:#fff; background:rgba(255,255,255,.05); }
 .snapshot-topbar .menu-toggle { display:none; }
@@ -214,7 +214,7 @@ body::before { display:none !important; }
   border-radius:7px;
   color:#fff;
   background:linear-gradient(180deg, #0d8657, #07583e);
-  font-size:12px;
+  font-size:13.5px;
   line-height:1;
 }
 .my-stuff-nav { display:grid; gap:2px; }
@@ -228,14 +228,14 @@ body::before { display:none !important; }
   border-radius:6px;
   color:#e8f0ed;
   text-decoration:none;
-  font-size:9px;
+  font-size:12px;
   font-weight:650;
 }
 .my-stuff-nav a .rail-icon {
   color:#fff;
   opacity:.92;
   text-align:center;
-  font-size:11px;
+  font-size:13px;
 }
 .my-stuff-nav a:hover,
 .my-stuff-nav a.is-active {
@@ -286,14 +286,14 @@ body.has-my-stuff-rail footer:not(.hv-home-footer) {
 .page-header .overline {
   margin:0 0 2px !important;
   color:var(--snap-green) !important;
-  font-size:8px !important;
+  font-size:12px !important;
   letter-spacing:.08em !important;
 }
 .page-header .section-intro {
   max-width:770px !important;
   margin:0 !important;
   color:#aab8b3 !important;
-  font-size:9px !important;
+  font-size:12px !important;
   line-height:1.45 !important;
 }
 .page-header h1::before {
@@ -352,7 +352,7 @@ body.has-my-stuff-rail footer:not(.hv-home-footer) {
   border-radius:6px !important;
   color:#e7f2ed !important;
   background:#08241d !important;
-  font-size:8px !important;
+  font-size:12px !important;
   font-weight:750 !important;
   text-decoration:none !important;
 }
@@ -374,7 +374,7 @@ input, select, textarea {
   border-radius:6px !important;
   color:#eef5f2 !important;
   background:#041813 !important;
-  font-size:9px !important;
+  font-size:12px !important;
 }
 select option { background:#061b16; color:#fff; }
 .list-heading {
@@ -383,12 +383,12 @@ select option { background:#061b16; color:#fff; }
   padding:0 8px !important;
   border-bottom:1px solid rgba(62,122,98,.22) !important;
   color:#dce9e4 !important;
-  font-size:9px !important;
+  font-size:12px !important;
 }
 .list-heading span:first-child { color:#dce9e4; font-weight:800; }
 .list-heading small,
-.list-heading span:last-child { color:#738b82; font-size:8px; }
-.section-intro { color:#9eada8 !important; font-size:9px !important; line-height:1.5 !important; }
+.list-heading span:last-child { color:#738b82; font-size:12px; }
+.section-intro { color:#9eada8 !important; font-size:12px !important; line-height:1.5 !important; }
 .actions { gap:6px !important; }
 footer:not(.hv-home-footer) {
   min-height:34px !important;
@@ -396,7 +396,7 @@ footer:not(.hv-home-footer) {
   border-top:1px solid rgba(34,105,80,.16) !important;
   color:#62786f !important;
   background:#020d0a !important;
-  font-size:8px !important;
+  font-size:12px !important;
 }
 footer:not(.hv-home-footer) span:nth-child(2) { display:none !important; }
 
@@ -425,7 +425,7 @@ footer:not(.hv-home-footer) span:nth-child(2) { display:none !important; }
   font-size:25px;
 }
 .snapshot-welcome h1 { margin:0; font-size:18px; line-height:1.05; }
-.snapshot-welcome p { margin:3px 0 0; color:#9daea8; font-size:9px; }
+.snapshot-welcome p { margin:3px 0 0; color:#9daea8; font-size:12px; }
 .snapshot-home-hero {
   position:relative;
   margin:8px 0;
@@ -472,17 +472,17 @@ footer:not(.hv-home-footer) span:nth-child(2) { display:none !important; }
   color:var(--snap-green);
   background:rgba(40,225,148,.08);
   font-style:normal;
-  font-size:11px;
+  font-size:13px;
 }
-.snapshot-server-card small { color:#81938d; font-size:7px; }
-.snapshot-server-card b { color:#e8f2ee; font-size:9px; }
+.snapshot-server-card small { color:#81938d; font-size:12px; }
+.snapshot-server-card b { color:#e8f2ee; font-size:12px; }
 .snapshot-server-card b.online { color:var(--snap-green); }
 .snapshot-play-now {
   display:grid;
   place-items:center;
   color:#002a1a;
   background:linear-gradient(180deg, #39efa8, #18c97c);
-  font-size:10px;
+  font-size:12px;
   font-weight:900;
   text-decoration:none;
 }
@@ -527,8 +527,8 @@ footer:not(.hv-home-footer) span:nth-child(2) { display:none !important; }
 .snapshot-quick-card:nth-child(3) .snapshot-quick-art { background-position:80% 44%; }
 .snapshot-quick-card:nth-child(4) .snapshot-quick-art { background-position:54% 44%; }
 .snapshot-quick-copy { position:relative; z-index:1; display:grid; gap:2px; }
-.snapshot-quick-copy b { font-size:10px; }
-.snapshot-quick-copy span { color:#9fafaa; font-size:8px; line-height:1.3; }
+.snapshot-quick-copy b { font-size:12px; }
+.snapshot-quick-copy span { color:#9fafaa; font-size:12px; line-height:1.3; }
 .snapshot-quick-arrow { position:relative; z-index:1; color:#b9cac4; font-size:15px; }
 
 /* WALLET ------------------------------------------------- */
@@ -553,7 +553,7 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
   justify-content:center;
   align-items:flex-start;
 }
-.wallet-balance-v2 small { color:#9aa9a4; font-size:8px; }
+.wallet-balance-v2 small { color:#9aa9a4; font-size:12px; }
 .wallet-balance-v2 b {
   position:relative;
   margin:6px 0;
@@ -576,7 +576,7 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
   color:#fff3b3;
   background:radial-gradient(circle at 35% 30%, #f6c85b, #9a5e09 70%);
   box-shadow:0 0 14px rgba(245,189,49,.38);
-  font-size:13px;
+  font-size:14px;
   font-weight:900;
 }
 .wallet-earning-grid {
@@ -586,7 +586,7 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
   gap:6px !important;
 }
 .wallet-earning-grid .summary-tile { min-height:50px; padding:9px !important; }
-.wallet-earning-grid .summary-tile b { color:#eaf4f0 !important; font-size:13px !important; }
+.wallet-earning-grid .summary-tile b { color:#eaf4f0 !important; font-size:14px !important; }
 .wallet-earning-grid .summary-tile:last-child b { color:var(--snap-green) !important; }
 .wallet-progress-panel { grid-column:1 / -1; margin:0 !important; padding:8px !important; }
 .wallet-activity-heading,
@@ -597,7 +597,7 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
   min-height:31px !important;
   padding:5px 10px !important;
   border-bottom:1px solid rgba(74,119,101,.13) !important;
-  font-size:8px !important;
+  font-size:12px !important;
 }
 
 /* FRIENDS ------------------------------------------------ */
@@ -618,7 +618,7 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
   min-height:38px !important;
   padding:5px 8px !important;
   border-bottom:1px solid rgba(66,120,99,.13) !important;
-  font-size:8px !important;
+  font-size:12px !important;
 }
 
 /* SKIN STUDIO -------------------------------------------- */
@@ -641,7 +641,7 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
 .skin-color-grid { gap:5px !important; }
 .skin-color-row { min-height:31px !important; padding:4px 6px !important; }
 .skin-model-toolbar,
-.skin-preview-meta { font-size:8px !important; }
+.skin-preview-meta { font-size:12px !important; }
 
 /* MY CHARACTERS / DINO HISTORY --------------------------- */
 .prime-tracker-panel { padding:8px !important; }
@@ -673,10 +673,10 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
 }
 .prime-zone-row:nth-child(2n)::before { background-position:24% 48%; }
 .prime-zone-row:nth-child(3n)::before { background-position:78% 45%; }
-.prime-zone-type { color:var(--snap-green) !important; font-size:7px !important; }
-.prime-zone-row strong { font-size:11px !important; }
+.prime-zone-type { color:var(--snap-green) !important; font-size:12px !important; }
+.prime-zone-row strong { font-size:13px !important; }
 .prime-zone-row small,
-.prime-zone-meta { font-size:8px !important; }
+.prime-zone-meta { font-size:12px !important; }
 
 /* PROFILE ------------------------------------------------ */
 .profile-identity-panel { padding:10px !important; }
@@ -724,12 +724,12 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
 .dino-card.market-species-card:nth-child(3n)::before { background-position:80% 45%; }
 .dino-card.market-species-card:nth-child(4n)::before { background-position:55% 44%; }
 .dino-card .dino-info { position:relative; z-index:1; }
-.dino-card .dino-info h3 { margin:0 0 4px !important; font-size:11px !important; }
-.dino-card .dino-info small { font-size:7px !important; }
+.dino-card .dino-info h3 { margin:0 0 4px !important; font-size:13px !important; }
+.dino-card .dino-info small { font-size:12px !important; }
 .market-tier-list { position:relative; z-index:1; display:grid; gap:4px; }
 .market-tier { padding:6px !important; border-radius:6px !important; }
 .market-tier-title b,
-.market-tier-meta { font-size:8px !important; }
+.market-tier-meta { font-size:12px !important; }
 .market-tier-actions .small-button { min-height:25px !important; }
 .storage-grid { gap:7px !important; }
 
@@ -755,7 +755,7 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
   min-height:32px;
   padding:0 9px;
   border-bottom:1px solid rgba(56,126,98,.18);
-  font-size:9px;
+  font-size:12px;
   font-weight:800;
 }
 .groups-card-title .dot { width:7px; height:7px; border-radius:50%; background:var(--snap-green); box-shadow:0 0 10px rgba(48,230,154,.5); }
@@ -771,8 +771,8 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
     url('/assets/images/hollow-valley-banner.png') center / cover no-repeat;
 }
 .group-detail { padding:8px; }
-.group-detail h3 { margin:0 0 3px; font-size:12px; }
-.group-meta { color:#8fa29b; font-size:8px; }
+.group-detail h3 { margin:0 0 3px; font-size:13.5px; }
+.group-meta { color:#8fa29b; font-size:12px; }
 .group-member-list { margin-top:7px; display:grid; gap:4px; }
 .group-member {
   display:grid;
@@ -783,7 +783,7 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
   padding:3px 5px;
   border-radius:5px;
   background:rgba(1,14,11,.45);
-  font-size:8px;
+  font-size:12px;
 }
 .group-avatar {
   width:22px; height:22px; border-radius:50%;
@@ -798,7 +798,7 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
   align-items:center;
   padding:6px 8px;
   border-bottom:1px solid rgba(65,116,97,.14);
-  font-size:8px;
+  font-size:12px;
 }
 .previous-group-art { height:58px; border-radius:5px; background:url('/assets/images/hollow-valley-banner.png') center / cover no-repeat; }
 .previous-group-row:nth-child(2n) .previous-group-art { background-position:25% 50%; }
@@ -808,7 +808,7 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
 @media (max-width: 1050px) {
   .topbar.snapshot-topbar { grid-template-columns:100px 1fr max-content; }
   .snapshot-search { display:none; }
-  .snapshot-topbar .main-nav > a { padding:0 6px; font-size:8px; }
+  .snapshot-topbar .main-nav > a { padding:0 6px; font-size:12px; }
   .dino-grid { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
   .snapshot-quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
@@ -907,7 +907,7 @@ body.has-my-stuff-rail .wallet-section { padding:8px !important; }
     justify-content:flex-start;
     min-height:42px;
     padding:8px 12px;
-    font-size:12px;
+    font-size:13.5px;
     white-space:normal;
   }
   .snapshot-topbar .snapshot-topbar-tools {
@@ -1027,7 +1027,7 @@ main :is(a, button, input, select, textarea):focus-visible {
   border-radius:6px;
   color:var(--snap-text);
   background:transparent;
-  font-size:9px;
+  font-size:12px;
   font-weight:700;
   cursor:pointer;
 }
@@ -1060,7 +1060,7 @@ main :is(a, button, input, select, textarea):focus-visible {
   border-radius:6px;
   color:var(--snap-text);
   background:transparent;
-  font-size:11px;
+  font-size:13px;
   text-decoration:none;
 }
 .snapshot-topbar .nav-group .mega-menu a:hover,
@@ -1069,7 +1069,7 @@ main :is(a, button, input, select, textarea):focus-visible {
   .snapshot-topbar .main-nav.open > .nav-group:not([hidden]) { display:block; grid-column:1 / -1; width:100%; }
   .snapshot-topbar .main-nav.open > .nav-group > button {
     width:100%; min-height:42px; padding:8px 12px; text-align:left;
-    font-size:12px;
+    font-size:13.5px;
   }
   .snapshot-topbar .nav-group .mega-menu { position:static; width:100%; max-width:none; box-shadow:none; }
 }

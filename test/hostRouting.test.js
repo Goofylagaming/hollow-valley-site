@@ -55,7 +55,7 @@ for (const legacyHost of [
 test("HollowValleyIsle.com serves the main portal", async () => {
   const response = await request("/", HOLLOW_VALLEY_HOSTNAME);
   assert.strictEqual(response.status, 200);
-  assert.match(response.body, /snapshot-welcome/);
-  assert.match(response.body, /snapshot-quick-grid/);
+  assert.match(response.body, /class="hv-hero"/);
+  assert.match(response.body, /class="hv-tools"/);
   assert.match(response.body, /href="\/wallet"/);
 });

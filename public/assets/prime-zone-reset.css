@@ -9,7 +9,7 @@
   appearance:none; border:1px solid #c0a06b; border-radius:6px;
   padding:10px 15px; min-height:40px; cursor:pointer;
   background:#305b42; color:#f6e5c7;
-  font:700 12px Manrope,Arial,sans-serif;
+  font:700 13.5px Manrope,Arial,sans-serif;
 }
 .prime-reset-controls button.prime-zone-reset-button:hover{background:#396e4c;}
 .prime-reset-controls button.prime-zone-reset-button:focus-visible{
@@ -17,12 +17,12 @@
 }
 .prime-reset-controls button.prime-zone-reset-button:disabled{opacity:.55;cursor:wait;}
 .prime-reset-controls .prime-reset-hint{
-  flex:1 1 260px;margin:0;color:#d5c5a2;font-size:11px;line-height:1.6;
+  flex:1 1 260px;margin:0;color:#d5c5a2;font-size:13px;line-height:1.6;
 }
 .prime-reset-controls [data-prime-reset-feedback]{
-  flex-basis:100%;min-height:14px;color:#b9dfbf;font-size:12px;line-height:1.6;
+  flex-basis:100%;min-height:14px;color:#b9dfbf;font-size:13.5px;line-height:1.6;
 }
-.prime-reset-timestamp{margin:10px 0;color:#c6caad;font-size:11px;}
+.prime-reset-timestamp{margin:10px 0;color:#c6caad;font-size:13px;}
 @media(max-width:590px){
  .prime-reset-controls{align-items:stretch;flex-direction:column;}
  .prime-reset-controls button.prime-zone-reset-button{width:100%;}
