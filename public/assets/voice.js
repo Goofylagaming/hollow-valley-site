@@ -50,6 +50,13 @@
   let connectChain = Promise.resolve();
   const remoteAudio = new Set();
   let audioHolder = null;
+  // The Windows companion app runs this page in its own window and shows the
+  // state, levels and mute on its dashboard. In a normal browser this is null.
+  const host = window.hvCompanion && window.hvCompanion.voiceHost === true ? window.hvCompanion : null;
+  let micLevel = 0;
+  let nearbyCount = 0;
+  let nearbyTalking = false;
+  let firstOpenReported = false;
 
   function withTimeout(promise, ms) {
     let timer = 0;
@@ -132,6 +139,24 @@
     muteButton.hidden = state !== "on" && state !== "muted";
     muteButton.textContent = state === "muted" ? "Unmute" : "Mute";
     muteButton.setAttribute("aria-pressed", state === "muted" ? "true" : "false");
+    reportToApp(state);
+  }
+
+  function reportToApp(state) {
+    if (!host) return;
+    const firstOpen = (state === "on" || state === "muted") && !firstOpenReported;
+    if (firstOpen) firstOpenReported = true;
+    try {
+      host.reportState({ state, label: label.textContent, detail: detail.textContent, muted, speaking, nearby: nearbyCount, someoneTalking: nearbyTalking, firstOpen: firstOpen && state === "on" });
+    } catch { /* the app window may be closing */ }
+  }
+
+  function setMuted(next) {
+    if (!gatedTrack) return;
+    muted = next;
+    gatedTrack.enabled = !muted;
+    speaking = false;
+    setState(muted ? "muted" : "on");
   }
 
   function enqueue(task) {
@@ -222,6 +247,11 @@
     else nearby.textContent = `${count} players nearby can hear you.`;
     nearby.dataset.count = String(count);
     if (talking) talking.hidden = !(count > 0 && someoneTalking);
+    if (host && (count !== nearbyCount || someoneTalking !== nearbyTalking)) {
+      nearbyCount = count;
+      nearbyTalking = someoneTalking;
+      reportToApp(label.dataset.state);
+    }
   }
 
   function applyVolumes() {
@@ -322,11 +352,13 @@
     gateTimer = setInterval(() => {
       if (!audioContext) return;
       if (muted || audioContext.state !== "running") {
+        micLevel = 0;
         gain.gain.setTargetAtTime(0, audioContext.currentTime, 0.01);
         speaking = false;
         return;
       }
       const rms = sampleLevel(analyser, samples);
+      micLevel = rms;
       const now = performance.now();
       if (rms >= GATE_RMS) holdUntil = now + GATE_HOLD_MS;
       const open = now < holdUntil;
@@ -589,12 +621,28 @@
     enqueue(() => startVoice());
   });
   muteButton.addEventListener("click", () => {
-    if (!gatedTrack) return;
-    muted = !muted;
-    gatedTrack.enabled = !muted;
-    speaking = false;
-    setState(muted ? "muted" : "on");
+    setMuted(!muted);
   });
+
+  if (host) {
+    host.onCommand((command) => {
+      if (command === "toggle-mute") setMuted(!muted);
+      else if (command === "mute") setMuted(true);
+      else if (command === "unmute") setMuted(false);
+    });
+    // Mic and incoming levels for the dashboard meters, about ten times a second.
+    setInterval(() => {
+      let incoming = 0;
+      if (room && room.remoteParticipants) {
+        for (const participant of room.remoteParticipants.values()) {
+          const row = latest.get(participant.identity);
+          if (row && row.audible && row.gain > 0) incoming = Math.max(incoming, (Number(participant.audioLevel) || 0) * row.gain);
+        }
+      }
+      // Speech RMS sits around 0.02-0.25; scale it so normal talking fills most of the bar.
+      try { host.reportLevels({ mic: Math.min(1, micLevel * 4), incoming: Math.min(1, incoming) }); } catch { /* closing */ }
+    }, 100);
+  }
   window.addEventListener("pagehide", () => {
     leaving = true;
     clearTimers();

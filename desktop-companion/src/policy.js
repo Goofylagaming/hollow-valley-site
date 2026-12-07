@@ -58,4 +58,60 @@ function trayText(summary) {
   return `Hollow Valley: ${server}${friends}`;
 }
 
-module.exports = { SITE, EVENT_SOON_MS, isAppUrl, allowPermission, alerts, trayText };
+// ---- App settings (hotkeys, voice, overlay). Stored as JSON in the user's app data folder.
+const DEFAULT_SETTINGS = Object.freeze({
+  hotkeys: Object.freeze({ talk: "F8", voiceWindow: "CommandOrControl+Shift+V", overlay: "CommandOrControl+Shift+O" }),
+  voice: Object.freeze({ mode: "open", autoConnect: false }),
+  overlay: Object.freeze({ enabled: false, clickThrough: true, opacity: 0.9, corner: "top-right", size: 300 }),
+  app: Object.freeze({ closeToTray: true, launchAtLogin: false, alerts: true }),
+});
+const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
+const MODIFIERS = new Set(["CommandOrControl", "Control", "Ctrl", "Alt", "Shift", "Super"]);
+const KEY_RE = /^(?:[A-Z0-9]|F(?:[1-9]|1[0-9]|2[0-4])|Space|Tab|Insert|Home|End|PageUp|PageDown|Up|Down|Left|Right|Backspace|Delete|Num[0-9]|numadd|numsub|nummult|numdiv|numdec|`|-|=|\[|\]|;|'|,|\.|\/|\\)$/;
+
+// A global shortcut is a key, optionally with modifiers. A bare letter or digit would
+// steal normal typing from the game, so those need a modifier. F-keys and numpad keys may stand alone.
+function validAccelerator(value) {
+  if (typeof value !== "string" || value.length > 60) return false;
+  const parts = value.split("+");
+  const key = parts.pop();
+  if (!KEY_RE.test(key)) return false;
+  if (parts.some((m) => !MODIFIERS.has(m)) || new Set(parts).size !== parts.length) return false;
+  const standalone = /^(?:F\d+|Num\d|num\w+|Insert|Home|End|PageUp|PageDown|Delete)$/.test(key);
+  return standalone || parts.length > 0;
+}
+
+function sanitizeSettings(input) {
+  const src = input && typeof input === "object" ? input : {};
+  const d = DEFAULT_SETTINGS;
+  const pick = (v, ok, fallback) => (ok(v) ? v : fallback);
+  const bool = (v) => typeof v === "boolean";
+  const hk = src.hotkeys || {}, vo = src.voice || {}, ov = src.overlay || {}, ap = src.app || {};
+  const hotkeys = {};
+  for (const k of Object.keys(d.hotkeys)) hotkeys[k] = hk[k] === "" ? "" : pick(hk[k], validAccelerator, d.hotkeys[k]);
+  // Two actions on one key would fight; keep the first and clear the rest.
+  const seen = new Set();
+  for (const k of Object.keys(hotkeys)) { if (hotkeys[k] && seen.has(hotkeys[k])) hotkeys[k] = ""; else seen.add(hotkeys[k]); }
+  return {
+    hotkeys,
+    voice: { mode: pick(vo.mode, (v) => v === "open" || v === "toggle", d.voice.mode), autoConnect: pick(vo.autoConnect, bool, d.voice.autoConnect) },
+    overlay: {
+      enabled: pick(ov.enabled, bool, d.overlay.enabled),
+      clickThrough: pick(ov.clickThrough, bool, d.overlay.clickThrough),
+      opacity: Number.isFinite(ov.opacity) ? Math.min(1, Math.max(0.3, Math.round(ov.opacity * 100) / 100)) : d.overlay.opacity,
+      corner: pick(ov.corner, (v) => CORNERS.includes(v), d.overlay.corner),
+      size: Number.isFinite(ov.size) ? Math.min(480, Math.max(220, Math.round(ov.size))) : d.overlay.size,
+    },
+    app: { closeToTray: pick(ap.closeToTray, bool, d.app.closeToTray), launchAtLogin: pick(ap.launchAtLogin, bool, d.app.launchAtLogin), alerts: pick(ap.alerts, bool, d.app.alerts) },
+  };
+}
+
+// Where the overlay sits on a display's work area.
+function overlayBounds(workArea, corner, size, margin = 16) {
+  const w = size, h = Math.round(size * 1.3);
+  const left = corner.endsWith("left") ? workArea.x + margin : workArea.x + workArea.width - w - margin;
+  const top = corner.startsWith("top") ? workArea.y + margin : workArea.y + workArea.height - h - margin;
+  return { x: left, y: top, width: w, height: h };
+}
+
+module.exports = { SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };
