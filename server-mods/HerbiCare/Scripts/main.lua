@@ -24,7 +24,7 @@
 -- puts that player on a cooldown (15 min default, kept across restarts).
 
 local MOD_NAME    = "HerbiCare"
-local MOD_VERSION = "v002.1"
+local MOD_VERSION = "v002.2"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -119,6 +119,9 @@ local DEFAULTS = {
     fruitdrop_food_multiplier     = "3.0",   -- x food values on dropped fruit
     fruitdrop_max_count           = "5",
     chat_commands_enabled         = "true",  -- !fruitdrop / !fruit in game chat
+    fruitdrop_mode                = "plant", -- plant = an edible ground plant (melon/pumpkin); fruit = a loose fruit actor
+    fruitdrop_plant_kinds         = "melon,pumpkin",
+    fruitdrop_lifetime_minutes    = "10",    -- dropped plants/fruit disappear after this
     fruitdrop_cooldown_minutes    = "15",
     fruitdrop_nutrient_bonus      = "0.15",  -- share of a full bar added to each nutrient (0-0.5)
     fruitdrop_kinds               = "orange,mango,melon,papaya,banana,jackfruit,coconut,pumpkin,cashew,brazilnut",
@@ -604,13 +607,44 @@ local function groundZ(worldContext, x, y, nearZ, ignore)
     return l and tonumber(l.Z) or nil
 end
 
+local PLANT_KINDS = { melon = "HornedMelonStaticSpawner", pumpkin = "PumpkinStaticSpawner", cashew = "CashewStaticSpawner",
+    orange = "VariegatedOrangeStaticSpawner", mango = "MangoTreeStaticSpawner", papaya = "PapayaTreeStaticSpawner",
+    banana = "BananaTreeStaticSpawner", coconut = "CoconutTreeStaticSpawner", jackfruit = "JackfruitTreeStaticSpawner" }
+
+local function plantClassFor(kind)
+    if kind == nil or kind == "" or kind == "random" or PLANT_KINDS[kind:lower()] == nil then
+        local list = {}
+        for k in tostring(cfg.fruitdrop_plant_kinds or ""):gmatch("[%w]+") do
+            if PLANT_KINDS[k:lower()] then list[#list + 1] = k:lower() end
+        end
+        kind = #list > 0 and list[math.random(#list)] or "melon"
+    end
+    local want = PLANT_KINDS[kind:lower()]:lower()
+    for _, p in ipairs(findAll("TIEdiblePlant")) do
+        if valid(p) and className(p):lower():find(want, 1, true) then
+            local ok, cls = pcall(function() return p:GetClass() end)
+            if ok and cls then return cls, className(p) end
+        end
+    end
+    return nil
+end
+
 local function fruitDrop(steam, kind, scale, count)
     if not cfgBool("fruitdrop_enabled") then return false, "fruit drops are switched off" end
     if type(steam) ~= "string" or not steam:match("^%d+$") then return false, "need a Steam64 id" end
     local pawn, err = pawnForSteam(steam)
     if pawn == nil then return false, err end
-    local cls, cname = fruitClassFor(kind)
-    if cls == nil then cls, cname = fruitClassFor("orange") end
+    local plantMode = tostring(cfg.fruitdrop_mode):lower() == "plant"
+    local cls, cname
+    if plantMode then
+        cls, cname = plantClassFor(kind)
+        if cls == nil then cls, cname = plantClassFor("melon") end
+    end
+    if cls == nil then
+        plantMode = false
+        cls, cname = fruitClassFor(kind)
+        if cls == nil then cls, cname = fruitClassFor("orange") end
+    end
     if cls == nil then return false, "no " .. tostring(kind or "fruit") .. " on the map to copy" end
     scale = math.max(0.5, math.min(cfgNum("fruitdrop_max_scale"), tonumber(scale) or cfgNum("fruitdrop_default_scale")))
     count = math.max(1, math.min(cfgNum("fruitdrop_max_count"), math.floor(tonumber(count) or 1)))
@@ -628,7 +662,7 @@ local function fruitDrop(steam, kind, scale, count)
         local side = (i % 2 == 0) and 60 or -60
         local spot = { X = loc.X + fwd.X * off - fwd.Y * side, Y = loc.Y + fwd.Y * off + fwd.X * side, Z = loc.Z }
         local gz = groundZ(gm, spot.X, spot.Y, loc.Z, pawn)
-        spot.Z = gz and (gz + 20 * scale) or (loc.Z + 50)
+        spot.Z = gz and (plantMode and gz or (gz + 20 * scale)) or (loc.Z + 50)
         local fruit
         local ok, e = pcall(function() fruit = world:SpawnActor(cls, spot, { Pitch = 0, Yaw = 0, Roll = 0 }) end)
         if ok and valid(fruit) then
@@ -637,6 +671,8 @@ local function fruitDrop(steam, kind, scale, count)
                 local v = prop(fruit, p)
                 if type(v) == "number" then setProp(fruit, p, v * fm) end
             end
+            local life = cfgNum("fruitdrop_lifetime_minutes") * 60
+            if life > 0 then pcall(function() fruit:SetLifeSpan(life) end) end
             pcall(function() fruit:SetReplicates(true) end)
             pcall(function() fruit:ForceNetUpdate() end)
             made = made + 1
@@ -710,7 +746,25 @@ local NUTRIENT_WORDS = {
     { label = "gamma", words = { "lipid", "gamma", "fat" } },
 }
 
+-- FNutrientsValues field names, read from the server binary (7 Dec 2026)
+local KNOWN_NUTRIENT_FIELDS = { alpha = "CarbValue", beta = "ProteinValue", gamma = "LipidValue" }
+
 local function nutrientSlots(pawn)
+    local st = prop(pawn, "NutrientsStruct")
+    if st ~= nil then
+        local slots, fields, okAll = {}, {}, true
+        for label, field in pairs(KNOWN_NUTRIENT_FIELDS) do
+            local v
+            pcall(function() v = st[field] end)
+            if type(v) == "number" then
+                slots[label] = field
+                fields[#fields + 1] = { name = field, kind = "FloatProperty" }
+            else
+                okAll = false
+            end
+        end
+        if okAll then return slots, fields end
+    end
     local fields = structFields(pawn, "NutrientsStruct")
     local slots = {}
     for _, nw in ipairs(NUTRIENT_WORDS) do
@@ -778,7 +832,7 @@ end
 -- management agent (v0.8.1+) picks these up and sends them over RCON (0x11).
 local OUTBOX_PATH = SAVED_DIR .. "/outbox.ndjson"
 local function tellPlayer(steam, text)
-    appendLine(OUTBOX_PATH, string.format('{"steam":"%s","text":"%s"}', jsonEscape(steam), jsonEscape(text)))
+    appendLine(OUTBOX_PATH, string.format('{"steam":"%s","text":"%s","ts":%d}', jsonEscape(steam), jsonEscape(text), os.time()))
 end
 
 -- cooldowns survive restarts
@@ -905,6 +959,10 @@ local function handle(tokens)
         if pawn == nil then return false, err end
         local d = describeNutrients(pawn); log("nutrients " .. tostring(tokens[2]) .. ": " .. d); return true, d
     elseif verb == "chatdrop" then return chatFruitDrop(tokens[2] or "", tokens[3])
+    elseif verb == "cooldownreset" then
+        if cooldowns == nil then loadCooldowns() end
+        if tokens[2] then cooldowns[tokens[2]] = nil else cooldowns = {} end
+        saveCooldowns(); return true, "cooldown cleared"
     end
     return false, "unknown command: " .. tostring(verb)
 end
