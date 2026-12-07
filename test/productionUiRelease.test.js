@@ -169,7 +169,7 @@ test("every public page preloads the upgraded UI without losing its base CSS", (
     const modern = html.indexOf("/assets/ui-v2.css?v=3");
     const theme = html.search(/\/assets\/snapshot-ui\.css\?v=\d+/);
     assert.ok(base >= 0 && modern > base && theme > modern, page);
-    if (page === "index.html" || railPages.has(page)) {
+    if (railPages.has(page)) {
       assert.match(html, /<body class="has-my-stuff-rail">/, page);
     }
   }

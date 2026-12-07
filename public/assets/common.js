@@ -296,30 +296,36 @@ window.HDS = (function () {
   }
 
   const RAIL_ITEMS = [
-    ["/profile", "♟", "My Profile"],
-    ["/wallet", "V", "Wallet"],
+    ["/profile", "♟", "Profile"],
+    ["/wallet", "◈", "Wallet"],
+    ["/quests", "▤", "Quests"],
+    ["/mydinos", "✣", "Dino History"],
+    ["/dinostorage/", "▣", "Dino Storage"],
     ["/skins?tab=mine", "◆", "My Skins"],
     ["/skins", "⚒", "Skin Studio"],
-    ["/friends", "♟", "Friends"],
+    ["/friends", "☺", "Friends"],
     ["/groups", "♣", "Groups"],
-    ["/mydinos", "♟", "My Characters"],
-    ["/dinostorage/", "▣", "Dino Storage"],
     ["/bodydrop", "◉", "Body Drop"],
-    ["/how-to/", '<svg class="home-hub-guide-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/how-to/icons.svg#book"></use></svg>', "How-To Guide"],
     ["/arcade", "✦", "Arcade"],
   ];
 
   function railEnabled(path) {
     // /arcade draws its own shell. /arcade-skins still uses this rail.
     if (path === "/arcade") return false;
-    return path === "/" || [
+    return [
       "/profile", "/wallet", "/skins", "/friends", "/groups", "/mydinos",
       "/dinostorage", "/bodydrop", "/marketplace", "/arcade"
     ].some((prefix) => path.startsWith(prefix));
   }
 
   function railItemMatches(href, path) {
-    const cleanHref = normalizePath(String(href).split("?")[0]);
+    const [rawPath, query = ""] = String(href).split("?");
+    const cleanHref = normalizePath(rawPath);
+    if (cleanHref === "/skins" && path === "/skins") {
+      const wantsMine = /(^|&)tab=mine(&|$)/.test(query);
+      const onMine = new URLSearchParams(window.location.search).get("tab") === "mine";
+      return wantsMine === onMine;
+    }
     if (cleanHref === "/skins" && path === "/skins") return true;
     if (cleanHref === "/mydinos" && path.startsWith("/mydinos")) return true;
     if (cleanHref === "/dinostorage" && path.startsWith("/dinostorage")) return true;
@@ -341,7 +347,7 @@ window.HDS = (function () {
       const active = railItemMatches(href, path) ? " is-active" : "";
       return `<a class="${active.trim()}" href="${href}"><span class="rail-icon">${icon}</span><span>${label}</span></a>`;
     }).join("");
-    aside.innerHTML = `<h3>My Stuff</h3><nav class="my-stuff-nav">${items}<div class="rail-divider"></div><a href="/quests"><span class="rail-icon">▤</span><span>My Quests</span></a><a href="/profile#account-links"><span class="rail-icon">⚙</span><span>Settings</span></a></nav>`;
+    aside.innerHTML = `<h3>My Valley</h3><nav class="my-stuff-nav" aria-label="My Valley sections">${items}<div class="rail-divider"></div><a href="/profile#account-links"><span class="rail-icon">⚙</span><span>Settings</span></a></nav>`;
     navSlot.insertAdjacentElement("afterend", aside);
     document.body.classList.add("has-my-stuff-rail");
   }
@@ -424,6 +430,8 @@ window.HDS = (function () {
 
   async function initNav() {
     ensureSnapshotStyles();
+    const mainEl = document.querySelector("main");
+    if (mainEl && !mainEl.id) mainEl.id = "main-content";
     // Reserve the sidebar layout before the asynchronous navigation fetch.
     // Otherwise the main content jumps when the rail is finally injected.
     if (railEnabled(normalizePath(window.location.pathname))) {

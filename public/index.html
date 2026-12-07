@@ -12,150 +12,119 @@
   <link rel="stylesheet" href="/assets/home-hub.css?v=2">
   <link rel="stylesheet" href="/assets/home-updates.css?v=1">
   <link rel="stylesheet" href="/assets/subscriber-progress.css?v=2">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
+  <link rel="stylesheet" href="/assets/home-2027.css?v=1">
 </head>
-<body class="has-my-stuff-rail">
+<body class="hv-home">
   <div class="app-shell">
     <div id="nav-slot"></div>
 
-    <main class="home-main snapshot-home">
-      <section class="snapshot-welcome home-hub-welcome">
-        <div class="home-hub-welcome-copy">
-          <p class="home-hub-eyebrow">AUSTRALIAN ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</p>
-          <h1>Welcome to Hollow Valley, <span id="snapshot-welcome-name">Survivor</span></h1>
-          <p>Your dinosaurs, Valley Coins, friends and server community — in one place.</p>
+    <main class="home-main snapshot-home hv-home-main" id="main-content">
+      <section class="hv-hero" aria-labelledby="hv-hero-heading">
+        <div class="hv-hero-copy">
+          <p class="hv-eyebrow">Australian The Isle: Evrima server</p>
+          <h1 id="hv-hero-heading">Survive the Valley.</h1>
+          <p class="hv-hero-lede">2x growth, custom skins, dino storage and a player marketplace, with an Aussie community that plays in your time zone.</p>
+          <p class="hv-hero-welcome">Welcome, <span id="snapshot-welcome-name">Survivor</span>.</p>
+          <div class="hv-hero-actions">
+            <a class="hv-btn hv-btn-primary" href="/how-to/">How to join</a>
+            <a class="hv-btn hv-btn-ghost" href="https://discord.gg/hollowvalley" target="_blank" rel="noopener noreferrer">Join our Discord ↗</a>
+          </div>
+          <div class="hv-status" aria-label="Server snapshot">
+            <a class="hv-stat" href="/livemap">
+              <small>Players online</small><b id="home-player-count">— / —</b>
+            </a>
+            <a class="hv-stat" href="/livemap">
+              <small>Map</small><b>Gateway</b>
+            </a>
+            <a class="hv-stat" href="/status" aria-label="View website and game-server status details">
+              <small>Server status</small><b class="online" id="home-server-state">CHECKING</b>
+            </a>
+          </div>
         </div>
-        <nav class="home-hub-welcome-links" aria-label="Welcome shortcuts">
-          <a class="home-hub-guide-link" href="/how-to/">
-            <svg class="home-hub-guide-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/how-to/icons.svg#book"></use></svg>
-            <span class="home-hub-guide-label"><strong>How-To Guide</strong><small>Get started and learn about the server</small></span>
-          </a>
-          <a href="https://discord.gg/hollowvalley" target="_blank" rel="noopener noreferrer">Discord <svg class="home-hub-guide-icon home-hub-shortcut-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/how-to/icons.svg#out"></use></svg></a>
-          <a href="/events">Events <svg class="home-hub-guide-icon home-hub-shortcut-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/how-to/icons.svg#out"></use></svg></a>
-        </nav>
-      </section>
-
-
-      <div class="home-overview">
-        <section class="snapshot-home-hero" aria-label="Hollow Valley">
-        <img class="home-brand-art" src="/assets/images/hollow-valley-home-art.webp" alt="Hollow Valley — dinosaur community" width="1298" height="851" fetchpriority="high">
-        <div class="snapshot-server-bar">
-          <a class="snapshot-server-card" href="/profile">
-            <i>♟</i>
-            <div><small>Players Online</small><b id="home-player-count">— / —</b></div>
-          </a>
-          <a class="snapshot-server-card" href="/livemap">
-            <i>⌖</i>
-            <div><small>Server Map</small><b>Gateway</b></div>
-          </a>
-          <a class="snapshot-server-card" href="/status" aria-label="View website and game-server status details">
-            <i>◉</i>
-            <div><small>Server Status</small><b class="online" id="home-server-state">CHECKING</b></div>
-          </a>
-          <a class="snapshot-play-now" href="/livemap">Play Now</a>
+        <div class="hv-hero-art">
+          <img class="home-brand-art" src="/assets/images/hollow-valley-home-art.webp" alt="Hollow Valley logo with a dinosaur over the valley" width="1298" height="851" fetchpriority="high">
         </div>
       </section>
-        <aside class="home-hub-intro" aria-labelledby="home-hub-intro-heading">
-  <p class="home-hub-eyebrow">EVERYTHING IN ONE PLACE</p>
-  <h2 id="home-hub-intro-heading">Your home in the Valley.</h2>
-  <p>Use your Steam-linked profile to track your dinosaurs, Valley Coin rewards and progression, or explore our player community.</p>
-  <div class="home-hub-intro-links">
-    <a href="/profile"><span aria-hidden="true">♟</span> My profile <span aria-hidden="true">↗</span></a>
-    <a href="/dinostorage/"><span aria-hidden="true">▣</span> Dino Storage <span aria-hidden="true">↗</span></a>
-    <a href="/events"><span aria-hidden="true">✦</span> Upcoming events <span aria-hidden="true">↗</span></a>
-    <a class="home-hub-guide-link" href="/how-to/">
-      <svg class="home-hub-guide-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/how-to/icons.svg#book"></use></svg>
-      <span class="home-hub-guide-label"><strong>How-To Guide</strong><small>Getting started, tutorials &amp; feature guides</small></span>
-      <span aria-hidden="true">›</span>
-    </a>
-  </div>
-  <p class="home-hub-intro-footnote">New to Hollow Valley? <a href="/help">Find our community rules, Discord and help links.</a></p>
-</aside>
-      </div>
+
+      <section class="hv-why" aria-labelledby="hv-why-heading">
+        <h2 id="hv-why-heading" class="hv-visually-hidden">Why Hollow Valley</h2>
+        <ul class="hv-why-grid">
+          <li><b>2x growth</b><span>Spend less time as a hatchling and more time playing.</span></li>
+          <li><b>Custom skins</b><span>Design your dino's look in the Skin Studio.</span></li>
+          <li><b>Dino storage</b><span>Park a dinosaur and pick it up later, safe and sound.</span></li>
+          <li><b>Valley Coins</b><span>Earn by playing, spend in the marketplace.</span></li>
+        </ul>
+      </section>
 
       <section id="home-subscriber-progress" class="subscriber-progress" data-subscriber-progress hidden aria-label="Subscriber Bar" aria-busy="true"></section>
 
-      <section class="home-hub-player" aria-labelledby="home-player-heading">
-  <div class="home-hub-section-heading">
-    <div><p class="home-hub-eyebrow">MY VALLEY</p><h2 id="home-player-heading">Pick up where you left off.</h2></div>
-    <a href="/profile">Open My Stuff <span aria-hidden="true">↗</span></a>
-  </div>
-  <div class="home-hub-player-grid">
-    <a href="/profile">
-      <small>MY PROFILE</small>
-      <strong id="home-player-label">Your survivor profile</strong>
-      <span id="home-player-sub">Sign in with Steam to see your progress</span>
-      <em id="home-profile-progress">Ranks · Achievements · Mastery</em>
-    </a>
-    <a href="/mydinos">
-      <small>DINOSAUR HISTORY</small>
-      <strong id="home-dino-count">My dinosaurs</strong>
-      <span>Active, stored and remembered dinos</span>
-      <em>View Dino History →</em>
-    </a>
-    <a href="/groups">
-      <small>YOUR COMMUNITY</small><strong>Find your people</strong>
-      <span>Groups, friendships and invitations</span>
-      <em>Explore Groups →</em>
-    </a>
-  </div>
-</section>
-
-      <section class="home-hub-tools" aria-labelledby="home-tools-heading">
-        <div class="home-hub-section-heading">
-          <div><p class="home-hub-eyebrow">PLAYER TOOLS</p><h2 id="home-tools-heading">Everything you use most.</h2></div>
+      <section class="home-hub-player hv-section" aria-labelledby="home-player-heading">
+        <div class="hv-section-head">
+          <div><p class="hv-eyebrow">My Valley</p><h2 id="home-player-heading">Pick up where you left off</h2></div>
+          <a class="hv-link" href="/profile">Open My Valley →</a>
         </div>
-        <section class="snapshot-quick-grid" aria-label="Quick links">
-        <a class="snapshot-quick-card" href="/wallet">
-          <span class="snapshot-quick-art card-art-wallet" aria-hidden="true"></span>
-          <span class="snapshot-quick-copy"><b>Wallet</b><span>Check your balance and history.</span><span><strong id="home-wallet-balance">—</strong> Valley Coin</span></span>
-          <span class="snapshot-quick-arrow">→</span>
-        </a>
-        <a class="snapshot-quick-card" href="/quests">
-          <span class="snapshot-quick-art card-art-quests" aria-hidden="true"></span>
-          <span class="snapshot-quick-copy"><b>Quests</b><span>Complete quests and earn coins.</span></span>
-          <span class="snapshot-quick-arrow">→</span>
-        </a>
-        <a class="snapshot-quick-card" href="/skins">
-          <span class="snapshot-quick-art card-art-skins" aria-hidden="true"></span>
-          <span class="snapshot-quick-copy"><b>Skin Studio</b><span>Create and manage your skins.</span></span>
-          <span class="snapshot-quick-arrow">→</span>
-        </a>
-        <a class="snapshot-quick-card" href="/marketplace-official.html">
-          <span class="snapshot-quick-art card-art-marketplace" aria-hidden="true"></span>
-          <span class="snapshot-quick-copy"><b>Marketplace</b><span>Browse and purchase items.</span><span>Open dinosaur listings</span></span>
-          <span class="snapshot-quick-arrow">→</span>
-        </a>
-        <a class="snapshot-quick-card" href="/arcade">
-          <span class="snapshot-quick-art card-art-arcade" aria-hidden="true"></span>
-          <span class="snapshot-quick-copy"><b>Arcade</b><span>Play free challenges and open earned crates.</span></span>
-          <span class="snapshot-quick-arrow">→</span>
-        </a>
-      </section>
-      </section>
-
-      <section class="home-hub-community" aria-labelledby="home-community-heading">
-        <div class="home-hub-section-heading">
-          <div><p class="home-hub-eyebrow">EXPLORE & CONNECT</p><h2 id="home-community-heading">Find your next adventure.</h2></div>
+        <div class="hv-player-grid">
+          <a class="hv-card hv-player-card" href="/profile">
+            <small>Profile</small>
+            <strong id="home-player-label">Your survivor profile</strong>
+            <span id="home-player-sub">Sign in with Steam to see your progress</span>
+            <em id="home-profile-progress">Ranks · Achievements · Mastery</em>
+          </a>
+          <a class="hv-card hv-player-card" href="/wallet">
+            <small>Wallet</small>
+            <strong><span id="home-wallet-balance">—</span> Valley Coins</strong>
+            <span>Balance and history</span>
+            <em id="home-wallet-rate">Verified playtime rewards</em>
+          </a>
+          <a class="hv-card hv-player-card" href="/mydinos">
+            <small>Dinosaurs</small>
+            <strong id="home-dino-count">My dinosaurs</strong>
+            <span>Active, stored and remembered dinos</span>
+            <em>Dino history →</em>
+          </a>
         </div>
-        <section class="home-explore-links" aria-label="Explore the Valley">
-        <a href="/livemap"><span aria-hidden="true">⌖</span><div><b>Live Map</b><small>Explore Gateway and follow the Valley.</small></div><span aria-hidden="true">↗</span></a>
-        <a href="/events"><span aria-hidden="true">✦</span><div><b>Events</b><small>See what’s on and join the community.</small></div><span aria-hidden="true">↗</span></a>
-      </section>
-        <div class="home-hub-community-grid" aria-label="More places to explore">
-  <a href="/community"><span aria-hidden="true">♣</span><b>Community</b><small>Groups, nesting and recruitment</small></a>
-<a href="/activity"><span aria-hidden="true">⌁</span><b>Server Activity</b><small>Verified trends and event results</small></a>
-  <a href="/leaderboard?tab=levels"><span aria-hidden="true">★</span><b>Leaderboards</b><small>Community records and rankings</small></a>
-  <a href="/supporter"><span aria-hidden="true">◆</span><b>Supporter</b><small>Explore Valley membership</small></a>
-  <a href="/merch"><span aria-hidden="true">◈</span><b>Merch</b><small>Official Death Squad gear</small></a>
-  <a href="/rules"><span aria-hidden="true">?</span><b>Server Rules</b><small>Search approved rules and grouping limits</small></a>
-</div>
+        <section class="hv-tools" aria-label="Player tools">
+          <a class="hv-tool-card" href="/quests">
+            <span class="hv-tool-art card-art-quests" aria-hidden="true"></span>
+            <span class="hv-tool-copy"><b>Quests</b><span>Complete quests and earn coins.</span></span>
+          </a>
+          <a class="hv-tool-card" href="/skins">
+            <span class="hv-tool-art card-art-skins" aria-hidden="true"></span>
+            <span class="hv-tool-copy"><b>Skin Studio</b><span>Create and manage your skins.</span></span>
+          </a>
+          <a class="hv-tool-card" href="/marketplace-official.html">
+            <span class="hv-tool-art card-art-marketplace" aria-hidden="true"></span>
+            <span class="hv-tool-copy"><b>Marketplace</b><span>Buy dinosaurs and items.</span></span>
+          </a>
+          <a class="hv-tool-card" href="/dinostorage/">
+            <span class="hv-tool-art card-art-wallet" aria-hidden="true"></span>
+            <span class="hv-tool-copy"><b>Dino Storage</b><span>Park and retrieve dinosaurs.</span></span>
+          </a>
+        </section>
       </section>
 
-      <section class="home-hub-updates" aria-labelledby="home-updates-heading">
+      <section class="home-hub-community hv-section" aria-labelledby="home-community-heading">
+        <div class="hv-section-head">
+          <div><p class="hv-eyebrow">Explore</p><h2 id="home-community-heading">Around the Valley</h2></div>
+        </div>
+        <div class="hv-explore-grid">
+          <a class="hv-card" href="/livemap"><b>Live Map</b><span>Watch Gateway in real time.</span></a>
+          <a class="hv-card" href="/events"><b>Events</b><span>See what's on this week.</span></a>
+          <a class="hv-card" href="/community"><b>Community</b><span>Groups, nesting and recruitment.</span></a>
+          <a class="hv-card" href="/leaderboard?tab=levels"><b>Leaderboards</b><span>Records and rankings.</span></a>
+          <a class="hv-card" href="/arcade"><b>Valley Arcade</b><span>Play free challenges and open earned crates.</span></a>
+          <a class="hv-card" href="/supporter"><b>Supporter</b><span>Membership perks and rewards.</span></a>
+          <a class="hv-card" href="/merch"><b>Merch</b><span>Official Death Squad gear.</span></a>
+          <a class="hv-card" href="/rules"><b>Server rules</b><span>Rules and pack limits.</span></a>
+        </div>
+      </section>
+
+      <section class="home-hub-updates hv-section" aria-labelledby="home-updates-heading">
         <div class="home-hub-section-heading">
           <div>
-            <p class="home-hub-eyebrow">NEWS FROM THE VALLEY</p>
-            <h2 id="home-updates-heading">Latest development updates.</h2>
+            <p class="hv-eyebrow">News</p>
+            <h2 id="home-updates-heading">Latest updates</h2>
           </div>
           <a href="/updates">All updates <span aria-hidden="true">↗</span></a>
         </div>

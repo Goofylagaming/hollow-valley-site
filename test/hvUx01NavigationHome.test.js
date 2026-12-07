@@ -15,10 +15,10 @@ test('HV-UX01 groups the navigation without losing wallet, quests and Live Map',
   assert.match(nav, /id="marketplace-nav-group"/);
   assert.match(nav, /id="community-nav-group"/);
   assert.match(nav, /id="help-nav-group"/);
-  assert.match(nav, /href="\/wallet">WALLET<\/a>/);
-  assert.match(nav, /href="\/quests">QUESTS<\/a>/);
-  assert.match(nav, /href="\/livemap">LIVE MAP<\/a>/);
-  assert.match(nav, /href="\/supporter">SUPPORTER<\/a>/);
+  assert.match(nav, /href="\/wallet">Wallet /);
+  assert.match(nav, /href="\/quests">Quests /);
+  assert.match(nav, /href="\/livemap">Live Map<\/a>/);
+  assert.match(nav, /href="\/supporter"[^>]*>Supporter<\/a>/);
   for (const route of ['/profile','/mydinos','/dinostorage/','/skins','/friends','/bodydrop',
     '/marketplace','/marketplace-official.html','/marketplace-players.html',
     '/groups','/events','/leaderboard?tab=levels','/help']) {
@@ -57,10 +57,10 @@ test('menu behaviour supports mobile collapse, outside click, active groups and 
 });
 
 test('homepage shows the server, player tools and community before the full 31-feature roadmap', () => {
-  const hero = home.indexOf('class="snapshot-home-hero"');
-  const player = home.indexOf('class="home-hub-player"');
-  const quick = home.indexOf('class="snapshot-quick-grid"');
-  const community = home.indexOf('class="home-hub-community"');
+  const hero = home.indexOf('class="hv-hero"');
+  const player = home.indexOf('class="home-hub-player');
+  const quick = home.indexOf('class="hv-tools"');
+  const community = home.indexOf('class="home-hub-community');
   const roadmap = home.indexOf('class="home-roadmap"');
   assert.ok(hero > 0 && player > hero && quick > player && community > quick && roadmap > community);
   assert.match(home, /id="roadmap" aria-labelledby="roadmap-heading"/);
