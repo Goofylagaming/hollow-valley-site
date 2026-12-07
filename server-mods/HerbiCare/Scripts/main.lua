@@ -1,4 +1,4 @@
--- HerbiCare v001
+-- HerbiCare v002.5
 -- Herbivore quality-of-life for Hollow Valley (The Isle: Evrima, UE4SS 3.x Lua).
 --
 -- Three parts, all controlled from Saved/config.txt:
@@ -22,9 +22,16 @@
 -- v002: players type !fruitdrop (or !fruit) in game chat. The mod reads chat
 -- from TheIsle.log, gives a big fruit plus a share of all three nutrients, and
 -- puts that player on a cooldown (15 min default, kept across restarts).
+--
+-- v002.5: the nutrient bonus comes from eating the dropped plant (bite mode):
+-- each bite near the drop gives fruitdrop_bite_bonus of each nutrient, up to
+-- fruitdrop_nutrient_bonus per drop. "A full bar" is sized to each dino's
+-- growth (nutrient_full_value at nutrient_ref_growth). Owners listed in
+-- fruitdrop_admins can type !fruitreset [steam64] to clear a cooldown.
+-- reload.flag is ignored: RestartCurrentMod hung the server on 7 Dec.
 
 local MOD_NAME    = "HerbiCare"
-local MOD_VERSION = "v002.4"
+local MOD_VERSION = "v002.5"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -102,8 +109,8 @@ end
 -- config
 ---------------------------------------------------------------------------
 local DEFAULTS = {
-    probe_on_boot                 = "true",  -- run one probe ~2 min after boot
-    probe_hooks                   = "true",  -- log nutrient function calls (read-only)
+    probe_on_boot                 = "false", -- run one probe ~2 min after boot
+    probe_hooks                   = "false", -- log nutrient function calls (read-only)
     probe_hook_minutes            = "30",    -- hooks stop logging after this
     probe_hook_log_limit          = "400",   -- max hook lines per boot
     boost_enabled                 = "false", -- plant boost master switch
@@ -123,9 +130,16 @@ local DEFAULTS = {
     fruitdrop_plant_kinds         = "melon,pumpkin",
     fruitdrop_lifetime_minutes    = "10",    -- dropped plants/fruit disappear after this
     fruitdrop_link_zone           = "true",  -- tie the dropped plant to the player's migration zone
-    nutrient_full_value           = "auto",  -- value of a full nutrient bar: auto, 1 or 100
+    nutrient_full_value           = "1800",  -- raw value of a full nutrient bar at nutrient_ref_growth (7 Dec calibration)
+    nutrient_scale_by             = "growth",-- growth = bar size follows the dino's growth; none = fixed
+    nutrient_ref_growth           = "1.0",   -- growth at which a full bar is nutrient_full_value
+    nutrient_growth_exponent      = "1.0",   -- full = value * (growth / ref) ^ exponent
     fruitdrop_cooldown_minutes    = "15",
-    fruitdrop_nutrient_bonus      = "0.15",  -- share of a full bar added to each nutrient (0-0.5)
+    fruitdrop_nutrient_bonus      = "0.30",  -- share of a full bar per drop, each nutrient (0-0.5)
+    fruitdrop_bonus_mode          = "bite",  -- bite = given as the drop is eaten; instant = all at !fruitdrop
+    fruitdrop_bite_bonus          = "0.10",  -- share given per bite (bite mode)
+    fruitdrop_bite_radius_m       = "8",     -- a bite counts when the eater is this close to the drop
+    fruitdrop_admins              = "76561198038977506", -- may use !fruitreset
     fruitdrop_kinds               = "orange,mango,melon,papaya,banana,jackfruit,coconut,pumpkin,cashew,brazilnut",
     chat_log_path                 = "",      -- blank = TheIsle\Saved\Logs\TheIsle.log
 }
@@ -659,6 +673,7 @@ local function fruitDrop(steam, kind, scale, count)
     pcall(function() local v = pawn:GetActorForwardVector(); fwd = { X = v.X, Y = v.Y } end)
     local fm = cfgNum("fruitdrop_food_multiplier")
     local made = 0
+    local spawned = {}
     local zoneNote = ""
     for i = 1, count do
         local off = 250 + (i - 1) * 80
@@ -697,13 +712,14 @@ local function fruitDrop(steam, kind, scale, count)
             pcall(function() fruit:SetReplicates(true) end)
             pcall(function() fruit:ForceNetUpdate() end)
             made = made + 1
+            spawned[#spawned + 1] = fruit
             log(string.format("fruitdrop %s for %s scale=%.2f", cname, steam, scale))
         else
             log("fruitdrop spawn failed: " .. tostring(e))
         end
     end
     if made == 0 then return false, "spawn failed" end
-    return true, string.format("dropped %d %s (scale %.1f)%s", made, cname, scale, zoneNote)
+    return true, string.format("dropped %d %s (scale %.1f)%s", made, cname, scale, zoneNote), spawned
 end
 
 
@@ -815,8 +831,40 @@ local function describeNutrients(pawn)
         tostring(slots.gamma), #parts > 0 and table.concat(parts, " ") or "no NutrientsStruct fields found")
 end
 
--- Adds `share` of a full bar to each of the three nutrients. A full bar is 1.0
--- when the values look like fractions, otherwise 100.
+local function num(v)
+    if type(v) == "number" then return v end
+    local n
+    pcall(function() n = tonumber(v.CurrentValue) end)
+    if n == nil then pcall(function() n = tonumber(v) end) end
+    return n
+end
+
+local function callNum(pawn, fname)
+    local v
+    local ok = pcall(function() v = pawn[fname](pawn) end)
+    if not ok then return nil end
+    return num(v)
+end
+
+local function growthOf(pawn) return callNum(pawn, "GetGrowth") end
+local function foodOf(pawn) return callNum(pawn, "GetFoodValue") end
+local function maxFoodOf(pawn) return callNum(pawn, "GetMaxFoodValue") end
+
+-- Raw value of this dino's full nutrient bar, or nil when unknown.
+local function fullFor(pawn)
+    local base = tonumber(cfg.nutrient_full_value)
+    if base == nil or base <= 0 then return nil, "nutrient_full_value not set" end
+    if tostring(cfg.nutrient_scale_by):lower() ~= "growth" then return base, "fixed" end
+    local g = growthOf(pawn)
+    if g == nil then return base, "growth unknown, fixed" end
+    if g > 1.5 then g = g / 100 end
+    g = math.max(0.05, math.min(1.0, g))
+    local ref = math.max(0.05, cfgNum("nutrient_ref_growth"))
+    local exp = cfgNum("nutrient_growth_exponent")
+    return base * (g / ref) ^ exp, string.format("growth %.3f", g)
+end
+
+-- Adds `share` of this dino's full bar to each of the three nutrients.
 local function giveNutrients(pawn, share)
     share = math.max(0, math.min(0.5, tonumber(share) or 0))
     if share <= 0 then return false, "nutrient bonus is 0" end
@@ -833,22 +881,9 @@ local function giveNutrients(pawn, share)
         cur[label] = v
         if v and v > top then top = v end
     end
-    local full = tonumber(cfg.nutrient_full_value)
+    local full, how = fullFor(pawn)
     if full == nil then
-        -- auto: look at every online dinosaur; any value above 1 means a 0-100 scale
-        local seenTop = top
-        for _, d in ipairs(playerPawns()) do
-            local s2 = prop(d, "NutrientsStruct")
-            for _, field in pairs(KNOWN_NUTRIENT_FIELDS) do
-                local v
-                pcall(function() v = tonumber(s2[field]) end)
-                if v and v > seenTop then seenTop = v end
-            end
-        end
-        if seenTop > 1.0 then full = 100.0 elseif seenTop > 0 then full = 1.0 else full = nil end
-    end
-    if full == nil then
-        log("giveNutrients: scale unknown (every online value is 0); set nutrient_full_value")
+        log("giveNutrients: " .. tostring(how))
         return false, "nutrient scale unknown"
     end
     local changed, newVals = {}, {}
@@ -877,7 +912,7 @@ local function giveNutrients(pawn, share)
             changed[#changed + 1] = string.format("%s %s->%s", label, fmt(cur[label]), fmt(after))
         end
     end
-    changed[#changed + 1] = "full=" .. fmt(full) .. (viaSetter and " setter" or " direct")
+    changed[#changed + 1] = "full=" .. fmt(full) .. " (" .. tostring(how) .. ")" .. (viaSetter and " setter" or " direct")
     pcall(function() pawn:ForceNetUpdate() end)
     log("giveNutrients: " .. table.concat(changed, ", "))
     return true, table.concat(changed, ", ")
@@ -907,6 +942,91 @@ local function saveCooldowns()
     if f then f:write(table.concat(lines, "\n") .. "\n"); f:close() end
 end
 
+---------------------------------------------------------------------------
+-- Bite mode: watch dropped plants; when a herbivore near one gains food, that
+-- was a bite, so give a slice of the drop's nutrient pool to that dino.
+---------------------------------------------------------------------------
+local watches = {}   -- { plant, owner, pool, given, bites, expires, lastSum }
+local lastFood = {}  -- pawn address -> food value at the previous tick
+
+local function plantFoodSum(plant)
+    local sum = 0
+    for _, p in ipairs({ "FoodValueCarb", "FoodValueProtein", "FoodValueLipid" }) do
+        local v = num(prop(plant, p))
+        if v then sum = sum + v end
+    end
+    return sum
+end
+
+local function watchDrop(owner, plant)
+    watches[#watches + 1] = {
+        plant = plant, owner = owner, pool = cfgNum("fruitdrop_nutrient_bonus"), given = 0, bites = 0,
+        expires = os.time() + math.max(60, cfgNum("fruitdrop_lifetime_minutes") * 60 + 30),
+        lastSum = plantFoodSum(plant), consumed = tostring(prop(plant, "bWasConsumed")),
+    }
+end
+
+local function steamOf(pawn)
+    local s
+    pcall(function()
+        local ps = pawn.PlayerState
+        s = ps.SteamId or ps.SteamID or ps.UniqueId
+        if type(s) ~= "string" then s = s and s:ToString() end
+    end)
+    return (type(s) == "string" and s:match("^%d+$")) and s or nil
+end
+
+local function biteTick()
+    if #watches == 0 then lastFood = {}; return end
+    local now = os.time()
+    local radius = cfgNum("fruitdrop_bite_radius_m") * 100
+    local r2 = radius * radius
+    local pawns = playerPawns()
+    local foodNow = {}
+    for _, d in ipairs(pawns) do
+        local a = addrOf(d)
+        if a then foodNow[a] = foodOf(d) end
+    end
+    local keep = {}
+    for _, w in ipairs(watches) do
+        local alive = valid(w.plant) and now < w.expires and w.given < w.pool - 1e-6
+        if alive then
+            local ploc = location(w.plant)
+            local sum = plantFoodSum(w.plant)
+            local consumed = tostring(prop(w.plant, "bWasConsumed"))
+            if sum ~= w.lastSum or consumed ~= w.consumed then
+                log(string.format("bite watch: plant food %s->%s consumed %s->%s", fmt(w.lastSum), fmt(sum), w.consumed, consumed))
+                w.lastSum, w.consumed = sum, consumed
+            end
+            for _, d in ipairs(pawns) do
+                local a = addrOf(d)
+                local before, after = a and lastFood[a], a and foodNow[a]
+                local dloc = location(d)
+                if ploc and dloc and before and after and after > before + 0.01 and dist2(ploc, dloc) <= r2
+                    and w.given < w.pool - 1e-6 then
+                    local slice = math.min(cfgNum("fruitdrop_bite_bonus"), w.pool - w.given)
+                    local ok, msg = giveNutrients(d, slice)
+                    if ok then
+                        w.given = w.given + slice
+                        w.bites = w.bites + 1
+                        local who = steamOf(d)
+                        if who then
+                            tellPlayer(who, string.format("Fruit bite: +%d%% alpha, beta and gamma.", math.floor(slice * 100 + 0.5)))
+                        end
+                    end
+                    log(string.format("bite: %s food %s->%s at %.1f m, slice %.2f (%.2f/%.2f) -> %s",
+                        className(d), fmt(before), fmt(after), math.sqrt(dist2(ploc, dloc)) / 100, slice, w.given, w.pool, tostring(msg)))
+                end
+            end
+            keep[#keep + 1] = w
+        else
+            log(string.format("bite watch ended for %s: bites=%d given=%.2f/%.2f", tostring(w.owner), w.bites, w.given, w.pool))
+        end
+    end
+    watches = keep
+    lastFood = foodNow
+end
+
 local function chatFruitDrop(steam, kind)
     if cooldowns == nil then loadCooldowns() end
     local cd = cfgNum("fruitdrop_cooldown_minutes") * 60
@@ -919,8 +1039,15 @@ local function chatFruitDrop(steam, kind)
     end
     local pawn, err = pawnForSteam(steam)
     if pawn == nil then return false, err end
-    local okF, msgF = fruitDrop(steam, kind, nil, 1)
-    local okN, msgN = giveNutrients(pawn, cfgNum("fruitdrop_nutrient_bonus"))
+    local okF, msgF, spawned = fruitDrop(steam, kind, nil, 1)
+    local biteMode = tostring(cfg.fruitdrop_bonus_mode):lower() == "bite" and okF and spawned and #spawned > 0
+    local okN, msgN
+    if biteMode then
+        for _, plant in ipairs(spawned) do watchDrop(steam, plant) end
+        okN, msgN = false, "bite mode: given as the drop is eaten"
+    else
+        okN, msgN = giveNutrients(pawn, cfgNum("fruitdrop_nutrient_bonus"))
+    end
     if not okF and not okN then
         tellPlayer(steam, "Fruit drop failed, sorry. Staff have been notified in the log.")
         return false, "fruit: " .. tostring(msgF) .. " | nutrients: " .. tostring(msgN)
@@ -928,8 +1055,14 @@ local function chatFruitDrop(steam, kind)
     cooldowns[steam] = now
     saveCooldowns()
     local pct = math.floor(cfgNum("fruitdrop_nutrient_bonus") * 100 + 0.5)
-    local text = okN and string.format("Fruit drop! +%d%% alpha, beta and gamma. Next one in %d min.", pct, cd // 60)
-        or string.format("Fruit drop! Eat up. Next one in %d min.", cd // 60)
+    local text
+    if biteMode then
+        text = string.format("Fruit drop! Eat it for up to +%d%% alpha, beta and gamma. Next one in %d min.", pct, cd // 60)
+    elseif okN then
+        text = string.format("Fruit drop! +%d%% alpha, beta and gamma. Next one in %d min.", pct, cd // 60)
+    else
+        text = string.format("Fruit drop! Eat up. Next one in %d min.", cd // 60)
+    end
     tellPlayer(steam, text)
     return true, "fruit: " .. tostring(msgF) .. " | nutrients: " .. tostring(msgN)
 end
@@ -944,6 +1077,23 @@ local function chatLogPath()
 end
 
 local CHAT_VERBS = { fruitdrop = true, fruit = true, fruitdrops = true }
+
+local function isAdmin(steam)
+    for id in tostring(cfg.fruitdrop_admins or ""):gmatch("%d+") do
+        if id == steam then return true end
+    end
+    return false
+end
+
+local function chatFruitReset(steam, target)
+    if not isAdmin(steam) then return false, "not an admin" end
+    if cooldowns == nil then loadCooldowns() end
+    target = (target and target:match("^%d+$")) and target or steam
+    cooldowns[target] = nil
+    saveCooldowns()
+    tellPlayer(steam, "Fruit drop cooldown cleared.")
+    return true, "cooldown cleared for " .. target
+end
 
 local function pollChat()
     if not cfgBool("chat_commands_enabled") then return end
@@ -975,7 +1125,11 @@ local function pollChat()
                 local steam, msg = line:match("%[(%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d)%]: (!.*)$")
                 if steam and msg then
                     local verb, arg = msg:match("^!(%a+)%s*(%a*)")
-                    if verb and CHAT_VERBS[verb:lower()] then
+                    if verb and verb:lower() == "fruitreset" then
+                        local target = msg:match("^!%a+%s+(%d+)")
+                        local ok, r1, r2 = pcall(chatFruitReset, steam, target)
+                        log(string.format("chat !fruitreset from %s -> %s %s", steam, tostring(ok and r1), tostring(ok and r2 or r1)))
+                    elseif verb and CHAT_VERBS[verb:lower()] then
                         local ok, r1, r2 = pcall(chatFruitDrop, steam, arg ~= "" and arg:lower() or nil)
                         log(string.format("chat !%s from %s -> %s %s", verb, steam, tostring(ok and r1), tostring(ok and r2 or r1)))
                     end
@@ -1151,7 +1305,18 @@ local function handle(tokens)
     elseif verb == "nutrients" then
         local pawn, err = pawnForSteam(tokens[2] or "")
         if pawn == nil then return false, err end
-        local d = describeNutrients(pawn); log("nutrients " .. tostring(tokens[2]) .. ": " .. d); return true, d
+        local d = describeNutrients(pawn)
+        local full, how = fullFor(pawn)
+        local st = prop(pawn, "NutrientsStruct")
+        local pcts = {}
+        for label, field in pairs(KNOWN_NUTRIENT_FIELDS) do
+            local v
+            pcall(function() v = tonumber(st[field]) end)
+            if v and full then pcts[#pcts + 1] = string.format("%s~%.1f%%", label, v / full * 100) end
+        end
+        d = d .. string.format(" | growth=%s food=%s maxFood=%s full=%s (%s) %s", fmt(growthOf(pawn)), fmt(foodOf(pawn)),
+            fmt(maxFoodOf(pawn)), fmt(full), tostring(how), table.concat(pcts, " "))
+        log("nutrients " .. tostring(tokens[2]) .. ": " .. d); return true, d
     elseif verb == "chatdrop" then return chatFruitDrop(tokens[2] or "", tokens[3])
     elseif verb == "nutrientprobe" then return nutrientProbe(tokens[2] or "")
     elseif verb == "setnutrient" then return setNutrient(tokens[2] or "", (tokens[3] or "all"):lower(), tokens[4])
@@ -1165,11 +1330,21 @@ local function handle(tokens)
                 pcall(function() v = s2[f] end)
                 parts[#parts + 1] = f .. "=" .. fmt(v)
             end
+            parts[#parts + 1] = "growth=" .. fmt(growthOf(d))
+            parts[#parts + 1] = "maxFood=" .. fmt(maxFoodOf(d))
+            parts[#parts + 1] = "steam=" .. tostring(steamOf(d))
             out[#out + 1] = className(d) .. " " .. table.concat(parts, " ")
         end
         local msg = #out > 0 and table.concat(out, " || ") or "no players"
         log("nutrientsall: " .. msg)
         return true, msg
+    elseif verb == "bites" then
+        local parts = {}
+        for _, w in ipairs(watches) do
+            parts[#parts + 1] = string.format("%s bites=%d given=%.2f/%.2f", tostring(w.owner), w.bites, w.given, w.pool)
+        end
+        local msg = #parts > 0 and table.concat(parts, " ; ") or "no drops being watched"
+        log("bites: " .. msg); return true, msg
     elseif verb == "cooldownreset" then
         if cooldowns == nil then loadCooldowns() end
         if tokens[2] then cooldowns[tokens[2]] = nil else cooldowns = {} end
@@ -1244,11 +1419,13 @@ if LoopInGameThreadWithDelay ~= nil then
         end
         safe("pollCommands", pollCommands)
         safe("pollChat", pollChat)
+        safe("biteTick", biteTick)
         if bootTicks >= 60 then safe("boostTick", boostTick) end
         safe("hooks", removeHooksIfExpired)
         if fileExists(RELOAD_FLAG) then
+            -- RestartCurrentMod hung the whole server on 7 Dec 2026: updates load at restart only.
             os.remove(RELOAD_FLAG)
-            if RestartCurrentMod ~= nil then log("RELOAD"); RestartCurrentMod() end
+            log("reload.flag ignored: HerbiCare updates load at the next server restart")
         end
     end)
 end
