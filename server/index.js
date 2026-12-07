@@ -407,6 +407,9 @@ function createApp() {
   app.get(["/console/bans", "/console/bans/"], consoleAccess.requireConsole("players.view"), (_req, res) => {
     res.sendFile(path.join(__dirname, "pages", "consoleBans.html"));
   });
+  app.get(["/console/backups", "/console/backups/"], consoleAccess.requireConsole("backups.manage"), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleBackups.html"));
+  });
   app.get(["/console/staff", "/console/staff/"], consoleAccess.requireConsole(), (_req, res) => {
     res.sendFile(path.join(__dirname, "pages", "consoleStaff.html"));
   });
@@ -480,6 +483,11 @@ function startServer() {
       queueKick: require("./services/serverManagement").queueSystemKick,
     });
     server.once("close", () => { if (banTimer) clearInterval(banTimer); });
+    const alertTimer = require("./services/serverAlerts").start({
+      getHealth: () => require("./services/serverManagement").heartbeat(),
+      getStatus: () => serverStatusService.getState(),
+    });
+    server.once("close", () => { if (alertTimer) clearInterval(alertTimer); });
     const bountyGroupTimer = require("./services/bountyGroupSync").start();
     server.once("close", () => { if (bountyGroupTimer) clearInterval(bountyGroupTimer); });
     server.once("close", () => { if (subscriberFundingTimer) clearInterval(subscriberFundingTimer); });

@@ -141,6 +141,8 @@ const CONSOLE_ACTIONS = Object.freeze({
   aievent_status: { label: "AI event status", cooldownMs: 2_000, params: () => ({}) },
   aievent_stop: { label: "Stop AI event", cooldownMs: 2_000, params: () => ({}) },
   aievent_killall: { label: "Kill all event AI", confirm: "KILL ALL", cooldownMs: 5_000, params: () => ({}) },
+  // #41: starts the VPS "Hollow Valley Save Backup" task (agent v0.6). Restores stay a manual VPS step.
+  backup_saves: { label: "Back up game saves", cooldownMs: 5 * 60_000, params: () => ({}) },
 });
 
 function enabled() {
@@ -187,6 +189,7 @@ function normalizeHeartbeat(source = {}) {
     consoleActions: source.consoleActions === true,
     settings: normalizeSettings(source.settings),
     eventAi: normalizeEventAi(source.eventAi),
+    backups: normalizeBackups(source.backups),
   };
 }
 function finiteOr(value, min, max) {
@@ -204,6 +207,20 @@ function normalizeSettings(raw) {
     disabledAiClasses: classes.map((c) => clampText(c, 32)).filter((c) => /^[A-Za-z]{2,32}$/.test(c)).slice(0, 40),
     maxPlayers: finiteOr(raw.maxPlayers, 0, 1000),
     serverName: clampText(raw.serverName, 120),
+  };
+}
+function normalizeBackups(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const task = String(raw.task || "Unknown");
+  return {
+    task: ["Running", "Ready", "Disabled", "Queued", "Unknown", "Missing"].includes(task) ? task : "Unknown",
+    ok: typeof raw.ok === "boolean" ? raw.ok : null,
+    at: Number.isFinite(Date.parse(raw.at)) ? new Date(Date.parse(raw.at)).toISOString() : null,
+    latest: /^\d{8}-\d{6}$/.test(String(raw.latest || "")) ? String(raw.latest) : null,
+    files: finiteOr(raw.files, 0, 1e7),
+    bytes: finiteOr(raw.bytes, 0, 1e13),
+    count: finiteOr(raw.count, 0, 10000),
+    message: scrubLogLine(raw.message || ""),
   };
 }
 function normalizeEventAi(raw) {

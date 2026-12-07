@@ -30,6 +30,7 @@
       { id: "management", label: "Management", url: "/admin/server" },
       { id: "operations", label: "Operations & health", url: "/adminoperations" },
       { id: "incidents", label: "Incidents", url: "/adminincidents" },
+      { id: "backups", label: "Save backups & alerts", url: "/console/backups", perm: "backups.manage" },
     ] },
     { id: "s-players", label: "Players", icon: "players", pages: [
       { id: "players", label: "Players", view: "v-players", perm: "players.view" },
