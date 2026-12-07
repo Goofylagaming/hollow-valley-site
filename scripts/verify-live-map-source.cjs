@@ -4,7 +4,7 @@ const {positions}=require('../server/services/liveMapProjection');
 const user={id:1,steam_id:'fixture-owner',username:'Map tester',is_admin:false};
 let mode='fresh';const app=express(),unexpected=[];
 app.get('/api/me',(_req,res)=>res.json({loggedIn:true,user,steamLoginConfigured:true}));
-app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/player-milestones',(_req,res)=>res.json({enabled:false,steamId:null,cursor:0,events:[],preferences:{},inGameAvailable:false,stats:null}));app.post('/api/wallet/daily-login/claim',(_req,res)=>res.json({duplicate:true,amount:0}));
+app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/player-milestones',(_req,res)=>res.status(503).json({error:'Fixture milestones unavailable'}));app.post('/api/wallet/daily-login/claim',(_req,res)=>res.json({duplicate:true,amount:0}));
 app.get('/api/map/positions',(_req,res)=>{
  if(mode==='failure')return res.status(503).json({error:'Synthetic source unavailable'});
  if(mode==='signed-out')return res.status(401).json({error:'Not logged in'});

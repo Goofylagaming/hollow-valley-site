@@ -38,7 +38,7 @@ app.use('/api/group-treasury',require('../server/routes/groupTreasury'));
 app.use('/api/group-diplomacy',require('../server/routes/groupDiplomacy'));
 app.use('/api/group-headquarters',require('../server/routes/groupHeadquarters'));
 app.use('/api/groups',require('../server/routes/groups'));
-app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/teleport',(_req,res)=>res.json({enabled:false}));app.get('/api/player-milestones',(_req,res)=>res.json({enabled:false,steamId:null,cursor:0,events:[],preferences:{},inGameAvailable:false,stats:null}));app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected local API'});});
+app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/teleport',(_req,res)=>res.json({enabled:false}));app.get('/api/player-milestones',(_req,res)=>res.status(503).json({error:'Fixture milestones unavailable'}));app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected local API'});});
 app.get('/groups',(_req,res)=>res.sendFile(path.join(__dirname,'../public/groups.html')));
 app.use(express.static(path.join(__dirname,'../public')));
 const listen=app=>new Promise(resolve=>{const server=app.listen(0,'127.0.0.1',()=>resolve(server));});

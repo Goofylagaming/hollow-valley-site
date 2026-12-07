@@ -13,7 +13,7 @@ app.use('/api/territory-season-plans',(req,res,next)=>{
  if(req.path==='/read'&&failRead){failRead=false;return res.status(503).json({error:'Synthetic plan-read outage'});}
  if(['/read','/evidence'].includes(req.path)&&hold){hold=false;const json=res.json.bind(res);res.json=value=>{held=()=>{held=null;json(value);};return res;};}next();
 });
-app.use('/api/territory-season-plans',createTerritorySeasonPlansRouter({db,enabled:()=>enabled,readOnly:()=>preview}));app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/player-milestones',(_req,res)=>res.json({enabled:false,steamId:null,cursor:0,events:[],preferences:{},inGameAvailable:false,stats:null}));app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.originalUrl);res.sendStatus(404);});
+app.use('/api/territory-season-plans',createTerritorySeasonPlansRouter({db,enabled:()=>enabled,readOnly:()=>preview}));app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/player-milestones',(_req,res)=>res.status(503).json({error:'Fixture milestones unavailable'}));app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.originalUrl);res.sendStatus(404);});
 app.get(['/adminseasons','/adminseasons.html'],requireAdmin,(_req,res)=>res.sendFile(path.resolve(__dirname,'../public/adminseasons.html')));app.use(express.static(path.resolve(__dirname,'../public')));
 const until=async predicate=>{const end=Date.now()+10000;while(!predicate()){if(Date.now()>end)throw Error('Fixture state did not arrive');await new Promise(resolve=>setTimeout(resolve,20));}};
 (async()=>{let server,browser;try{

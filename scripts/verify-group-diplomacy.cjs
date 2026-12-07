@@ -19,7 +19,7 @@ app.use('/api/group-diplomacy',(req,res,next)=>{
  }next();
 });
 app.use('/api/group-diplomacy',require('../server/routes/groupDiplomacy'));app.use('/api/groups',require('../server/routes/groups'));app.use('/api/group-headquarters',require('../server/routes/groupHeadquarters'));app.use('/api/group-treasury',require('../server/routes/groupTreasury'));
-const unexpected=[];app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/teleport',(_req,res)=>res.json({enabled:false}));app.get('/api/player-milestones',(_req,res)=>res.json({enabled:false,steamId:null,cursor:0,events:[],preferences:{},inGameAvailable:false,stats:null}));app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected fixture API'});});
+const unexpected=[];app.get('/api/wallet/daily-login',(_req,res)=>res.json({mode:'streak',automaticClaim:false,claimable:false,claimed:true}));app.get('/api/teleport',(_req,res)=>res.json({enabled:false}));app.get('/api/player-milestones',(_req,res)=>res.status(503).json({error:'Fixture milestones unavailable'}));app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected fixture API'});});
 app.get('/groups',(_req,res)=>res.sendFile(path.join(__dirname,'../public/groups.html')));app.use(express.static(path.join(__dirname,'../public')));
 async function until(fn){for(let index=0;index<300;index++){if(fn())return;await new Promise(resolve=>setTimeout(resolve,10));}throw new Error('Fixture observation timed out');}
 (async()=>{
