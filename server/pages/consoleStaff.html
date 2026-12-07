@@ -10,6 +10,7 @@
 <body>
   <h1>Staff team</h1>
   <p class="intro">Helpers sign in with Steam and see only the console pages their role allows. Money and finance pages stay owner-only. Every console action is written to the log below.</p>
+  <p class="intro muted">Mentors and moderators also get in-game chat commands: players type <code>!helpme</code>, mentors answer with <code>!helps</code>, <code>!goto 12</code>, <code>!unstuck 12</code> and <code>!done 12</code>; moderators can also <code>!goto</code>/<code>!unstuck</code> anyone, <code>!pm</code>, <code>!kick</code>, <code>!slay</code>, <code>!warn</code>, <code>!ban</code> and <code>!announce</code>. Staff type <code>!staff</code> in game to see their commands.</p>
   <p id="off-note" class="panel hidden">Staff access is switched off, so only you can open the console. Set <code>CONSOLE_STAFF_ENABLED=1</code> on the website to let the people below in.</p>
 
   <section class="panel">
@@ -27,7 +28,7 @@
       <label>Name <input name="name" required maxlength="40"></label>
       <label>Role
         <select name="role">
-          <option value="helper">Helper</option><option value="moderator">Moderator</option><option value="admin">Admin</option><option value="custom">Custom</option>
+          <option value="mentor">Mentor</option><option value="helper">Helper</option><option value="moderator">Moderator</option><option value="admin">Admin</option><option value="custom">Custom</option>
         </select>
       </label>
       <button type="submit">Add or update</button>

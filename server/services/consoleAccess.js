@@ -17,6 +17,9 @@ const PERMISSIONS = Object.freeze({
   "players.view": "See the player list, bans and strikes",
   "players.message": "Send private messages and server messages",
   "players.kick": "Kick players",
+  "help.respond": "Answer !helpme in game: teleport to and unstuck players who asked for help",
+  "players.teleport": "Teleport to any player and unstuck anyone in game",
+  "players.slay": "Slay a player's dinosaur in game",
   "strikes.manage": "Give and remove strikes",
   "bans.manage": "Ban and unban players",
   "server.save": "Save the world",
@@ -34,12 +37,13 @@ const PERMISSIONS = Object.freeze({
 
 // Presets the owner picks from; a custom list is also allowed.
 const ROLES = Object.freeze({
+  mentor: ["players.view", "players.message", "help.respond"],
   helper: ["players.view", "players.message", "strikes.manage", "chat.moderate"],
   moderator: ["players.view", "players.message", "players.kick", "strikes.manage", "bans.manage", "server.save",
-    "chat.moderate", "guides.edit"],
+    "chat.moderate", "guides.edit", "help.respond", "players.teleport", "players.slay"],
   admin: ["players.view", "players.message", "players.kick", "strikes.manage", "bans.manage", "server.save",
     "server.restart", "ai.events", "streamers.manage", "audit.view", "chat.moderate", "events.loot",
-    "applications.review", "guides.edit"],
+    "applications.review", "guides.edit", "help.respond", "players.teleport", "players.slay"],
 });
 
 // Which permission each existing console job needs.
@@ -115,7 +119,7 @@ function cleanName(value) {
 
 function cleanPermissions(role, list) {
   if (Object.prototype.hasOwnProperty.call(ROLES, role)) return [...ROLES[role]];
-  if (role !== "custom") reject("Choose helper, moderator, admin or custom.");
+  if (role !== "custom") reject("Choose mentor, helper, moderator, admin or custom.");
   const picked = [...new Set((Array.isArray(list) ? list : []).map(String))];
   if (!picked.length) reject("Choose at least one permission.");
   for (const p of picked) if (!Object.prototype.hasOwnProperty.call(PERMISSIONS, p)) reject(`Unknown permission: ${p}`);

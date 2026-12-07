@@ -195,6 +195,7 @@ function normalizeHeartbeat(source = {}) {
     agentVersion: clampText(source.agentVersion, 40),
     allowTaskWrites: source.allowTaskWrites === true,
     consoleActions: source.consoleActions === true,
+    staffActions: source.staffActions === true,
     settings: normalizeSettings(source.settings),
     eventAi: normalizeEventAi(source.eventAi),
     backups: normalizeBackups(source.backups),
@@ -379,6 +380,47 @@ function queueConsoleAction({ action, params, ownerSteamId, confirmation, system
     .run(id, action, ownerSteamId, now, now + JOB_TTL_MS, JSON.stringify(cleanParams));
   return publicJob(db.prepare("SELECT * FROM hv_management_jobs WHERE id=?").get(id));
 }
+// In-game staff commands (staffGameCommands.js). Unlike owner console actions
+// these are not limited to one pending job per action, because several staff
+// replies can be in flight at once; a queue cap stops floods instead.
+const STAFF_ACTIONS = Object.freeze({
+  direct_message: CONSOLE_ACTIONS.direct_message.params,
+  announce: CONSOLE_ACTIONS.announce.params,
+  kick: CONSOLE_ACTIONS.kick.params,
+  staff_teleport: (p) => {
+    const steamId = consoleSteamId(p.steamId);
+    const targetSteamId = consoleSteamId(p.targetSteamId);
+    if (steamId === targetSteamId) reject("Cannot teleport to yourself.");
+    return { steamId, targetSteamId };
+  },
+  staff_unstuck: (p) => ({ steamId: consoleSteamId(p.steamId) }),
+  staff_slay: (p) => ({ steamId: consoleSteamId(p.steamId) }),
+});
+const STAFF_QUEUE_CAP = 40;
+function queueStaffJob(action, params, actorSteamId) {
+  if (!writesEnabled() || !tokenConfigured()) reject("Server actions are not enabled.", 503);
+  const validate = Object.prototype.hasOwnProperty.call(STAFF_ACTIONS, action) ? STAFF_ACTIONS[action] : null;
+  if (!validate) reject("Unsupported staff action.");
+  if (!STEAM_ID.test(String(actorSteamId || ""))) reject("Staff Steam ID required.", 403);
+  const cleanParams = validate(params && typeof params === "object" ? params : {});
+  const health = heartbeat();
+  if (!health.connected || health.snapshot?.allowTaskWrites !== true || health.snapshot?.consoleActions !== true) {
+    reject("The VPS agent is offline or read-only.", 409);
+  }
+  if (action.startsWith("staff_") && health.snapshot?.staffActions !== true) {
+    reject("Update the VPS agent to v0.8 to use staff commands.", 409);
+  }
+  expireStaleJobs();
+  const queued = db.prepare("SELECT COUNT(*) AS n FROM hv_management_jobs WHERE state IN ('queued','running')").get().n;
+  if (queued >= STAFF_QUEUE_CAP) reject("The server action queue is full.", 429);
+  const now = Date.now();
+  const id = randomUUID();
+  db.prepare(`INSERT INTO hv_management_jobs
+    (id, action, target, state, owner_steam_id, created_at_ms, expires_at_ms, params_json)
+    VALUES (?,?,'console','queued',?,?,?,?)`)
+    .run(id, action, String(actorSteamId), now, now + JOB_TTL_MS, JSON.stringify(cleanParams));
+  return publicJob(db.prepare("SELECT * FROM hv_management_jobs WHERE id=?").get(id));
+}
 // Kick a banned player. Only called by the ban enforcer inside the website.
 function queueSystemKick(steamId, reason) {
   return queueConsoleAction({ action: "kick", params: { steamId, reason }, system: true });
@@ -428,7 +470,7 @@ function completeJob({ id, leaseToken, state, message }) {
 
 module.exports = {
   TASKS, ACTION_TARGETS, enabled, tokenConfigured, writesEnabled,
-  CONSOLE_ACTIONS, queueConsoleAction, queueSystemKick, getJob,
+  CONSOLE_ACTIONS, queueConsoleAction, queueSystemKick, getJob, STAFF_ACTIONS, queueStaffJob,
   receiveHeartbeat, heartbeat, ownerOverview, queueAction, leaseNextJob, completeJob,
   normalizeHeartbeat,
 };

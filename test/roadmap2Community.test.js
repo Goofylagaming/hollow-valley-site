@@ -149,7 +149,7 @@ test("queue skip: the console job validates the SteamID list and needs settings.
   const source = require("node:fs").readFileSync(require.resolve("../server/services/serverManagement.js"), "utf8");
   assert.match(source, /sync_vips: \{ label: "Sync supporter queue skip"/);
   const agent = require("node:fs").readFileSync(require.resolve("../scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
-  assert.match(agent, /agent v0\.7/);
+  assert.match(agent, /v0\.7 keeps the supporter queue-skip list/);
   assert.match(agent, /'sync_vips' \{/);
   assert.match(agent, /TIGameStateBase/);
   assert.match(agent, /hand-added VIP/);
