@@ -33,3 +33,36 @@ test("tray text summarises status", () => {
   assert.equal(p.trayText(null), "Hollow Valley Companion");
   assert.equal(p.trayText({ server: { known: true, online: true, playerCount: 12 }, friends: { online: ["A", "B"] } }), "Hollow Valley: online, 12 players, 2 friend(s) online");
 });
+
+test("global hotkeys need a modifier unless they are F-keys or numpad keys", () => {
+  assert.equal(p.validAccelerator("F8"), true);
+  assert.equal(p.validAccelerator("Num5"), true);
+  assert.equal(p.validAccelerator("CommandOrControl+Shift+V"), true);
+  assert.equal(p.validAccelerator("Alt+M"), true);
+  assert.equal(p.validAccelerator("V"), false, "a bare letter would steal typing from the game");
+  assert.equal(p.validAccelerator("Shift+Shift+V"), false);
+  assert.equal(p.validAccelerator("Hyper+V"), false);
+  assert.equal(p.validAccelerator(""), false);
+  assert.equal(p.validAccelerator(42), false);
+});
+
+test("settings are cleaned up and fall back to defaults", () => {
+  assert.deepEqual(p.sanitizeSettings(null), JSON.parse(JSON.stringify(p.DEFAULT_SETTINGS)));
+  const s = p.sanitizeSettings({ hotkeys: { talk: "V", overlay: "F9", voiceWindow: "F9" }, voice: { mode: "shout" }, overlay: { opacity: 5, size: 10, corner: "middle", enabled: "yes" }, app: { alerts: false } });
+  assert.equal(s.hotkeys.talk, "F8", "invalid key falls back to the default");
+  assert.equal(s.hotkeys.voiceWindow, "F9");
+  assert.equal(s.hotkeys.overlay, "", "a key already used by another action is cleared");
+  assert.equal(s.voice.mode, "open");
+  assert.equal(s.overlay.opacity, 1);
+  assert.equal(s.overlay.size, 220);
+  assert.equal(s.overlay.corner, "top-right");
+  assert.equal(s.overlay.enabled, false);
+  assert.equal(s.app.alerts, false);
+  assert.equal(p.sanitizeSettings({ hotkeys: { talk: "" } }).hotkeys.talk, "", "a key can be cleared");
+});
+
+test("overlay sits in the chosen corner of the work area", () => {
+  const area = { x: 0, y: 0, width: 1920, height: 1040 };
+  assert.deepEqual(p.overlayBounds(area, "top-right", 300), { x: 1604, y: 16, width: 300, height: 390 });
+  assert.deepEqual(p.overlayBounds(area, "bottom-left", 300), { x: 16, y: 634, width: 300, height: 390 });
+});

@@ -2,9 +2,10 @@
 
 // Fast voice position feed. A small poller on the game VPS reads RCON
 // getplayerdata about once a second and posts only Steam IDs and X/Y/Z here.
-// Positions stay in memory and are used only for voice gains: they are never
-// returned by any API, and a sample older than the feed max age is ignored so
-// voice falls back to the slower automation snapshot.
+// Positions stay in memory. They drive voice gains, and the overlay minimap
+// (/api/overlay/state) returns a player's own position and, only when both
+// opted in, their group members'. Nothing else returns them. A sample older
+// than the feed max age is ignored, so both fall back to the slower snapshot.
 
 const STEAM_ID = /^\d{17}$/;
 const MAX_PLAYERS = 500;
