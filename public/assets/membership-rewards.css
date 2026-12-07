@@ -18,7 +18,7 @@
 .membership-swatch.royalty { background: linear-gradient(100deg, #3d2d47 34%, #d3c3a1 34% 68%, #ab9258 68%); }
 .membership-rewards { margin: 28px 0 38px; }
 .membership-rewards[aria-busy="true"] { opacity: .7; }
-.membership-rewards h2, .membership-rewards h3 { color: var(--hv-text, #edf4ee); font-family: inherit; letter-spacing: -.025em; line-height: 1.2; }
+.membership-rewards h2, .membership-rewards h3 { color: var(--hv-text, #edf4ee); font-family: inherit; letter-spacing: -.01em; line-height: 1.2; }
 .membership-rewards p { color: var(--hv-muted, #a6b5a9); font-size: 14px; line-height: 1.75; }
 .membership-rewards a { color: var(--hv-green-strong, #b9e1bb); font-size: 13.5px; font-weight: 700; }
 .membership-rewards a:hover { text-decoration: underline; }

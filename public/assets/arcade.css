@@ -91,7 +91,7 @@ main.arcade.arcade-lobby {
 .arcade-kicker {
   margin: 0;
   color: #d8a928;
-  font: 600 13px Oswald, sans-serif;
+  font: 600 13px Manrope, sans-serif;
   letter-spacing: .16em;
   text-transform: uppercase;
 }
@@ -112,13 +112,13 @@ main.arcade.arcade-lobby {
 .arcade-stat small, .arcade-xp-label small {
   display: block;
   color: #a08b76;
-  font: 600 12px Oswald, sans-serif;
+  font: 600 12px Manrope, sans-serif;
   letter-spacing: .12em;
   text-transform: uppercase;
 }
 .arcade-stat strong, .arcade-xp-label strong {
   color: #d8a928;
-  font: 600 1.35rem Oswald, sans-serif;
+  font: 600 1.35rem Manrope, sans-serif;
 }
 .arcade-xp { flex: 1 1 180px; min-width: 140px; }
 .arcade-xp-label { display: flex; justify-content: space-between; gap: 8px; }
@@ -168,7 +168,7 @@ html.arcade-rail-collapsed #arcade-rail { display: none; }
 .arcade-rail-panel h2 {
   margin: 8px 4px;
   color: #d8a928;
-  font: 600 13px Oswald, sans-serif;
+  font: 600 13px Manrope, sans-serif;
   letter-spacing: .16em;
   text-transform: uppercase;
 }
@@ -276,7 +276,7 @@ html.arcade-rail-collapsed #arcade-rail { display: none; }
   text-align: center;
 }
 .arcade-podium-card.rank-1 { min-height: 148px; border-color: #d8a928; }
-.arcade-podium-card .arcade-rank { display: block; color: #d8a928; font: 600 1.6rem Oswald, sans-serif; }
+.arcade-podium-card .arcade-rank { display: block; color: #d8a928; font: 600 1.6rem Manrope, sans-serif; }
 .arcade-podium-card strong { display: block; margin: 4px 0; overflow-wrap: anywhere; }
 .arcade-podium-card.is-you, .arcade-board li.is-you { box-shadow: inset 0 0 0 1px #d8a928; }
 
