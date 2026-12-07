@@ -41,3 +41,17 @@ test("group positions are shared only when both members switch sharing on, never
   assert.deepEqual(overlayState(A, { status }).groupMembers, [], "you only see others while you share too");
   assert.deepEqual(overlayState(C, { status }).groupMembers, [], "C is in no group");
 });
+
+test("the fast position feed moves your dot when fresh, and never adds other players", () => {
+  const slow = overlayState(A, { status, feed: null });
+  assert.equal(slow.positionSource, "snapshot");
+  const feed = { characters: [{ steamId: A, location: { x: 30000, y: -40000, z: 0 } }, { steamId: C, location: { x: 1, y: 1, z: 0 } }], voiceSampledAt: "2026-12-07T12:00:00.000Z" };
+  const fast = overlayState(A, { status, feed });
+  assert.equal(fast.positionSource, "live");
+  assert.equal(fast.sampledAt, "2026-12-07T12:00:00.000Z");
+  assert.notDeepEqual(fast.me.position, slow.me.position);
+  assert.equal(fast.me.species, "Stegosaurus", "species still comes from the snapshot");
+  assert.equal(JSON.stringify(fast).includes(C), false, "a feed entry for someone else is never returned");
+  const gone = overlayState(B, { status: { ...status, characters: [] }, feed });
+  assert.equal(gone.me, null, "the feed alone never puts a player in game");
+});

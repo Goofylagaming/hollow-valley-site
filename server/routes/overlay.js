@@ -15,6 +15,15 @@ const { db } = require("../db");
 const serverStatus = require("../services/serverStatus");
 const groupsStore = require("../groupsStore");
 const { toDetailedEntry } = require("./map");
+const positionFeed = require("../services/voicePositionFeed");
+
+// The voice position feed is about once a second; the server snapshot about every
+// 15-30 s. Use the fast position when it is fresh, keep species and growth from the
+// snapshot. Fast positions follow the same rule as before: only your own dinosaur and
+// group members who both share are ever returned.
+function fastFeed() {
+  return positionFeed.freshState({ maxAgeMs: positionFeed.feedMaxAgeMs() });
+}
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS overlay_prefs (
@@ -42,9 +51,11 @@ function groupMates(steamId) {
   } catch { return { group: null, members: [] }; }
 }
 
-function overlayState(steamId, { status = serverStatus.getState() } = {}) {
+function overlayState(steamId, { status = serverStatus.getState(), feed = fastFeed() } = {}) {
   const characters = Array.isArray(status.characters) ? status.characters : [];
-  const bySteam = new Map(characters.map((c) => [String(c.steamId), c]));
+  const fast = new Map((feed && Array.isArray(feed.characters) ? feed.characters : []).map((c) => [String(c.steamId), c.location]));
+  const withFast = (c) => (fast.has(String(c.steamId)) ? { ...c, location: fast.get(String(c.steamId)) } : c);
+  const bySteam = new Map(characters.map((c) => [String(c.steamId), withFast(c)]));
   const mine = bySteam.get(String(steamId));
   const { group, members } = groupMates(steamId);
   const shareMine = sharing(steamId);
@@ -67,7 +78,8 @@ function overlayState(steamId, { status = serverStatus.getState() } = {}) {
     ],
     serverOnline: Boolean(status.online),
     playerCount: status.playerCount || 0,
-    sampledAt: status.lastChecked || null,
+    sampledAt: (mine && fast.has(String(steamId)) && feed.voiceSampledAt) || status.lastChecked || null,
+    positionSource: mine && fast.has(String(steamId)) ? "live" : "snapshot",
   };
 }
 

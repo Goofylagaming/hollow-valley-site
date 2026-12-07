@@ -118,8 +118,9 @@
     const pos = s?.me?.position;
     if (pos && Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
       const zoom = 2.6;
-      img.style.transformOrigin = `${pos.left * 100}% ${pos.top * 100}%`;
-      img.style.transform = `translate(${(0.5 - pos.left) * 100}%, ${(0.5 - pos.top) * 100}%) scale(${zoom})`;
+      img.style.transition = map.classList.contains("zoomed") ? "transform 1.8s linear" : "";
+      img.style.transformOrigin = "0 0";
+      img.style.transform = `translate(${(0.5 - pos.left * zoom) * 100}%, ${(0.5 - pos.top * zoom) * 100}%) scale(${zoom})`;
       map.classList.add("zoomed");
       const dot = el("div", "dot me"); dot.style.left = "50%"; dot.style.top = "50%"; map.append(dot);
       for (const mate of s.groupMembers || []) {
@@ -130,7 +131,7 @@
         d.style.left = `${50 + dx * 100}%`; d.style.top = `${50 + dy * 100}%`; map.append(d);
       }
       $("hvc-map-label").hidden = true;
-      $("hvc-map-meta").textContent = [s.me.region, s.me.grid].filter(Boolean).join(" · ");
+      $("hvc-map-meta").textContent = [s.me.region, s.me.grid, s.positionSource === "snapshot" ? "updates every ~15 s" : ""].filter(Boolean).join(" · ");
     } else {
       img.style.transform = ""; map.classList.remove("zoomed");
       $("hvc-map-label").hidden = false;
@@ -378,9 +379,13 @@
   }
 
   // ---- Start ------------------------------------------------------------------
-  async function tick() {
-    if (document.hidden) return;
-    await Promise.allSettled([loadSummary(), loadGame()]);
+  // Positions come from a feed of about one sample a second, so the minimap polls
+  // every 2 s while the dashboard is showing; everything else every 30 s.
+  let gameBusy = false;
+  async function gameTick() {
+    if (document.hidden || gameBusy || $("section-dashboard").hidden && $("section-overlay").hidden) return;
+    gameBusy = true;
+    try { await loadGame(); } finally { gameBusy = false; }
   }
   (async () => {
     showSection();
@@ -388,7 +393,8 @@
     renderOverlay();
     await loadProfile();
     await Promise.allSettled([loadSummary(), loadGame(), loadQuests()]);
-    setInterval(tick, 10000);
+    setInterval(gameTick, 2000);
+    setInterval(() => { if (!document.hidden) loadSummary(); }, 30000);
     setInterval(() => { if (!document.hidden) loadQuests(); }, 60000);
   })();
 })();
