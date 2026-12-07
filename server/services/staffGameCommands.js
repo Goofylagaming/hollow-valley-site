@@ -220,7 +220,16 @@ function runCommand({ actor, actorName, cmd, access, online, now, queue, bans })
 
   if (cmd.name === "staff") {
     if (!access) return reply("Need help? Type !helpme and a mentor will come to you.");
-    return reply(`Your role: ${access.role}. Commands: ${commandsFor(access).join(" | ")}`);
+    // Private messages are cut at 200 characters, so the list goes out in parts.
+    const parts = [];
+    let current = `Your role: ${access.role}. Commands:`;
+    for (const usage of commandsFor(access)) {
+      if ((current + " " + usage).length > 190) { parts.push(current); current = usage; }
+      else current += (current.endsWith(":") ? " " : " | ") + usage;
+    }
+    parts.push(current);
+    for (const part of parts.slice(0, 4)) reply(part);
+    return null;
   }
 
   if (!access) return reply("That command is for staff only.");

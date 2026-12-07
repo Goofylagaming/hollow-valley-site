@@ -135,6 +135,15 @@ test("moderator can teleport, kick, slay, warn and ban anyone; bans over 30 days
   assert.equal(calls.filter((c) => c[0] === "ban").pop()[1].minutes, 0);
 });
 
+test("!staff splits a long command list into private messages under 200 characters", (t) => {
+  withEnv(t, ENV);
+  const r = run([line(OWNER, "Goofy", "!staff")]);
+  assert.ok(r.replies.length >= 2);
+  assert.ok(r.replies.every((j) => j.params.message.length <= 200));
+  const all = r.replies.map((j) => j.params.message).join(" ");
+  for (const c of ["!helps", "!goto", "!kick", "!slay", "!warn", "!ban", "!announce"]) assert.ok(all.includes(c), c);
+});
+
 test("players without a role are refused and the same line is never run twice", (t) => {
   withEnv(t, ENV);
   const l = line(OTHER, "Hunter", "!announce free stuff");
