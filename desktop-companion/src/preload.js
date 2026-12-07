@@ -46,6 +46,7 @@ if (onSite()) {
         popOut: () => ipcRenderer.invoke("hv:voice:popout"),
         onState: (fn) => listen("hv:voice:state", fn),
         onLevels: (fn) => listen("hv:voice:levels", fn),
+        onDevices: (fn) => listen("hv:voice:devices", fn),
       },
       overlay: {
         toggle: () => ipcRenderer.invoke("hv:overlay:toggle"),
@@ -61,6 +62,7 @@ if (onSite()) {
       voiceHost: true,
       reportState: (state) => ipcRenderer.send("hv:voice:report-state", state),
       reportLevels: (levels) => ipcRenderer.send("hv:voice:report-levels", levels),
+      reportDevices: (list) => ipcRenderer.send("hv:voice:report-devices", list),
       onCommand: (fn) => listen("hv:voice:command", fn),
     });
   }

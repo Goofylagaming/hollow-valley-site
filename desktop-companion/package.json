@@ -1,7 +1,7 @@
 {
   "name": "hollow-valley-companion",
   "productName": "Hollow Valley Companion",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Player companion for the Hollow Valley Isle server: status, events, friends and voice.",
   "main": "src/main.js",
   "private": true,

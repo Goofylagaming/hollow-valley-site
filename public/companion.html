@@ -6,7 +6,7 @@
   <meta name="description" content="Hollow Valley Companion: server status, proximity voice, minimap, quests and friends in one place.">
   <meta name="robots" content="noindex">
   <title>Companion | Hollow Valley</title>
-  <link rel="stylesheet" href="/assets/companion.css?v=2">
+  <link rel="stylesheet" href="/assets/companion.css?v=3">
 </head>
 <body class="hvc">
   <div class="hvc-bg" aria-hidden="true"></div>
@@ -120,7 +120,7 @@
       <section class="hvc-section" id="section-news" hidden>
         <header class="hvc-head"><small>WHAT'S NEW</small><h1>News</h1></header>
         <div class="hvc-list" id="hvc-news-list"><p class="hvc-empty">Loading updates…</p></div>
-        <a class="hvc-link" href="/updates" target="_blank" rel="noopener">All updates on the website →</a>
+        <a class="hvc-link hvc-ext" href="/updates" target="_blank" rel="noopener">All updates on the website ↗</a>
       </section>
 
       <!-- QUESTS -->
@@ -132,32 +132,48 @@
           <div class="hvc-card"><small>STREAK</small><p class="hvc-big" id="hvc-quests-streak">–</p></div>
         </div>
         <div class="hvc-list" id="hvc-quest-list"><p class="hvc-empty">Loading quests…</p></div>
-        <a class="hvc-link" href="/quests">Open the full quest board →</a>
+        <a class="hvc-link hvc-ext" href="/quests" target="_blank" rel="noopener">Full quest board on the website ↗</a>
       </section>
 
       <!-- FRIENDS -->
       <section class="hvc-section" id="section-friends" hidden>
         <header class="hvc-head"><small>COMMUNITY</small><h1>Friends &amp; Messages</h1></header>
-        <div class="hvc-two">
+        <div class="hvc-tabs" role="tablist">
+          <button type="button" class="active" data-ftab="friends">Friends</button>
+          <button type="button" data-ftab="requests">Requests <em id="hvc-req-count" hidden></em></button>
+          <button type="button" data-ftab="add">Add a friend</button>
+        </div>
+        <p class="hvc-alert" id="hvc-friend-alert" hidden></p>
+        <div data-fpanel="friends">
           <article class="hvc-card">
             <small>ONLINE NOW</small>
             <ul class="hvc-people" id="hvc-friends-online"><li class="hvc-empty">Loading…</li></ul>
           </article>
           <article class="hvc-card">
-            <small>REQUESTS</small>
-            <p class="hvc-big" id="hvc-friend-requests">0</p>
-            <p>Friend requests waiting for you.</p>
-            <a class="hvc-button" href="/friends">Manage friends</a>
-            <hr>
-            <small>IN-GAME MESSAGES</small>
-            <p>Send private messages to friends in game and pick how they show up.</p>
-            <a class="hvc-button" href="/quests#messages">Open messages</a>
+            <small>EVERYONE</small>
+            <ul class="hvc-people" id="hvc-friends-all"></ul>
           </article>
         </div>
-        <article class="hvc-card">
-          <small>ALL FRIENDS</small>
-          <ul class="hvc-people" id="hvc-friends-all"></ul>
-        </article>
+        <div data-fpanel="requests" hidden>
+          <article class="hvc-card">
+            <small>WANT TO BE FRIENDS</small>
+            <ul class="hvc-people" id="hvc-friends-incoming"></ul>
+          </article>
+          <article class="hvc-card">
+            <small>YOU ASKED</small>
+            <ul class="hvc-people" id="hvc-friends-outgoing"></ul>
+          </article>
+        </div>
+        <div data-fpanel="add" hidden>
+          <article class="hvc-card">
+            <small>FIND A PLAYER</small>
+            <form class="hvc-search" id="hvc-friend-search">
+              <input type="search" id="hvc-friend-q" placeholder="Player name" minlength="2" maxlength="40" autocomplete="off">
+              <button type="submit" class="hvc-button">Search</button>
+            </form>
+            <ul class="hvc-people" id="hvc-friend-results"></ul>
+          </article>
+        </div>
       </section>
 
       <!-- VOICE -->
@@ -181,6 +197,15 @@
             <label class="hvc-check"><input type="checkbox" id="hvc-voice-auto"> Connect voice when the app starts</label>
             <p class="hvc-note">Talk key: <kbd id="hvc-voice-key2">F8</kbd> <a href="#hotkeys">Change</a></p>
           </article>
+          <article class="hvc-card app-only">
+            <small>DEVICES</small>
+            <label class="hvc-field">Microphone <select id="hvc-voice-mic"><option value="">System default</option></select></label>
+            <label class="hvc-field">Speakers <select id="hvc-voice-speaker"><option value="">System default</option></select></label>
+            <label class="hvc-field">Incoming volume <input type="range" id="hvc-voice-volume" min="0" max="1" step="0.05"></label>
+            <p class="hvc-note" id="hvc-devices-note">Connect voice once and your devices appear here.</p>
+          </article>
+        </div>
+        <div>
           <article class="hvc-card">
             <small>GOOD TO KNOW</small>
             <ul class="hvc-bullets">
@@ -241,7 +266,7 @@
             <h2>Keep Hollow Valley running</h2>
             <p>Supporters keep the Australian server online and get monthly Valley Coin, supporter skins and perks. Every tier helps pay for the box the valley runs on.</p>
           </div>
-          <a class="hvc-primary" href="/supporter">See supporter tiers</a>
+          <a class="hvc-primary hvc-ext" href="/supporter" target="_blank" rel="noopener">See supporter tiers ↗</a>
         </article>
       </section>
 
@@ -251,16 +276,22 @@
         <article class="hvc-card app-only">
           <label class="hvc-check"><input type="checkbox" id="hvc-set-tray"> Closing the window keeps the app in the tray</label>
           <label class="hvc-check"><input type="checkbox" id="hvc-set-login"> Start with Windows</label>
+          <label class="hvc-check"><input type="checkbox" id="hvc-set-hidden"> Start in the tray (don't open the window)</label>
           <label class="hvc-check"><input type="checkbox" id="hvc-set-alerts"> Desktop alerts (server down or back, events, friends, friend requests)</label>
         </article>
         <article class="hvc-card">
           <small>ACCOUNT</small>
           <p id="hvc-account-line">Not signed in.</p>
           <div class="hvc-row-gap">
-            <a class="hvc-button" href="/profile">Profile</a>
-            <a class="hvc-button" href="/mydinos">My dinosaurs</a>
-            <a class="hvc-button" href="/livemap">Live map</a>
+            <a class="hvc-button hvc-ext" href="/profile" target="_blank" rel="noopener">Profile ↗</a>
+            <a class="hvc-button hvc-ext" href="/mydinos" target="_blank" rel="noopener">My dinosaurs ↗</a>
+            <a class="hvc-button hvc-ext" href="/livemap" target="_blank" rel="noopener">Live map ↗</a>
           </div>
+          <p class="hvc-note">↗ opens on hollowvalleyisle.com in your browser.</p>
+        </article>
+        <article class="hvc-card app-only">
+          <small>ABOUT</small>
+          <p id="hvc-about">Hollow Valley Companion</p>
         </article>
         <p class="hvc-foot" id="hvc-updated"></p>
       </section>
@@ -270,6 +301,6 @@
   </div>
 
   <script src="/assets/common.js?v=2026112001"></script>
-  <script src="/assets/companion.js?v=3"></script>
+  <script src="/assets/companion.js?v=4"></script>
 </body>
 </html>

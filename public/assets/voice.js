@@ -57,6 +57,8 @@
   let nearbyCount = 0;
   let nearbyTalking = false;
   let firstOpenReported = false;
+  // Device and volume choices from the app (Voice settings). Browsers keep the defaults.
+  const prefs = { micId: "", speakerId: "", volume: 1 };
 
   function withTimeout(promise, ms) {
     let timer = 0;
@@ -87,6 +89,7 @@
     const element = track.attach();
     element.volume = 0;
     element.autoplay = true;
+    if (prefs.speakerId && typeof element.setSinkId === "function") element.setSinkId(prefs.speakerId).catch(() => {});
     if (participant && participant.identity) element.dataset.player = participant.identity;
     audioContainer().append(element);
     remoteAudio.add(element);
@@ -149,6 +152,16 @@
     try {
       host.reportState({ state, label: label.textContent, detail: detail.textContent, muted, speaking, nearby: nearbyCount, someoneTalking: nearbyTalking, firstOpen: firstOpen && state === "on" });
     } catch { /* the app window may be closing */ }
+  }
+
+  // Device names are only readable once the microphone is allowed, so the app's
+  // Voice settings list them after the first connect.
+  async function reportDevices() {
+    if (!host || typeof host.reportDevices !== "function" || !navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const list = await navigator.mediaDevices.enumerateDevices();
+      host.reportDevices(list.filter((d) => d.kind === "audioinput" || d.kind === "audiooutput").map((d) => ({ kind: d.kind, id: d.deviceId, label: d.label })));
+    } catch { /* leave the list as it was */ }
   }
 
   function setMuted(next) {
@@ -260,7 +273,7 @@
     if (room && room.remoteParticipants) {
       for (const participant of room.remoteParticipants.values()) {
         const row = latest.get(participant.identity);
-        const volume = row && row.audible ? row.gain : 0;
+        const volume = row && row.audible ? row.gain * prefs.volume : 0;
         try {
           if (typeof participant.setVolume === "function") participant.setVolume(volume);
           if (participant.audioTrackPublications) {
@@ -379,15 +392,14 @@
     }
     if (!rawStream || !rawStream.getAudioTracks().some((track) => track.readyState === "live")) {
       releaseMic();
-      rawStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          channelCount: { ideal: 1 },
-        },
-        video: false,
-      });
+      const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 } };
+      try {
+        rawStream = await navigator.mediaDevices.getUserMedia({ audio: prefs.micId ? { ...audio, deviceId: { exact: prefs.micId } } : audio, video: false });
+      } catch (error) {
+        // The chosen microphone was unplugged: fall back to the default one.
+        if (!prefs.micId || (error.name !== "OverconstrainedError" && error.name !== "NotFoundError")) throw error;
+        rawStream = await navigator.mediaDevices.getUserMedia({ audio, video: false });
+      }
     }
     ensureGate();
     if (audioContext.state === "suspended") await withTimeout(audioContext.resume(), UNLOCK_TIMEOUT_MS);
@@ -488,6 +500,7 @@
     try { await withTimeout(room.startAudio(), UNLOCK_TIMEOUT_MS); } catch { /* a later click calls startAudio */ }
     await publishMic();
     micAttempts = 0;
+    reportDevices();
     if (!muted) setState("on");
     else setState("muted");
     scheduleRefresh(session.expiresAt);
@@ -626,6 +639,16 @@
 
   if (host) {
     host.onCommand((command) => {
+      if (command && typeof command === "object" && command.type === "config") {
+        prefs.micId = typeof command.micId === "string" ? command.micId : "";
+        prefs.speakerId = typeof command.speakerId === "string" ? command.speakerId : "";
+        prefs.volume = Number.isFinite(command.volume) ? Math.min(1, Math.max(0, command.volume)) : 1;
+        for (const element of remoteAudio) {
+          if (typeof element.setSinkId === "function") element.setSinkId(prefs.speakerId || "default").catch(() => {});
+        }
+        applyVolumes();
+        return;
+      }
       if (command === "toggle-mute") setMuted(!muted);
       else if (command === "mute") setMuted(true);
       else if (command === "unmute") setMuted(false);
