@@ -186,3 +186,15 @@ test("agent v0.8 reads only new ! chat lines and calls three fixed AdminActions 
 });
 
 test.after(() => db.prepare("DELETE FROM console_staff").run());
+
+test("agent v0.8.1 relays HerbiCare player messages with RCON 0x11 only", () => {
+  const script = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
+  const fn = script.slice(script.indexOf("function Send-HerbiCareMessages"), script.indexOf("function Invoke-AdminActions"));
+  assert.match(fn, /HerbiCare\\Saved\\outbox\.ndjson/);
+  assert.match(fn, /\$steam -notmatch '\^\\d\{17\}\$'/, "Steam ID must be 17 digits");
+  assert.match(fn, /-replace ',', ' -'/, "commas cannot split the RCON arguments");
+  assert.match(fn, /Select-Object -Last 10/, "at most 10 per poll");
+  assert.match(fn, /Invoke-HVRcon -Code 0x11 /);
+  assert.doesNotMatch(fn, /Invoke-HVRcon -Code 0x(?!11)/, "no other RCON command");
+  assert.match(script, /\$null = Send-HerbiCareMessages/);
+});
