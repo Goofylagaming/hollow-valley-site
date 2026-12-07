@@ -329,7 +329,7 @@ async function loadTiers(status = currentStatus) {
         ${popular && !isCurrent ? '<span class="sp-badge">Most popular</span>' : ""}
         ${isCurrent ? '<span class="sp-badge sp-badge-current">Your tier</span>' : ""}
         <h3>${escapeHtml(tier.label)}</h3>
-        <p class="price">A$${tier.priceAud.toFixed(0)}<small> / month</small></p>
+        <p class="price">A$${tier.priceAud.toFixed(2)}<small> / month</small></p>
         <ul class="sp-perks">${headline.map((item) => `<li>${item}</li>`).join("")}</ul>
         ${perkList(key, perks)}
         ${cta}
