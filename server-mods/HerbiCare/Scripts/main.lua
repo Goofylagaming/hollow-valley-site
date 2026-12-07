@@ -24,7 +24,7 @@
 -- puts that player on a cooldown (15 min default, kept across restarts).
 
 local MOD_NAME    = "HerbiCare"
-local MOD_VERSION = "v002.3"
+local MOD_VERSION = "v002.4"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -987,6 +987,145 @@ local function pollChat()
 end
 
 ---------------------------------------------------------------------------
+-- 5. The game's own nutrient setter (the admin panel's alpha/beta/gamma)
+---------------------------------------------------------------------------
+local function fnParams(fn)
+    local out = {}
+    pcall(function()
+        fn:ForEachProperty(function(pr)
+            local n = objName(pr) or "?"
+            local k
+            pcall(function() k = pr:GetClass():GetFName():ToString() end)
+            out[#out + 1] = { name = n, kind = k or "?" }
+            return false
+        end)
+    end)
+    return out
+end
+
+local function findFunctions(obj, pattern)
+    local found, cls, depth = {}, nil, 0
+    pcall(function() cls = obj:GetClass() end)
+    while cls ~= nil and depth < 20 do
+        local cname = objName(cls) or "?"
+        pcall(function()
+            cls:ForEachFunction(function(fn)
+                local n = objName(fn) or ""
+                if n:lower():find(pattern, 1, true) then
+                    found[#found + 1] = { owner = cname, name = n, fn = fn, params = fnParams(fn) }
+                end
+                return false
+            end)
+        end)
+        local super
+        pcall(function() super = cls:GetSuperStruct() end)
+        local a
+        pcall(function() a = super and super:GetAddress() end)
+        if a == nil or a == 0 then break end
+        cls = super
+        depth = depth + 1
+    end
+    return found
+end
+
+local function describeFns(list)
+    local parts = {}
+    for _, f in ipairs(list) do
+        local ps = {}
+        for _, p in ipairs(f.params) do ps[#ps + 1] = p.name .. ":" .. p.kind end
+        parts[#parts + 1] = string.format("%s.%s(%s)", f.owner, f.name, table.concat(ps, ","))
+    end
+    return table.concat(parts, " ; ")
+end
+
+local function nutrientTargets(steam)
+    local gm = findGameMode()
+    local ctrl, pawn
+    pcall(function() ctrl = gm:GetControllerBySteamId(steam) end)
+    pcall(function() pawn = ctrl:K2_GetPawn() end)
+    local gs
+    pcall(function() gs = FindFirstOf("TIGameStateBase") end)
+    return { pawn = pawn, controller = ctrl, gamestate = gs, gamemode = gm }
+end
+
+local function nutrientProbe(steam)
+    local t = nutrientTargets(steam)
+    local lines = {}
+    for _, key in ipairs({ "pawn", "controller", "gamestate", "gamemode" }) do
+        local o = t[key]
+        if valid(o) then
+            lines[#lines + 1] = key .. "[" .. className(o) .. "]: " .. describeFns(findFunctions(o, "nutri"))
+        end
+    end
+    local msg = table.concat(lines, " || ")
+    log("nutrientprobe: " .. msg)
+    return true, msg
+end
+
+-- Calls fnName on obj, filling parameters by name and type. which = carb|protein|lipid.
+local function callNutrientFn(obj, entry, which, value, pawn, steam)
+    local args = {}
+    for i, p in ipairs(entry.params) do
+        local n, k = p.name:lower(), p.kind
+        if n == "returnvalue" then break end
+        if k == "BoolProperty" then
+            if n:find("carb") then args[i] = which == "carb"
+            elseif n:find("protein") then args[i] = which == "protein"
+            elseif n:find("lipid") then args[i] = which == "lipid"
+            elseif n:find("rcon") then args[i] = true
+            else args[i] = false end
+        elseif k == "FloatProperty" or k == "DoubleProperty" or k == "IntProperty" then
+            args[i] = value
+        elseif k == "ObjectProperty" then
+            args[i] = pawn
+        elseif k == "StrProperty" then
+            args[i] = steam
+        elseif k == "ByteProperty" or k == "EnumProperty" then
+            -- ETINutrientType::None, Protein, Lipid, Carb (declaration order in the binary)
+            args[i] = ({ protein = 1, lipid = 2, carb = 3 })[which] or 0
+        else
+            return false, "unfamiliar param " .. p.name .. ":" .. k
+        end
+    end
+    local unpackArgs = table.unpack or unpack
+    local ok, err = pcall(function() obj[entry.name](obj, unpackArgs(args, 1, #args)) end)
+    return ok, ok and "called" or tostring(err)
+end
+
+-- setnutrient <steam> <carb|protein|lipid|all> <value>
+local function setNutrient(steam, which, value)
+    value = tonumber(value)
+    if value == nil then return false, "usage: setnutrient <steam> <carb|protein|lipid|all> <value>" end
+    local t = nutrientTargets(steam)
+    if not valid(t.pawn) then return false, "no pawn" end
+    local list = (which == "all") and { "carb", "protein", "lipid" } or { which }
+    local field = { carb = "CarbValue", protein = "ProteinValue", lipid = "LipidValue" }
+    local report = {}
+    for _, w in ipairs(list) do
+        local before = tonumber((prop(t.pawn, "NutrientsStruct") or {})[field[w]] or -1)
+        local done = false
+        for _, key in ipairs({ "pawn", "controller", "gamestate", "gamemode" }) do
+            local o = t[key]
+            if not done and valid(o) then
+                for _, entry in ipairs(findFunctions(o, "setnutrientslotvalue")) do
+                    if not done and not entry.name:find("_Validate") then
+                        local ok, why = callNutrientFn(o, entry, w, value, t.pawn, steam)
+                        local after
+                        pcall(function() after = tonumber(prop(t.pawn, "NutrientsStruct")[field[w]]) end)
+                        report[#report + 1] = string.format("%s %s.%s %s before=%s after=%s", w, key, entry.name, why, fmt(before), fmt(after))
+                        if ok then done = true end
+                    end
+                end
+            end
+        end
+        if not done then report[#report + 1] = w .. ": no setter worked" end
+    end
+    local msg = table.concat(report, " | ")
+    log("setnutrient: " .. msg)
+    return true, msg
+end
+
+---------------------------------------------------------------------------
 -- commands
 ---------------------------------------------------------------------------
 local function statusText()
@@ -1014,6 +1153,8 @@ local function handle(tokens)
         if pawn == nil then return false, err end
         local d = describeNutrients(pawn); log("nutrients " .. tostring(tokens[2]) .. ": " .. d); return true, d
     elseif verb == "chatdrop" then return chatFruitDrop(tokens[2] or "", tokens[3])
+    elseif verb == "nutrientprobe" then return nutrientProbe(tokens[2] or "")
+    elseif verb == "setnutrient" then return setNutrient(tokens[2] or "", (tokens[3] or "all"):lower(), tokens[4])
     elseif verb == "nutrientsall" then
         local out = {}
         for _, d in ipairs(playerPawns()) do
