@@ -66,6 +66,13 @@ function teleportPlayer({ steamId, targetSteamId }) {
   });
 }
 
+// Dino Care (#32): full health, or a nudge to a clear spot, for the player's own
+// dinosaur. Price, cooldown and combat lockout are checked by dinoCareService.
+function dinoCarePlayer({ steamId, service }) {
+  if (!['self_heal', 'unstuck'].includes(service)) throw new Error('Unknown Dino Care service');
+  return runImmediateCommand({ verb: service, steamId: validateSteamId(steamId), tokens: [], timeoutMs: 8000 });
+}
+
 // A private chat line or notification for one player, sent by the game mod
 // (never RCON). The text is hex-encoded so it passes the bridge untouched.
 function sendPrivateMessage({ steamId, text, style = 'auto' }) {
@@ -98,4 +105,5 @@ module.exports = {
   slayPlayer,
   selfSlayPlayer,
   teleportPlayer,
+  dinoCarePlayer,
 };

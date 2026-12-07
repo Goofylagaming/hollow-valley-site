@@ -13,6 +13,11 @@
 //
 // A recorded kill of the target by another player pays the whole bounty to
 // the killer. Deaths with no killer never pay out. Off unless BOUNTIES_ENABLED.
+//
+// Friendly kills never pay and never grow a kill streak: the killer and target
+// share a website group (synced by the website), or the killer already killed
+// the same target within BOUNTY_REPEAT_HOURS (default 6). The bounty stays open
+// for someone else.
 
 const { randomUUID } = require('node:crypto');
 const store = require('./economyStore');
@@ -51,6 +56,13 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_bounty_contrib_bounty ON bounty_contributions(bounty_id);
   CREATE INDEX IF NOT EXISTS idx_bounty_contrib_player ON bounty_contributions(contributor_steam_id, created_at DESC);
 
+  CREATE TABLE IF NOT EXISTS bounty_group_members (
+    steam_id TEXT PRIMARY KEY,
+    group_id TEXT NOT NULL,
+    synced_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_bounty_group_members_group ON bounty_group_members(group_id);
+
   CREATE TABLE IF NOT EXISTS bounty_streaks (
     steam_id TEXT PRIMARY KEY,
     kills INTEGER NOT NULL DEFAULT 0,
@@ -79,6 +91,7 @@ function config(env = process.env) {
     autoBase: integer(env.BOUNTY_AUTO_BASE, 500, { min: 0 }),
     autoStep: integer(env.BOUNTY_AUTO_STEP, 100, { min: 0 }),
     autoMax: integer(env.BOUNTY_AUTO_MAX, 3000, { min: 0 }),
+    repeatHours: integer(env.BOUNTY_REPEAT_HOURS, 6, { min: 0, max: 24 * 14 }),
   };
 }
 
@@ -326,6 +339,44 @@ function expireDue({ now = Date.now(), env = process.env } = {}) {
   return { skipped: false, expired: due.length };
 }
 
+// The website owns groups and sends the full membership list. Replaces the
+// previous list in one transaction.
+function syncGroups(members, { now = Date.now() } = {}) {
+  if (!Array.isArray(members) || members.length > 20000) throw fail(400, 'INVALID_GROUPS', 'members must be an array');
+  const rows = [];
+  const seen = new Set();
+  for (const member of members) {
+    const steamId = String(member?.steamId || '');
+    const groupId = String(member?.groupId ?? '').trim();
+    if (!/^\d{17}$/.test(steamId) || !groupId || groupId.length > 64 || seen.has(steamId)) continue;
+    seen.add(steamId);
+    rows.push([steamId, groupId]);
+  }
+  atomic(() => {
+    db.prepare('DELETE FROM bounty_group_members').run();
+    const insert = db.prepare('INSERT INTO bounty_group_members (steam_id, group_id, synced_at) VALUES (?, ?, ?)');
+    for (const [steamId, groupId] of rows) insert.run(steamId, groupId, iso(now));
+  });
+  return { ok: true, members: rows.length };
+}
+
+// Why a kill does not count for bounties, or null if it does.
+function friendlyKill(killer, victim, eventId, now, cfg) {
+  const groups = db.prepare('SELECT steam_id, group_id FROM bounty_group_members WHERE steam_id IN (?, ?)').all(killer, victim);
+  if (groups.length === 2 && groups[0].group_id === groups[1].group_id) return 'same-group';
+  if (cfg.repeatHours > 0) {
+    try {
+      const earlier = db.prepare(`
+        SELECT 1 FROM combat_events
+        WHERE killer_steam_id = ? AND victim_steam_id = ? AND id <> ? AND occurred_at >= ? AND occurred_at < ?
+        LIMIT 1
+      `).get(killer, victim, eventId, iso(now - cfg.repeatHours * 3600 * 1000), iso(now - 1000));
+      if (earlier) return 'repeat-kill';
+    } catch {}
+  }
+  return null;
+}
+
 // Called for every newly recorded combat event. Pays any bounty on the victim
 // and updates kill streaks. Never throws into the combat feed.
 function recordKill(event, { now = Date.now(), env = process.env } = {}) {
@@ -338,7 +389,10 @@ function recordKill(event, { now = Date.now(), env = process.env } = {}) {
   const validKiller = /^\d{17}$/.test(killer) && killer !== victim;
   const killerName = event.killer_name || event.killerName || null;
   const victimName = event.victim_name || event.victimName || null;
-  const result = { claimed: null, autoBounty: null };
+  const result = { claimed: null, autoBounty: null, friendly: null };
+  const eventAt = Date.parse(event.occurred_at || event.occurredAt || '');
+  const friendly = validKiller ? friendlyKill(killer, victim, eventId, Number.isFinite(eventAt) ? eventAt : now, cfg) : null;
+  result.friendly = friendly;
 
   atomic(() => {
     // Streaks: the victim's resets; the killer's grows.
@@ -349,7 +403,7 @@ function recordKill(event, { now = Date.now(), env = process.env } = {}) {
     `).run(victim, eventId, at);
 
     const bounty = openBounty(victim);
-    if (bounty && validKiller && db.prepare('SELECT 1 FROM bounties WHERE claimed_event_id = ?').get(eventId) == null) {
+    if (bounty && validKiller && !friendly && db.prepare('SELECT 1 FROM bounties WHERE claimed_event_id = ?').get(eventId) == null) {
       walletDelta({
         steamId: killer, amount: Number(bounty.total), kind: 'bounty_reward',
         reason: `Bounty claimed on ${bounty.target_name || victimName || 'a player'}`,
@@ -363,7 +417,7 @@ function recordKill(event, { now = Date.now(), env = process.env } = {}) {
       result.claimed = { bountyId: bounty.id, killer, victim, amount: Number(bounty.total) };
     }
 
-    if (!validKiller) return;
+    if (!validKiller || friendly) return;
     const row = db.prepare('SELECT kills, last_event_id FROM bounty_streaks WHERE steam_id = ?').get(killer);
     if (row?.last_event_id === eventId) return;
     const kills = Number(row?.kills || 0) + 1;
@@ -390,6 +444,7 @@ function recordKill(event, { now = Date.now(), env = process.env } = {}) {
   });
 
   if (result.claimed) record('bounty_claim', result.claimed);
+  if (friendly && openBounty(victim)) record('bounty_friendly_kill', { killer, victim, eventId, reason: friendly });
   if (result.autoBounty) record('bounty_auto', result.autoBounty);
   return result;
 }
@@ -448,6 +503,7 @@ module.exports = {
   cancelBounty,
   expireDue,
   recordKill,
+  syncGroups,
   listForStaff,
   searchTargets,
   startBountyExpirer,
