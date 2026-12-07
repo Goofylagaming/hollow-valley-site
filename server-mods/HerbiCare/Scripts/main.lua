@@ -29,9 +29,15 @@
 -- growth (nutrient_full_value at nutrient_ref_growth). Owners listed in
 -- fruitdrop_admins can type !fruitreset [steam64] to clear a cooldown.
 -- reload.flag is ignored: RestartCurrentMod hung the server on 7 Dec.
+--
+-- v002.6 out-of-zone eating (outzone_enabled, OFF by default): when a herbivore
+-- bites a plant that is NOT in its active migration zone, the game gives no
+-- nutrients, so the mod adds them: plant FoodValueCarb/Protein/Lipid x
+-- NutrientMultiplier x outzone_k x outzone_share. outzone_learn logs what an
+-- in-zone bite really gives, to set outzone_k (command: outzone).
 
 local MOD_NAME    = "HerbiCare"
-local MOD_VERSION = "v002.5.1"
+local MOD_VERSION = "v002.6"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -140,6 +146,12 @@ local DEFAULTS = {
     fruitdrop_bite_bonus          = "0.10",  -- share given per bite (bite mode)
     fruitdrop_bite_radius_m       = "8",     -- a bite counts when the eater is this close to the drop
     fruitdrop_admins              = "76561198038977506", -- may use !fruitreset
+    outzone_enabled               = "false", -- give nutrients for plants eaten outside the player's zone
+    outzone_learn                 = "true",  -- log in-zone bites to measure outzone_k
+    outzone_share                 = "1.0",   -- 1.0 = same as eating in zone
+    outzone_k                     = "1.0",   -- raw nutrient per (plant food value x NutrientMultiplier); measured by learn
+    outzone_radius_m              = "6",     -- the plant being eaten is the nearest one within this
+    outzone_max_raw_per_bite      = "600",   -- safety cap per nutrient per bite
     fruitdrop_kinds               = "orange,mango,melon,papaya,banana,jackfruit,coconut,pumpkin,cashew,brazilnut",
     chat_log_path                 = "",      -- blank = TheIsle\Saved\Logs\TheIsle.log
 }
@@ -1028,6 +1040,148 @@ local function biteTick()
     lastFood = foodNow
 end
 
+---------------------------------------------------------------------------
+-- Out-of-zone eating. A bite = the player's food value goes up between two
+-- 2-second ticks. The nearest edible plant within outzone_radius_m is taken
+-- as the one eaten.
+---------------------------------------------------------------------------
+local plantCache = { list = {}, at = 0 }
+local oz = { lastFood = {}, lastNut = {}, learnN = 0, learnSum = 0, given = 0, skipped = 0, inZoneBites = 0 }
+local NUT_FIELDS = { carb = "CarbValue", prot = "ProteinValue", lip = "LipidValue" }
+local PLANT_FOOD = { carb = "FoodValueCarb", prot = "FoodValueProtein", lip = "FoodValueLipid" }
+
+local function refreshPlantCache()
+    local now = os.time()
+    if now - plantCache.at < 300 and #plantCache.list > 0 then return end
+    local list = {}
+    for _, pl in ipairs(findAll("TIEdiblePlant")) do
+        if valid(pl) then
+            local loc = location(pl)
+            if loc then list[#list + 1] = { obj = pl, loc = loc } end
+        end
+    end
+    plantCache.list, plantCache.at = list, now
+end
+
+local function nearestPlant(loc, radius)
+    local best, bestD = nil, radius * radius
+    for _, e in ipairs(plantCache.list) do
+        local d = dist2(loc, e.loc)
+        if d <= bestD and valid(e.obj) then best, bestD = e.obj, d end
+    end
+    return best, best and math.sqrt(bestD) / 100 or nil
+end
+
+local function readNut(pawn)
+    local st = prop(pawn, "NutrientsStruct")
+    local out = {}
+    for k, f in pairs(NUT_FIELDS) do
+        local v
+        pcall(function() v = tonumber(st[f]) end)
+        out[k] = v
+    end
+    return out
+end
+
+-- raw values the plant should give in zone (before outzone_k)
+local function plantNutrients(plant)
+    local nm = num(prop(plant, "NutrientMultiplier")) or 1
+    local out, total = {}, 0
+    for k, f in pairs(PLANT_FOOD) do
+        local v = num(prop(plant, f)) or 0
+        out[k] = v * nm
+        total = total + out[k]
+    end
+    return out, total
+end
+
+local function addRaw(pawn, add)
+    local st = prop(pawn, "NutrientsStruct")
+    if st == nil then return false, "no NutrientsStruct" end
+    local parts = {}
+    for k, f in pairs(NUT_FIELDS) do
+        local a = add[k] or 0
+        if a > 0 then
+            local cur
+            pcall(function() cur = tonumber(st[f]) end)
+            if cur then
+                local nv = cur + a
+                pcall(function() st[f] = nv end)
+                parts[#parts + 1] = string.format("%s %s->%s", k, fmt(cur), fmt(nv))
+            end
+        end
+    end
+    pcall(function() pawn:ForceNetUpdate() end)
+    return #parts > 0, table.concat(parts, ", ")
+end
+
+local function inZone(pawn, plant)
+    local ok, r = pcall(function() return pawn:IsPlantInMyActiveMigration(plant) end)
+    if not ok then return nil end
+    return r == true
+end
+
+local function outzoneTick()
+    local on, learn = cfgBool("outzone_enabled"), cfgBool("outzone_learn")
+    if not on and not learn then oz.lastFood, oz.lastNut = {}, {}; return end
+    refreshPlantCache()
+    local radius = cfgNum("outzone_radius_m") * 100
+    local foodNow, nutNow = {}, {}
+    for _, d in ipairs(playerPawns()) do
+        local a = addrOf(d)
+        if a then
+            local food, nut = foodOf(d), readNut(d)
+            foodNow[a], nutNow[a] = food, nut
+            local before, nb = oz.lastFood[a], oz.lastNut[a]
+            if food and before and food > before + 0.01 and nb then
+                local loc = location(d)
+                local plant, dist = nil, nil
+                if loc then plant, dist = nearestPlant(loc, radius) end
+                if plant then
+                    local z = inZone(d, plant)
+                    local should, total = plantNutrients(plant)
+                    local gained = 0
+                    for k in pairs(NUT_FIELDS) do
+                        if nut[k] and nb[k] then gained = gained + math.max(0, nut[k] - nb[k]) end
+                    end
+                    if z == true then
+                        oz.inZoneBites = oz.inZoneBites + 1
+                        if learn and total > 0 and gained > 0 then
+                            oz.learnN = oz.learnN + 1
+                            oz.learnSum = oz.learnSum + gained / total
+                        end
+                        if learn then
+                            log(string.format("outzone learn: in-zone bite %s food %s->%s plant %s at %.1f m, gained %.1f raw, plant value %.1f, ratio %s (avg %s over %d)",
+                                className(d), fmt(before), fmt(food), className(plant), dist, gained, total,
+                                total > 0 and fmt(gained / total) or "n/a", oz.learnN > 0 and fmt(oz.learnSum / oz.learnN) or "n/a", oz.learnN))
+                        end
+                    elseif z == false then
+                        if on and gained < 1 then
+                            local k, share, cap = cfgNum("outzone_k"), cfgNum("outzone_share"), cfgNum("outzone_max_raw_per_bite")
+                            local add = {}
+                            for nk, v in pairs(should) do add[nk] = math.min(cap, v * k * share) end
+                            local ok, msg = addRaw(d, add)
+                            if ok then oz.given = oz.given + 1 end
+                            log(string.format("outzone: %s ate %s outside zone at %.1f m -> %s", className(d), className(plant), dist, tostring(msg)))
+                        else
+                            oz.skipped = oz.skipped + 1
+                            log(string.format("outzone: %s ate %s outside zone at %.1f m, game gave %.1f raw (%s)", className(d), className(plant),
+                                dist, gained, on and "game already paid" or "switched off"))
+                        end
+                    end
+                end
+            end
+        end
+    end
+    oz.lastFood, oz.lastNut = foodNow, nutNow
+end
+
+local function outzoneStatus()
+    return string.format("outzone enabled=%s learn=%s k=%s share=%s | in-zone bites=%d learned=%d avg ratio=%s | given=%d skipped=%d | plants cached=%d",
+        tostring(cfgBool("outzone_enabled")), tostring(cfgBool("outzone_learn")), tostring(cfg.outzone_k), tostring(cfg.outzone_share),
+        oz.inZoneBites, oz.learnN, oz.learnN > 0 and fmt(oz.learnSum / oz.learnN) or "n/a", oz.given, oz.skipped, #plantCache.list)
+end
+
 local function chatFruitDrop(steam, kind)
     if cooldowns == nil then loadCooldowns() end
     local cd = cfgNum("fruitdrop_cooldown_minutes") * 60
@@ -1339,6 +1493,10 @@ local function handle(tokens)
         local msg = #out > 0 and table.concat(out, " || ") or "no players"
         log("nutrientsall: " .. msg)
         return true, msg
+    elseif verb == "outzone" then
+        local v = (tokens[2] or ""):lower()
+        if v == "on" or v == "off" then cfg.outzone_enabled = (v == "on") and "true" or "false" end
+        local s2 = outzoneStatus(); log(s2); return true, s2
     elseif verb == "bites" then
         local parts = {}
         for _, w in ipairs(watches) do
@@ -1421,6 +1579,7 @@ if LoopInGameThreadWithDelay ~= nil then
         safe("pollCommands", pollCommands)
         safe("pollChat", pollChat)
         safe("biteTick", biteTick)
+        if bootTicks >= 60 then safe("outzoneTick", outzoneTick) end
         if bootTicks >= 60 then safe("boostTick", boostTick) end
         safe("hooks", removeHooksIfExpired)
         if fileExists(RELOAD_FLAG) then
