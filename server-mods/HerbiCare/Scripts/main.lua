@@ -17,9 +17,14 @@
 --   boost on|off                  switch the plant boost (not saved to config)
 --   fruitdrop <steam64> [kind] [scale] [count]
 --   fruitkinds                    log the fruit classes seen on the map
+--   nutrients <steam64>           log the player's nutrient fields (alpha/beta/gamma)
+--
+-- v002: players type !fruitdrop (or !fruit) in game chat. The mod reads chat
+-- from TheIsle.log, gives a big fruit plus a share of all three nutrients, and
+-- puts that player on a cooldown (15 min default, kept across restarts).
 
 local MOD_NAME    = "HerbiCare"
-local MOD_VERSION = "v001"
+local MOD_VERSION = "v002"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -113,6 +118,11 @@ local DEFAULTS = {
     fruitdrop_max_scale           = "4.0",
     fruitdrop_food_multiplier     = "3.0",   -- x food values on dropped fruit
     fruitdrop_max_count           = "5",
+    chat_commands_enabled         = "true",  -- !fruitdrop / !fruit in game chat
+    fruitdrop_cooldown_minutes    = "15",
+    fruitdrop_nutrient_bonus      = "0.15",  -- share of a full bar added to each nutrient (0-0.5)
+    fruitdrop_kinds               = "orange,mango,melon,papaya,banana,jackfruit,coconut,pumpkin,cashew,brazilnut",
+    chat_log_path                 = "",      -- blank = TheIsle\Saved\Logs\TheIsle.log
 }
 
 local cfg = {}
@@ -288,7 +298,17 @@ local function dumpProps(lines, prefix, obj, props)
     lines[#lines + 1] = prefix .. table.concat(parts, " ")
 end
 
+local hookLog
+local runProbeInner
 local function runProbe(reason)
+    if hookLog then hookLog.paused = true end
+    local ok, a, b = pcall(function() return runProbeInner(reason) end)
+    if hookLog then hookLog.paused = false end
+    if not ok then return false, "probe error: " .. tostring(a) end
+    return a, b
+end
+
+runProbeInner = function(reason)
     ensureDir(PROBE_DIR)
     local lines = {}
     local function add(s) lines[#lines + 1] = s end
@@ -387,7 +407,7 @@ local function runProbe(reason)
 end
 
 -- hooks: read-only, rate-limited logging of who calls the nutrient functions
-local hookLog = { count = 0, stopAt = 0, ids = {} }
+hookLog = { count = 0, stopAt = 0, ids = {}, paused = false }
 local HOOK_TARGETS = {
     "/Script/TheIsle.TIDinosaurBase:IsPlantInMyActiveMigration",
     "/Script/TheIsle.TIDinosaurBase:IsMyActiveMigrationZone",
@@ -399,8 +419,6 @@ local HOOK_TARGETS = {
     "/Script/TheIsle.TIDinosaurBase:OnEnteredPlayerMigrationZone",
     "/Script/TheIsle.TIEdiblePlant:SetFoodValue",
     "/Script/TheIsle.TIEdiblePlant:SetNutrientFoodValue",
-    "/Script/TheIsle.TIEdiblePlant:GetFoodValue",
-    "/Script/TheIsle.TIEdiblePlant:CanGiveNutrients",
     "/Script/TheIsle.TIFruitBase:CalculateAndSetFoodWeightValues",
 }
 
@@ -412,7 +430,7 @@ local function installHooks()
         local short = fn:match(":(.+)$")
         local ok, pre, post = pcall(function()
             return RegisterHook(fn, function(ctx, ...)
-                if hookLog.count >= limit or os.time() > hookLog.stopAt then return end
+                if hookLog.paused or hookLog.count >= limit or os.time() > hookLog.stopAt then return end
                 hookLog.count = hookLog.count + 1
                 local args = {}
                 for i, a in ipairs({ ... }) do
@@ -540,10 +558,16 @@ end
 ---------------------------------------------------------------------------
 -- 3. Fruit drops
 ---------------------------------------------------------------------------
-local FRUIT_KINDS = { orange = "Orange", melon = "Melon", coconut = "Coconut", jackfruit = "Jackfruit" }
+local FRUIT_KINDS = { orange = "Orange", melon = "Melon", coconut = "Coconut", jackfruit = "Jackfruit", mango = "Mango",
+    papaya = "Papaya", banana = "Banana", pumpkin = "Pumpkin", cashew = "Cashew", brazilnut = "Brazilnut" }
 
 local function fruitClassFor(kind)
-    local want = FRUIT_KINDS[(kind or "orange"):lower()] or kind
+    if kind == nil or kind == "" or kind == "random" then
+        local list = {}
+        for k in tostring(cfg.fruitdrop_kinds or ""):gmatch("[%w]+") do list[#list + 1] = k end
+        kind = #list > 0 and list[math.random(#list)] or "orange"
+    end
+    local want = FRUIT_KINDS[kind:lower()] or kind
     for _, f in ipairs(findAll("TIFruitBase")) do
         if valid(f) and className(f):lower():find(want:lower(), 1, true) then
             local ok, cls = pcall(function() return f:GetClass() end)
@@ -565,13 +589,29 @@ local function fruitKinds()
     return true, msg
 end
 
+-- ground height under (x, y) near the player, same trace BodyDrop uses
+local function groundZ(worldContext, x, y, nearZ, ignore)
+    local lib
+    pcall(function() lib = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary") end)
+    if lib == nil then return nil end
+    local hit, out = false, {}
+    local ok = pcall(function()
+        hit = lib:LineTraceSingle(worldContext, { X = x, Y = y, Z = nearZ + 300 }, { X = x, Y = y, Z = nearZ - 800 },
+            0, false, ignore and { ignore } or {}, 0, out, true, { R = 0, G = 0, B = 0, A = 0 }, { R = 0, G = 0, B = 0, A = 0 }, 0.0)
+    end)
+    if not ok or not hit then return nil end
+    local l = out.Location or out.ImpactPoint
+    return l and tonumber(l.Z) or nil
+end
+
 local function fruitDrop(steam, kind, scale, count)
     if not cfgBool("fruitdrop_enabled") then return false, "fruit drops are switched off" end
     if type(steam) ~= "string" or not steam:match("^%d+$") then return false, "need a Steam64 id" end
     local pawn, err = pawnForSteam(steam)
     if pawn == nil then return false, err end
     local cls, cname = fruitClassFor(kind)
-    if cls == nil then return false, "no " .. tostring(kind or "orange") .. " on the map to copy" end
+    if cls == nil then cls, cname = fruitClassFor("orange") end
+    if cls == nil then return false, "no " .. tostring(kind or "fruit") .. " on the map to copy" end
     scale = math.max(0.5, math.min(cfgNum("fruitdrop_max_scale"), tonumber(scale) or cfgNum("fruitdrop_default_scale")))
     count = math.max(1, math.min(cfgNum("fruitdrop_max_count"), math.floor(tonumber(count) or 1)))
     local gm = findGameMode()
@@ -586,7 +626,9 @@ local function fruitDrop(steam, kind, scale, count)
     for i = 1, count do
         local off = 250 + (i - 1) * 80
         local side = (i % 2 == 0) and 60 or -60
-        local spot = { X = loc.X + fwd.X * off - fwd.Y * side, Y = loc.Y + fwd.Y * off + fwd.X * side, Z = loc.Z + 150 }
+        local spot = { X = loc.X + fwd.X * off - fwd.Y * side, Y = loc.Y + fwd.Y * off + fwd.X * side, Z = loc.Z }
+        local gz = groundZ(gm, spot.X, spot.Y, loc.Z, pawn)
+        spot.Z = gz and (gz + 20 * scale) or (loc.Z + 50)
         local fruit
         local ok, e = pcall(function() fruit = world:SpawnActor(cls, spot, { Pitch = 0, Yaw = 0, Roll = 0 }) end)
         if ok and valid(fruit) then
@@ -605,6 +647,236 @@ local function fruitDrop(steam, kind, scale, count)
     end
     if made == 0 then return false, "spawn failed" end
     return true, string.format("dropped %d %s (scale %.1f)", made, cname, scale)
+end
+
+
+---------------------------------------------------------------------------
+-- 4. Nutrients (alpha / beta / gamma) and the !fruitdrop chat command
+---------------------------------------------------------------------------
+local function objName(o)
+    local v
+    pcall(function() v = o:GetFName():ToString() end)
+    return v
+end
+
+-- Finds a property on the object's class chain and lists the fields of its struct.
+local structCache = {}
+local function structFields(obj, propName)
+    local cn = className(obj)
+    local key = cn .. "." .. propName
+    if structCache[key] ~= nil then return structCache[key] end
+    local found
+    local cls
+    pcall(function() cls = obj:GetClass() end)
+    local depth = 0
+    while cls ~= nil and found == nil and depth < 20 do
+        pcall(function()
+            cls:ForEachProperty(function(pr)
+                if objName(pr) == propName then found = pr; return true end
+                return false
+            end)
+        end)
+        local super
+        pcall(function() super = cls:GetSuperStruct() end)
+        local a
+        pcall(function() a = super and super:GetAddress() end)
+        if a == nil or a == 0 then break end
+        cls = super
+        depth = depth + 1
+    end
+    local fields = {}
+    if found ~= nil then
+        local st
+        pcall(function() st = found:GetStruct() end)
+        if st ~= nil then
+            pcall(function()
+                st:ForEachProperty(function(fp)
+                    local kind
+                    pcall(function() kind = fp:GetClass():GetFName():ToString() end)
+                    fields[#fields + 1] = { name = objName(fp) or "?", kind = kind or "?" }
+                    return false
+                end)
+            end)
+        end
+    end
+    structCache[key] = fields
+    return fields
+end
+
+-- alpha = carb, beta = protein, gamma = lipid (game's own admin command order)
+local NUTRIENT_WORDS = {
+    { label = "alpha", words = { "carb", "alpha" } },
+    { label = "beta",  words = { "protein", "beta" } },
+    { label = "gamma", words = { "lipid", "gamma", "fat" } },
+}
+
+local function nutrientSlots(pawn)
+    local fields = structFields(pawn, "NutrientsStruct")
+    local slots = {}
+    for _, nw in ipairs(NUTRIENT_WORDS) do
+        for _, f in ipairs(fields) do
+            local n = f.name:lower()
+            local numeric = f.kind == "FloatProperty" or f.kind == "DoubleProperty" or f.kind == "IntProperty"
+            if numeric and not n:find("max", 1, true) and not n:find("rate", 1, true) and not n:find("decay", 1, true) then
+                for _, w in ipairs(nw.words) do
+                    if n:find(w, 1, true) and slots[nw.label] == nil then slots[nw.label] = f.name end
+                end
+            end
+        end
+    end
+    return slots, fields
+end
+
+local function describeNutrients(pawn)
+    local slots, fields = nutrientSlots(pawn)
+    local st = prop(pawn, "NutrientsStruct")
+    local parts = {}
+    for _, f in ipairs(fields) do
+        local v
+        if st ~= nil then pcall(function() v = st[f.name] end) end
+        parts[#parts + 1] = string.format("%s:%s=%s", f.name, f.kind, fmt(v))
+    end
+    return string.format("slots alpha=%s beta=%s gamma=%s | %s", tostring(slots.alpha), tostring(slots.beta),
+        tostring(slots.gamma), #parts > 0 and table.concat(parts, " ") or "no NutrientsStruct fields found")
+end
+
+-- Adds `share` of a full bar to each of the three nutrients. A full bar is 1.0
+-- when the values look like fractions, otherwise 100.
+local function giveNutrients(pawn, share)
+    share = math.max(0, math.min(0.5, tonumber(share) or 0))
+    if share <= 0 then return false, "nutrient bonus is 0" end
+    local slots = nutrientSlots(pawn)
+    local st = prop(pawn, "NutrientsStruct")
+    if st == nil or (slots.alpha == nil and slots.beta == nil and slots.gamma == nil) then
+        log("giveNutrients: no nutrient fields | " .. describeNutrients(pawn))
+        return false, "nutrient fields not found"
+    end
+    local cur, top = {}, 0
+    for label, field in pairs(slots) do
+        local v
+        pcall(function() v = tonumber(st[field]) end)
+        cur[label] = v
+        if v and v > top then top = v end
+    end
+    local full = (top <= 1.0) and 1.0 or 100.0
+    local changed = {}
+    for label, field in pairs(slots) do
+        if cur[label] ~= nil then
+            local nv = math.min(full, cur[label] + full * share)
+            local ok = pcall(function() st[field] = nv end)
+            local after
+            pcall(function() after = tonumber(prop(pawn, "NutrientsStruct")[field]) end)
+            changed[#changed + 1] = string.format("%s %s->%s%s", label, fmt(cur[label]), fmt(after), ok and "" or " (write failed)")
+        end
+    end
+    pcall(function() pawn:ForceNetUpdate() end)
+    log("giveNutrients: " .. table.concat(changed, ", "))
+    return true, table.concat(changed, ", ")
+end
+
+-- private chat line through the AdminActions mod (same as Dino Care)
+local function tellPlayer(steam, text)
+    if MODS_ROOT == nil then return end
+    local hex = text:gsub(".", function(c) return string.format("%02x", c:byte()) end)
+    local id = string.format("herbi-%d-%d", os.time(), math.random(100000, 999999))
+    appendLine(MODS_ROOT .. "/AdminActions/Saved/inbox.ndjson", string.format(
+        '{"id":"%s","steam":"%s","args":["private_message","%s","auto"]}', id, steam, hex))
+end
+
+-- cooldowns survive restarts
+local COOLDOWN_PATH = SAVED_DIR .. "/fruitdrop-cooldowns.txt"
+local cooldowns
+local function loadCooldowns()
+    cooldowns = {}
+    local body = readAll(COOLDOWN_PATH) or ""
+    for steam, t in body:gmatch("(%d+)%s+(%d+)") do cooldowns[steam] = tonumber(t) end
+end
+local function saveCooldowns()
+    local now, lines = os.time(), {}
+    for steam, t in pairs(cooldowns) do
+        if now - t < 24 * 3600 then lines[#lines + 1] = steam .. " " .. t end
+    end
+    local f = io.open(COOLDOWN_PATH, "wb")
+    if f then f:write(table.concat(lines, "\n") .. "\n"); f:close() end
+end
+
+local function chatFruitDrop(steam, kind)
+    if cooldowns == nil then loadCooldowns() end
+    local cd = cfgNum("fruitdrop_cooldown_minutes") * 60
+    local last = cooldowns[steam]
+    local now = os.time()
+    if last and now - last < cd then
+        local left = math.ceil((cd - (now - last)) / 60)
+        tellPlayer(steam, string.format("Fruit drop is on cooldown: next one in %d min.", left))
+        return false, "cooldown " .. left .. " min"
+    end
+    local pawn, err = pawnForSteam(steam)
+    if pawn == nil then return false, err end
+    local okF, msgF = fruitDrop(steam, kind, nil, 1)
+    local okN, msgN = giveNutrients(pawn, cfgNum("fruitdrop_nutrient_bonus"))
+    if not okF and not okN then
+        tellPlayer(steam, "Fruit drop failed, sorry. Staff have been notified in the log.")
+        return false, "fruit: " .. tostring(msgF) .. " | nutrients: " .. tostring(msgN)
+    end
+    cooldowns[steam] = now
+    saveCooldowns()
+    local pct = math.floor(cfgNum("fruitdrop_nutrient_bonus") * 100 + 0.5)
+    local text = okN and string.format("Fruit drop! +%d%% alpha, beta and gamma. Next one in %d min.", pct, cd // 60)
+        or string.format("Fruit drop! Eat up. Next one in %d min.", cd // 60)
+    tellPlayer(steam, text)
+    return true, "fruit: " .. tostring(msgF) .. " | nutrients: " .. tostring(msgN)
+end
+
+-- tails TheIsle.log for chat lines, same format the management agent reads:
+-- ...LogTheIsleChatData: [time] [Global] Name [7656119...]: !fruitdrop
+local chat = { pos = nil, partial = "" }
+local function chatLogPath()
+    if cfg.chat_log_path and cfg.chat_log_path ~= "" then return cfg.chat_log_path end
+    local isle = MODS_ROOT and MODS_ROOT:match("^(.*)/Binaries/")
+    return isle and (isle .. "/Saved/Logs/TheIsle.log") or nil
+end
+
+local CHAT_VERBS = { fruitdrop = true, fruit = true, fruitdrops = true }
+
+local function pollChat()
+    if not cfgBool("chat_commands_enabled") then return end
+    local path = chatLogPath()
+    if path == nil then return end
+    local f = io.open(path, "rb")
+    if f == nil then return end
+    local size = f:seek("end")
+    if chat.pos == nil or size < chat.pos then
+        -- first look (or the log was rotated by a restart): start at the end
+        chat.pos = (chat.pos == nil) and size or 0
+        chat.partial = ""
+    end
+    if size > chat.pos then
+        f:seek("set", chat.pos)
+        local data = f:read(math.min(size - chat.pos, 512 * 1024)) or ""
+        chat.pos = chat.pos + #data
+        data = chat.partial .. data
+        local lastNl = data:match(".*()\n")
+        if lastNl then
+            chat.partial = data:sub(lastNl + 1)
+            data = data:sub(1, lastNl)
+        else
+            chat.partial = data
+            data = ""
+        end
+        for line in data:gmatch("[^\r\n]+") do
+            if line:find("LogTheIsleChatData", 1, true) then
+                local steam, msg = line:match("%[(%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d)%]: (!.*)$")
+                if steam and msg then
+                    local verb, arg = msg:match("^!(%a+)%s*(%a*)")
+                    if verb and CHAT_VERBS[verb:lower()] then
+                        local ok, r1, r2 = pcall(chatFruitDrop, steam, arg ~= "" and arg:lower() or nil)
+                        log(string.format("chat !%s from %s -> %s %s", verb, steam, tostring(ok and r1), tostring(ok and r2 or r1)))
+                    end
+                end
+            end
+        end
+    end
+    f:close()
 end
 
 ---------------------------------------------------------------------------
@@ -630,6 +902,11 @@ local function handle(tokens)
         return true, "boost " .. v
     elseif verb == "fruitdrop" then return fruitDrop(tokens[2], tokens[3], tokens[4], tokens[5])
     elseif verb == "fruitkinds" then return fruitKinds()
+    elseif verb == "nutrients" then
+        local pawn, err = pawnForSteam(tokens[2] or "")
+        if pawn == nil then return false, err end
+        local d = describeNutrients(pawn); log("nutrients " .. tostring(tokens[2]) .. ": " .. d); return true, d
+    elseif verb == "chatdrop" then return chatFruitDrop(tokens[2] or "", tokens[3])
     end
     return false, "unknown command: " .. tostring(verb)
 end
@@ -679,6 +956,7 @@ local function safe(label, fn, ...)
     if not ok then log(label .. " failed: " .. tostring(err)) end
 end
 
+math.randomseed(os.time())
 log("Loading " .. MOD_VERSION)
 ensureDir(SAVED_DIR)
 loadConfig()
@@ -698,6 +976,7 @@ if LoopInGameThreadWithDelay ~= nil then
             if cfgBool("probe_on_boot") then safe("probe", runProbe, "boot") end
         end
         safe("pollCommands", pollCommands)
+        safe("pollChat", pollChat)
         if bootTicks >= 60 then safe("boostTick", boostTick) end
         safe("hooks", removeHooksIfExpired)
         if fileExists(RELOAD_FLAG) then
