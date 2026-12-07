@@ -1,7 +1,8 @@
--- CommandBridge v006.9
+-- CommandBridge v006.10
 -- v006.7 routes self_slay (player-initiated) to AdminActions.
 -- v006.8 routes teleport_to (target Steam ID as the only argument) to AdminActions.
 -- v006.9 routes private_message (hex text, style) and message_probe to AdminActions.
+-- v006.10 routes self_heal and unstuck (Dino Care, roadmap #32) to AdminActions.
 -- Hollow Valley / HDS
 -- Focus: local file bridge for DinoStorage and BodyDrop, with optional HTTP fallback.
 --
@@ -9,7 +10,7 @@
 -- can run curl. It never logs the configured authorization header.
 
 local MOD_NAME = "CommandBridge"
-local MOD_VERSION = "v006.9"
+local MOD_VERSION = "v006.10"
 
 local function log(msg)
     print(string.format("[%s] %s\n", MOD_NAME, tostring(msg)))
@@ -479,6 +480,12 @@ local function dispatchCommand(id, verb, steam, args)
 
     if verb == "self_slay" then
         local ok, msg = writeToAdminActionsInbox(id, steam, {"self_slay"})
+        if not ok then emitResult(id, verb, steam, false, msg) end
+        return
+    end
+
+    if verb == "self_heal" or verb == "unstuck" then
+        local ok, msg = writeToAdminActionsInbox(id, steam, {verb})
         if not ok then emitResult(id, verb, steam, false, msg) end
         return
     end

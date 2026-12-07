@@ -26,10 +26,10 @@ test("Admin Slay uses a dedicated audited AdminActions path", () => {
   assert.match(websiteRoutes, /req\.body\?\.confirm[^\n]+SLAY/);
 });
 
-test("CommandBridge v006.9 routes admin_slay, self_slay, teleport_to and private messages only to AdminActions", () => {
+test("CommandBridge v006.10 routes admin_slay, self_slay, teleport_to and private messages only to AdminActions", () => {
   const lua = read("server-mods/CommandBridge/Scripts/main.lua");
-  assert.match(lua, /CommandBridge v006\.9/);
-  assert.match(lua, /MOD_VERSION = "v006\.9"/);
+  assert.match(lua, /CommandBridge v006\.10/);
+  assert.match(lua, /MOD_VERSION = "v006\.10"/);
   assert.match(lua, /AdminActions\/Saved\/inbox\.ndjson/);
   assert.match(lua, /verb == "admin_slay"/);
   assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"slay"\}\)/);
@@ -40,10 +40,10 @@ test("CommandBridge v006.9 routes admin_slay, self_slay, teleport_to and private
   assert.match(lua, /writeToAdminActionsInbox\(id, steam, \{"message_probe"\}\)/);
 });
 
-test("AdminActions v008 resolves Steam target, applies zero health, teleports and messages privately", () => {
+test("AdminActions v009 resolves Steam target, applies zero health, teleports and messages privately", () => {
   const lua = read("server-mods/AdminActions/Scripts/main.lua");
-  assert.match(lua, /AdminActions v008/);
-  assert.match(lua, /MOD_VERSION = "v008"/);
+  assert.match(lua, /AdminActions v009/);
+  assert.match(lua, /MOD_VERSION = "v009"/);
   assert.match(lua, /GetControllerBySteamId\(steam\)/);
   assert.match(lua, /K2_GetPawn\(\)/);
   assert.match(lua, /SetSmited\(\)/);

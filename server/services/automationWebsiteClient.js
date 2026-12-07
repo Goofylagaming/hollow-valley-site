@@ -190,6 +190,20 @@ function requestSelfSlay({ steamId, supporter = false }) {
   });
 }
 
+// Dino Care (#32): heal or unstuck the player's own dinosaur for Valley Coin.
+function getDinoCareState(steamId) {
+  return call(`/dino-care/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+function requestDinoCare({ steamId, service }) {
+  if (!['heal', 'unstuck'].includes(service)) throw new Error('Choose heal or unstuck.');
+  return call('/dino-care', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), service },
+    timeoutMs: 15000,
+  });
+}
+
 // Supporter tiers are only ever read from the signed-in account by the
 // website routes; anything else is dropped here.
 function tierQuery(supporterTier, joiner = '?') {
@@ -1118,6 +1132,8 @@ module.exports = {
   slayAdminPlayer,
   getSelfSlayState,
   requestSelfSlay,
+  getDinoCareState,
+  requestDinoCare,
   getTeleportState,
   requestTeleport,
   listAuctions,

@@ -335,6 +335,7 @@ function createApp() {
   app.use("/api/daily-bonus", dailyBonusRouter);
   app.use("/api/bodydrop", bodydropRouter);
   app.use("/api/self-slay", selfSlayRouter);
+  app.use("/api/dino-care", require("./routes/dinoCare"));
   app.use("/api/teleport", teleportRouter);
   app.use("/api/private-messages", privateMessagesRouter);
   app.use("/api/auctions", auctionsRouter);
