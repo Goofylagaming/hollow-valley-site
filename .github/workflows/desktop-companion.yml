@@ -5,6 +5,12 @@ on:
     paths:
       - 'desktop-companion/**'
       - '.github/workflows/desktop-companion.yml'
+  push:
+    # Test builds from the roadmap branch until the app is merged.
+    branches: [claude/roadmap-integration]
+    paths:
+      - 'desktop-companion/**'
+      - '.github/workflows/desktop-companion.yml'
   workflow_dispatch:
 
 permissions:
@@ -21,8 +27,8 @@ jobs:
       - run: node --test desktop-companion/test/*.test.js
 
   windows-installer:
-    # Installer builds only when started by hand, to save Actions storage.
-    if: github.event_name == 'workflow_dispatch'
+    # No installer for pull requests, to save Actions storage.
+    if: github.event_name != 'pull_request'
     needs: test
     runs-on: windows-latest
     timeout-minutes: 20
