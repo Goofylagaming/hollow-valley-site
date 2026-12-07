@@ -15,6 +15,18 @@ function isAppUrl(url, site = SITE) {
   return u.protocol === "https:" && LOGIN_HOSTS.has(u.hostname) && u.pathname.startsWith("/openid");
 }
 
+// Pages each app window may show. Everything else on the site opens in the
+// person's browser, so the app stays the companion and never turns into the
+// whole website. Sign-in (/auth and Steam OpenID) is allowed everywhere.
+const WINDOW_PAGES = { main: ["/companion"], voice: ["/voice"], overlay: ["/overlay"] };
+function allowedInWindow(url, role, site = SITE) {
+  const u = parse(url), s = parse(site);
+  if (!u || !s) return false;
+  if (u.origin !== s.origin) return isAppUrl(url, site);
+  if (u.pathname.startsWith("/auth/")) return true;
+  return (WINDOW_PAGES[role] || []).some((p) => u.pathname === p || u.pathname === p + "/" || u.pathname === p + ".html");
+}
+
 // Only the site's own voice page may use the microphone. Nothing else gets any permission.
 function allowPermission(permission, requestingUrl, site = SITE) {
   const u = parse(requestingUrl), s = parse(site);
@@ -61,9 +73,9 @@ function trayText(summary) {
 // ---- App settings (hotkeys, voice, overlay). Stored as JSON in the user's app data folder.
 const DEFAULT_SETTINGS = Object.freeze({
   hotkeys: Object.freeze({ talk: "F8", voiceWindow: "CommandOrControl+Shift+V", overlay: "CommandOrControl+Shift+O" }),
-  voice: Object.freeze({ mode: "open", autoConnect: false }),
+  voice: Object.freeze({ mode: "open", autoConnect: false, micId: "", speakerId: "", volume: 1 }),
   overlay: Object.freeze({ enabled: false, clickThrough: true, opacity: 0.9, corner: "top-right", size: 300 }),
-  app: Object.freeze({ closeToTray: true, launchAtLogin: false, alerts: true }),
+  app: Object.freeze({ closeToTray: true, launchAtLogin: false, alerts: true, startInTray: false }),
 });
 const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
 const MODIFIERS = new Set(["CommandOrControl", "Control", "Ctrl", "Alt", "Shift", "Super"]);
@@ -81,6 +93,9 @@ function validAccelerator(value) {
   return standalone || parts.length > 0;
 }
 
+// Browser media device ids: "", "default", "communications" or an opaque id.
+const deviceId = (v) => typeof v === "string" && v.length <= 200 && /^[\w=+/.:-]*$/.test(v);
+
 function sanitizeSettings(input) {
   const src = input && typeof input === "object" ? input : {};
   const d = DEFAULT_SETTINGS;
@@ -94,7 +109,13 @@ function sanitizeSettings(input) {
   for (const k of Object.keys(hotkeys)) { if (hotkeys[k] && seen.has(hotkeys[k])) hotkeys[k] = ""; else seen.add(hotkeys[k]); }
   return {
     hotkeys,
-    voice: { mode: pick(vo.mode, (v) => v === "open" || v === "toggle", d.voice.mode), autoConnect: pick(vo.autoConnect, bool, d.voice.autoConnect) },
+    voice: {
+      mode: pick(vo.mode, (v) => v === "open" || v === "toggle", d.voice.mode),
+      autoConnect: pick(vo.autoConnect, bool, d.voice.autoConnect),
+      micId: pick(vo.micId, deviceId, d.voice.micId),
+      speakerId: pick(vo.speakerId, deviceId, d.voice.speakerId),
+      volume: Number.isFinite(vo.volume) ? Math.min(1, Math.max(0, Math.round(vo.volume * 100) / 100)) : d.voice.volume,
+    },
     overlay: {
       enabled: pick(ov.enabled, bool, d.overlay.enabled),
       clickThrough: pick(ov.clickThrough, bool, d.overlay.clickThrough),
@@ -102,7 +123,7 @@ function sanitizeSettings(input) {
       corner: pick(ov.corner, (v) => CORNERS.includes(v), d.overlay.corner),
       size: Number.isFinite(ov.size) ? Math.min(480, Math.max(220, Math.round(ov.size))) : d.overlay.size,
     },
-    app: { closeToTray: pick(ap.closeToTray, bool, d.app.closeToTray), launchAtLogin: pick(ap.launchAtLogin, bool, d.app.launchAtLogin), alerts: pick(ap.alerts, bool, d.app.alerts) },
+    app: { closeToTray: pick(ap.closeToTray, bool, d.app.closeToTray), launchAtLogin: pick(ap.launchAtLogin, bool, d.app.launchAtLogin), alerts: pick(ap.alerts, bool, d.app.alerts), startInTray: pick(ap.startInTray, bool, d.app.startInTray) },
   };
 }
 
@@ -114,4 +135,4 @@ function overlayBounds(workArea, corner, size, margin = 16) {
   return { x: left, y: top, width: w, height: h };
 }
 
-module.exports = { SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };
+module.exports = { SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };

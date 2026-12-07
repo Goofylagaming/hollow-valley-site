@@ -220,6 +220,9 @@
     $("hvc-set-tray").checked = settings.app.closeToTray;
     $("hvc-set-login").checked = settings.app.launchAtLogin;
     $("hvc-set-alerts").checked = settings.app.alerts;
+    $("hvc-set-hidden").checked = settings.app.startInTray;
+    $("hvc-voice-volume").value = settings.voice.volume;
+    renderDevices();
     for (const row of document.querySelectorAll(".hvc-key-row")) {
       const name = row.dataset.hotkey;
       const cap = row.querySelector(".hvc-keycap");
@@ -228,6 +231,24 @@
     }
     overlayOpen = overlayOpen || settings.overlay.enabled;
     renderOverlay();
+  }
+  let devices = [];
+  function renderDevices() {
+    if (!settings) return;
+    const put = (id, kind, chosen) => {
+      const sel = $(id);
+      const opts = [el("option", "", "System default")];
+      opts[0].value = "";
+      for (const d of devices.filter((x) => x.kind === kind && x.id && x.id !== "default" && x.id !== "communications")) {
+        const o = el("option", "", d.label || "Unnamed device"); o.value = d.id; opts.push(o);
+      }
+      if (chosen && !opts.some((o) => o.value === chosen)) { const o = el("option", "", "Saved device (not connected)"); o.value = chosen; opts.push(o); }
+      sel.replaceChildren(...opts);
+      sel.value = chosen || "";
+    };
+    put("hvc-voice-mic", "audioinput", settings.voice.micId);
+    put("hvc-voice-speaker", "audiooutput", settings.voice.speakerId);
+    $("hvc-devices-note").textContent = devices.length ? "Changing the microphone reconnects voice." : "Connect voice once and your devices appear here.";
   }
   function renderOverlay() {
     const on = settings ? settings.overlay.enabled : overlayOpen;
@@ -253,6 +274,38 @@
     $("hvc-set-tray").addEventListener("change", (e) => save({ app: { closeToTray: e.target.checked } }));
     $("hvc-set-login").addEventListener("change", (e) => save({ app: { launchAtLogin: e.target.checked } }));
     $("hvc-set-alerts").addEventListener("change", (e) => save({ app: { alerts: e.target.checked } }));
+    $("hvc-set-hidden").addEventListener("change", (e) => save({ app: { startInTray: e.target.checked } }));
+    $("hvc-voice-mic").addEventListener("change", (e) => save({ voice: { micId: e.target.value } }));
+    $("hvc-voice-speaker").addEventListener("change", (e) => save({ voice: { speakerId: e.target.value } }));
+    $("hvc-voice-volume").addEventListener("input", (e) => save({ voice: { volume: Number(e.target.value) } }));
+    if (app.voice.onDevices) app.voice.onDevices((list) => { devices = Array.isArray(list) ? list : []; renderDevices(); });
+    $("hvc-about").textContent = `Hollow Valley Companion ${app.version ? "v" + app.version : ""}`;
+    if (app.update) {
+      let upd = { state: "idle" };
+      const renderUpdate = () => {
+        const t = {
+          idle: "Updates download by themselves and install when you restart the app.",
+          checking: "Checking for updates…",
+          current: "You're on the latest version.",
+          downloading: `Downloading version ${upd.version || ""}${Number.isFinite(upd.percent) ? ` (${upd.percent}%)` : ""}…`,
+          ready: `Version ${upd.version || ""} is ready. Restart to update, or it installs next time you close the app.`,
+          error: "Couldn't check for updates right now. It will try again later.",
+          unavailable: "Updates aren't available in this build.",
+        }[upd.state] || "";
+        $("hvc-update-text").textContent = t;
+        const btn = $("hvc-update-btn");
+        btn.textContent = upd.state === "ready" ? "Restart to update" : "Check now";
+        btn.disabled = upd.state === "checking" || upd.state === "downloading" || upd.state === "unavailable";
+        const badge = document.querySelector('[data-section="settings"]');
+        if (badge) badge.classList.toggle("has-update", upd.state === "ready");
+      };
+      app.update.onState((u) => { upd = u || upd; renderUpdate(); });
+      app.update.get().then((u) => { if (u) { upd = u; renderUpdate(); } }).catch(() => {});
+      $("hvc-update-btn").addEventListener("click", () => {
+        if (upd.state === "ready") app.update.install();
+        else app.update.check().then((u) => { if (u) { upd = u; renderUpdate(); } }).catch(() => {});
+      });
+    }
   }
 
   // Hotkey recording: click a keycap, then press the new key (Esc cancels).
@@ -354,29 +407,94 @@
   }
 
   // ---- Friends ----------------------------------------------------------------
+  // Everything happens here: friends online, requests (accept, decline, cancel)
+  // and finding players, so nobody has to open the website.
+  const post = (path, body) => window.HDS.api(path, { method: "POST", body: JSON.stringify(body || {}) });
+  function friendAlert(text, kind) {
+    const a = $("hvc-friend-alert");
+    a.hidden = !text; a.textContent = text || ""; a.dataset.kind = kind || "";
+  }
+  function person(user, sub, actions = []) {
+    const li = el("li");
+    li.append(el("i", user.online ? "on" : ""), el("span", "", user.username || "Player"));
+    if (sub) li.append(el("small", "", sub));
+    if (actions.length) {
+      const box = el("span", "hvc-actions");
+      for (const [label, fn, cls, ask] of actions) {
+        const b = el("button", "hvc-mini-btn" + (cls ? " " + cls : ""), label);
+        b.type = "button";
+        b.addEventListener("click", async () => {
+          // Removing a friend takes a second click.
+          if (ask && b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = ask; setTimeout(() => { b.dataset.armed = ""; b.textContent = label; }, 4000); return; }
+          b.disabled = true;
+          try { await fn(); friendAlert(""); } catch (e) { friendAlert(e.message || "That didn't work.", "error"); }
+          await loadFriends();
+        });
+        box.append(b);
+      }
+      li.append(box);
+    }
+    return li;
+  }
+  const lastSeen = (u) => {
+    if (u.online) return "Online";
+    const m = Math.floor((Date.now() - Number(u.lastSeenAt || 0)) / 60000);
+    if (!u.lastSeenAt || m < 0) return "";
+    return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`;
+  };
+  const fill = (id, items, empty) => $(id).replaceChildren(...(items.length ? items : [el("li", "hvc-empty", empty)]));
   async function loadFriends() {
     if (!me?.user?.steam_id) {
-      $("hvc-friends-online").replaceChildren(el("li", "hvc-empty", "Sign in with Steam to see friends."));
+      fill("hvc-friends-online", [], "Sign in with Steam to see friends.");
       return;
     }
     try {
       const s = await api("/api/friends");
       const friends = Array.isArray(s.friends) ? s.friends : [];
-      const person = (f) => {
-        const li = el("li"); const dot = el("i", f.online ? "on" : "");
-        li.append(dot, el("span", "", f.username || "Player"), el("small", "", f.online ? "Online" : ""));
-        return li;
-      };
-      const online = friends.filter((f) => f.online);
-      $("hvc-friends-online").replaceChildren(...online.map(person));
-      if (!online.length) $("hvc-friends-online").replaceChildren(el("li", "hvc-empty", friends.length ? "No friends online right now." : "Add friends to see them here."));
-      $("hvc-friends-all").replaceChildren(...friends.map(person));
-      if (!friends.length) $("hvc-friends-all").replaceChildren(el("li", "hvc-empty", "No friends yet."));
-      $("hvc-friend-requests").textContent = String(Array.isArray(s.incoming) ? s.incoming.length : 0);
+      const incoming = Array.isArray(s.incoming) ? s.incoming : [];
+      const outgoing = Array.isArray(s.outgoing) ? s.outgoing : [];
+      const remove = (f) => ["Remove", () => window.HDS.api(`/api/friends/${encodeURIComponent(f.steamId)}`, { method: "DELETE" }), "quiet", "Click again to remove"];
+      fill("hvc-friends-online", friends.filter((f) => f.online).map((f) => person(f, "Online")), friends.length ? "No friends online right now." : "Add friends to see them here.");
+      fill("hvc-friends-all", friends.map((f) => person(f, lastSeen(f), [remove(f)])), "No friends yet. Find someone under Add a friend.");
+      fill("hvc-friends-incoming", incoming.map((r) => person(r.user || {}, "", [
+        ["Accept", () => post(`/api/friends/requests/${encodeURIComponent(r.requestId)}/accept`)],
+        ["Decline", () => post(`/api/friends/requests/${encodeURIComponent(r.requestId)}/decline`), "quiet"],
+      ])), "No requests waiting.");
+      fill("hvc-friends-outgoing", outgoing.map((r) => person(r.user || {}, "Waiting", [
+        ["Cancel", () => post(`/api/friends/requests/${encodeURIComponent(r.requestId)}/cancel`), "quiet"],
+      ])), "You haven't asked anyone.");
+      $("hvc-req-count").hidden = !incoming.length;
+      $("hvc-req-count").textContent = String(incoming.length);
+      $("hvc-friend-badge").hidden = !incoming.length;
+      $("hvc-friend-badge").textContent = String(incoming.length);
     } catch {
-      $("hvc-friends-online").replaceChildren(el("li", "hvc-empty", "Friends couldn't be loaded right now."));
+      fill("hvc-friends-online", [], "Friends couldn't be loaded right now.");
     }
   }
+  for (const tab of document.querySelectorAll("[data-ftab]")) {
+    tab.addEventListener("click", () => {
+      for (const t of document.querySelectorAll("[data-ftab]")) t.classList.toggle("active", t === tab);
+      for (const p of document.querySelectorAll("[data-fpanel]")) p.hidden = p.dataset.fpanel !== tab.dataset.ftab;
+      friendAlert("");
+    });
+  }
+  $("hvc-friend-search").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const q = $("hvc-friend-q").value.trim();
+    if (q.length < 2) return;
+    try {
+      const r = await api(`/api/friends/search?q=${encodeURIComponent(q)}`);
+      const results = Array.isArray(r.results) ? r.results : [];
+      fill("hvc-friend-results", results.map((u) => {
+        const rel = u.relationship;
+        if (rel === "friend") return person(u, "Friends");
+        if (rel === "outgoing") return person(u, "Request sent");
+        if (rel === "incoming") return person(u, "Wants to be friends", [["Accept", () => post(`/api/friends/requests/${encodeURIComponent(u.requestId)}/accept`)]]);
+        if (rel === "blocked") return person(u, "Blocked");
+        return person(u, "", [["Add friend", async () => { await post("/api/friends/requests", { steamId: u.steamId }); friendAlert(`Request sent to ${u.username || "that player"}.`, "ok"); $("hvc-friend-search").requestSubmit(); }]]);
+      }), "Nobody found with that name.");
+    } catch (err) { friendAlert(err.message || "Search failed.", "error"); }
+  });
 
   // ---- Start ------------------------------------------------------------------
   // Positions come from a feed of about one sample a second, so the minimap polls
@@ -392,7 +510,7 @@
     renderVoice();
     renderOverlay();
     await loadProfile();
-    await Promise.allSettled([loadSummary(), loadGame(), loadQuests()]);
+    await Promise.allSettled([loadSummary(), loadGame(), loadQuests(), loadFriends()]);
     setInterval(gameTick, 2000);
     setInterval(() => { if (!document.hidden) loadSummary(); }, 30000);
     setInterval(() => { if (!document.hidden) loadQuests(); }, 60000);

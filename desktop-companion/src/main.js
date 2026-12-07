@@ -4,6 +4,9 @@ const { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, ipcMain, n
 const fs = require("node:fs");
 const path = require("node:path");
 const policy = require("./policy");
+// Auto-update from the companion-latest GitHub release (see package.json "publish").
+let autoUpdater = null;
+try { ({ autoUpdater } = require("electron-updater")); } catch { /* dev runs without it */ }
 
 const SITE = process.env.HV_COMPANION_SITE || policy.SITE;
 const PARTITION = "persist:hollow-valley-companion";
@@ -15,6 +18,8 @@ let win = null, voiceWin = null, overlayWin = null, tray = null, last = null, qu
 let settings = policy.sanitizeSettings(null);
 let voiceState = { state: "off", muted: false };
 let voicePoppedOut = false;
+let voiceDevices = [];
+let shownOnce = false;
 const notified = new Set();
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -36,11 +41,15 @@ function loadSettings() {
   catch { settings = policy.sanitizeSettings(null); }
 }
 function saveSettings(patch) {
+  const oldMic = settings.voice.micId;
   const merged = { ...settings };
   for (const key of ["hotkeys", "voice", "overlay", "app"]) if (patch && typeof patch[key] === "object") merged[key] = { ...settings[key], ...patch[key] };
   settings = policy.sanitizeSettings(merged);
   try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2)); } catch { /* keep in memory */ }
   applySettings();
+  sendVoiceConfig();
+  // A new microphone needs a fresh connection; reconnect if voice is on.
+  if (voiceWin && settings.voice.micId !== oldMic) { closeVoice(); setTimeout(() => openVoice(), 800); }
   return settings;
 }
 function applySettings() {
@@ -70,17 +79,30 @@ function registerHotkeys() {
 }
 
 // ---- Navigation guard -------------------------------------------------------
-function guard(contents) {
+// Each window shows only its own page (main: /companion, voice: /voice, overlay:
+// /overlay) plus sign-in. Any other link, including the rest of the website,
+// opens in the person's browser.
+function openOutside(url) {
+  if (/^https?:/i.test(url)) shell.openExternal(url);
+}
+function guard(contents, role) {
   contents.setUserAgent(contents.getUserAgent() + " HollowValleyCompanion/" + app.getVersion());
   contents.setWindowOpenHandler(({ url }) => {
-    if (policy.isAppUrl(url, SITE)) { showWindow(); win.loadURL(url); }
-    else if (/^https?:/i.test(url)) shell.openExternal(url);
+    if (policy.allowedInWindow(url, "main", SITE)) { showWindow(); win.loadURL(url); }
+    else openOutside(url);
     return { action: "deny" };
   });
-  contents.on("will-navigate", (event, url) => {
-    if (policy.isAppUrl(url, SITE)) return;
+  const check = (event, url) => {
+    if (policy.allowedInWindow(url, role, SITE)) return;
     event.preventDefault();
-    if (/^https?:/i.test(url)) shell.openExternal(url);
+    openOutside(url);
+  };
+  contents.on("will-navigate", check);
+  contents.on("will-redirect", (event, url) => {
+    // A sign-in that finishes somewhere else lands back on this window's page.
+    if (policy.allowedInWindow(url, role, SITE)) return;
+    event.preventDefault();
+    contents.loadURL(SITE + (role === "main" ? "/companion" : "/" + role));
   });
 }
 
@@ -108,13 +130,17 @@ function createWindow() {
     width: 1240, height: 820, minWidth: 900, minHeight: 600, frame: false, backgroundColor: "#0b0a08",
     title: "Hollow Valley Companion", icon: ICON, autoHideMenuBar: true, show: false, webPreferences: prefs("main"),
   });
-  guard(win.webContents);
-  win.once("ready-to-show", () => win.show());
+  guard(win.webContents, "main");
+  const startHidden = !shownOnce && settings.app.startInTray;
+  shownOnce = true;
+  win.once("ready-to-show", () => { if (!startHidden) win.show(); });
   win.webContents.on("did-navigate", refresh);
   win.webContents.on("did-finish-load", () => {
     send(win, "hv:settings", { settings, hotkeyErrors });
     send(win, "hv:voice:state", voiceState);
     send(win, "hv:overlay:state", { open: Boolean(overlayWin) });
+    send(win, "hv:voice:devices", voiceDevices);
+    send(win, "hv:update", updateState);
   });
   win.on("close", (event) => { if (!quitting && settings.app.closeToTray) { event.preventDefault(); win.hide(); } });
   win.on("closed", () => { win = null; if (!settings.app.closeToTray && !quitting) { quitting = true; app.quit(); } });
@@ -145,7 +171,8 @@ function openVoice({ show = false } = {}) {
     webPreferences: prefs("voice", { backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" }),
   });
   voiceWin.setAlwaysOnTop(true, "screen-saver");
-  guard(voiceWin.webContents);
+  guard(voiceWin.webContents, "voice");
+  voiceWin.webContents.on("did-finish-load", sendVoiceConfig);
   voiceWin.on("close", (event) => {
     // Closing the popped-out window just hides it; Disconnect is what leaves voice.
     if (!quitting && voicePoppedOut && voiceWin && !voiceWin.__leaving) { event.preventDefault(); popOut(false); }
@@ -180,6 +207,11 @@ function toggleVoicePopOut() {
 function sendVoice(command) {
   if (voiceWin) send(voiceWin, "hv:voice:command", command);
 }
+// Microphone, speaker and incoming volume for the voice page.
+function sendVoiceConfig() {
+  const v = settings.voice;
+  sendVoice({ type: "config", micId: v.micId, speakerId: v.speakerId, volume: v.volume });
+}
 
 ipcMain.handle("hv:voice:connect", (event) => { if (fromSite(event, win)) openVoice(); return true; });
 ipcMain.handle("hv:voice:disconnect", (event) => { if (fromSite(event, win)) closeVoice(); return true; });
@@ -199,6 +231,13 @@ ipcMain.on("hv:voice:report-state", (event, state) => {
   send(win, "hv:voice:state", voiceState);
   updateTray();
 });
+ipcMain.on("hv:voice:report-devices", (event, list) => {
+  if (!fromSite(event, voiceWin) || !Array.isArray(list)) return;
+  voiceDevices = list.slice(0, 40)
+    .filter((d) => d && (d.kind === "audioinput" || d.kind === "audiooutput"))
+    .map((d) => ({ kind: d.kind, id: String(d.id || "").slice(0, 200), label: String(d.label || "").slice(0, 120) }));
+  send(win, "hv:voice:devices", voiceDevices);
+});
 ipcMain.on("hv:voice:report-levels", (event, levels) => {
   if (!fromSite(event, voiceWin) || !levels) return;
   const clamp = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
@@ -215,7 +254,7 @@ function showOverlay() {
     webPreferences: prefs("overlay", { backgroundThrottling: false }),
   });
   overlayWin.setAlwaysOnTop(true, "screen-saver");
-  guard(overlayWin.webContents);
+  guard(overlayWin.webContents, "overlay");
   overlayWin.once("ready-to-show", () => overlayWin && overlayWin.showInactive());
   overlayWin.on("closed", () => { overlayWin = null; send(win, "hv:overlay:state", { open: false }); updateTray(); });
   placeOverlay();
@@ -238,6 +277,42 @@ ipcMain.handle("hv:overlay:toggle", (event) => {
   if (!fromSite(event, win)) return null;
   saveSettings({ overlay: { enabled: !settings.overlay.enabled } });
   return { open: Boolean(overlayWin) };
+});
+
+// ---- Auto-update --------------------------------------------------------------
+// Checks at start and every 6 hours, downloads in the background, and installs
+// when the app quits or when the person presses Restart in Settings.
+let updateState = { state: "idle", version: null };
+function setUpdate(next) {
+  updateState = { ...updateState, ...next };
+  send(win, "hv:update", updateState);
+  if (next.state === "ready" && settings.app.alerts && Notification.isSupported()) {
+    const n = new Notification({ title: "Hollow Valley Companion update ready", body: `Version ${updateState.version} installs when you restart the app.` });
+    n.on("click", showWindow);
+    n.show();
+  }
+}
+function startUpdater() {
+  if (!autoUpdater || !app.isPackaged) { updateState = { state: "unavailable", version: null }; return; }
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on("checking-for-update", () => setUpdate({ state: "checking" }));
+  autoUpdater.on("update-not-available", () => setUpdate({ state: "current", version: null }));
+  autoUpdater.on("update-available", (info) => setUpdate({ state: "downloading", version: info?.version || null, percent: 0 }));
+  autoUpdater.on("download-progress", (p) => setUpdate({ state: "downloading", percent: Math.round(p?.percent || 0) }));
+  autoUpdater.on("update-downloaded", (info) => setUpdate({ state: "ready", version: info?.version || updateState.version }));
+  autoUpdater.on("error", () => setUpdate({ state: "error" }));
+  const check = () => autoUpdater.checkForUpdates().catch(() => setUpdate({ state: "error" }));
+  check();
+  setInterval(check, 6 * 3600 * 1000);
+  ipcMain.handle("hv:update:check", (event) => { if (fromSite(event, win)) check(); return updateState; });
+}
+ipcMain.handle("hv:update:get", (event) => (fromSite(event, win) ? updateState : null));
+ipcMain.handle("hv:update:install", (event) => {
+  if (!fromSite(event, win) || !autoUpdater || updateState.state !== "ready") return false;
+  quitting = true;
+  setImmediate(() => autoUpdater.quitAndInstall(false, true));
+  return true;
 });
 
 // ---- Alerts and tray --------------------------------------------------------
@@ -304,6 +379,7 @@ function start() {
   updateTray();
   refresh();
   setInterval(refresh, POLL_MS);
+  startUpdater();
 }
 
 app.on("before-quit", () => { quitting = true; });

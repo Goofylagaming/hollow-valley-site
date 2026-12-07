@@ -66,3 +66,27 @@ test("overlay sits in the chosen corner of the work area", () => {
   assert.deepEqual(p.overlayBounds(area, "top-right", 300), { x: 1604, y: 16, width: 300, height: 390 });
   assert.deepEqual(p.overlayBounds(area, "bottom-left", 300), { x: 16, y: 634, width: 300, height: 390 });
 });
+
+test("each window only shows its own page; the rest of the site opens in the browser", () => {
+  const S = "https://hollowvalleyisle.com";
+  assert.equal(p.allowedInWindow(S + "/companion", "main"), true);
+  assert.equal(p.allowedInWindow(S + "/companion#friends", "main"), true);
+  assert.equal(p.allowedInWindow(S + "/auth/steam?returnTo=/companion", "main"), true);
+  assert.equal(p.allowedInWindow("https://steamcommunity.com/openid/login?x=1", "main"), true);
+  assert.equal(p.allowedInWindow(S + "/", "main"), false);
+  assert.equal(p.allowedInWindow(S + "/quests", "main"), false);
+  assert.equal(p.allowedInWindow(S + "/companion-old", "main"), false);
+  assert.equal(p.allowedInWindow(S + "/voice", "main"), false);
+  assert.equal(p.allowedInWindow(S + "/voice", "voice"), true);
+  assert.equal(p.allowedInWindow(S + "/overlay?clear=1", "overlay"), true);
+  assert.equal(p.allowedInWindow(S + "/livemap", "overlay"), false);
+  assert.equal(p.allowedInWindow("https://evil.example/companion", "main"), false);
+});
+
+test("voice device ids and volume are kept within safe limits", () => {
+  const s = p.sanitizeSettings({ voice: { micId: "abc123==", speakerId: "<script>", volume: 3 } });
+  assert.equal(s.voice.micId, "abc123==");
+  assert.equal(s.voice.speakerId, "");
+  assert.equal(s.voice.volume, 1);
+  assert.equal(p.sanitizeSettings({ app: { startInTray: true } }).app.startInTray, true);
+});
