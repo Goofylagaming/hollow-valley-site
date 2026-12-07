@@ -141,6 +141,66 @@ router.post("/streamers/:steamId/review", sameOriginWrite, need("streamers.manag
   } catch (e) { fail(res, e); }
 });
 
+// ------------------------------------------- Roadmap 2 community tools (#50-#59)
+const liveFeed = () => require("./liveFeed");
+const loot = () => require("../services/lootDrops");
+const applications = () => require("../services/staffApplications");
+const dinoGuides = () => require("../services/dinoGuides");
+const queueSkip = () => require("../services/supporterQueueSkip");
+
+router.get("/community", (req, res) => {
+  const a = req.consoleAccess;
+  res.json({
+    webChat: access.can(a, "chat.moderate") ? { enabled: liveFeed().chatEnabled(), messages: require("../db").db
+      .prepare("SELECT id, steam_id, name, message, at_ms, hidden_at_ms FROM web_chat_messages ORDER BY at_ms DESC LIMIT 100").all()
+      .map((m) => ({ id: m.id, steamId: m.steam_id, name: m.name, message: m.message, at: new Date(m.at_ms).toISOString(), hidden: Boolean(m.hidden_at_ms) })) } : null,
+    loot: access.can(a, "events.loot") ? { config: loot().config(), ...loot().list() } : null,
+    applications: access.can(a, "applications.review") ? { enabled: applications().enabled(), list: applications().list({ status: req.query.applications || "pending" }) } : null,
+    guides: access.can(a, "guides.edit") ? { enabled: dinoGuides().enabled(), fields: dinoGuides().FIELDS, species: dinoGuides().staffList() } : null,
+    queueSkip: access.can(a, "settings.edit") ? queueSkip().status() : null,
+  });
+});
+router.post("/webchat/:id/hide", sameOriginWrite, need("chat.moderate"), (req, res) => {
+  try {
+    const row = liveFeed().hide(req.params.id, req.consoleAccess.steamId);
+    access.audit(req.consoleAccess, "webchat_hide", { target: row.steam_id, detail: row.message.slice(0, 200) });
+    res.json({ ok: true });
+  } catch (e) { fail(res, e); }
+});
+router.post("/loot", sameOriginWrite, need("events.loot"), (req, res) => {
+  try {
+    const b = req.body || {};
+    const drop = loot().place({ region: b.region || null, lat: b.lat ?? null, long: b.long ?? null, coins: b.coins ?? null, by: req.consoleAccess.steamId });
+    access.audit(req.consoleAccess, "loot_place", { detail: { region: drop.region, coords: drop.coords, coins: drop.coins } });
+    res.status(201).json({ drop });
+  } catch (e) { fail(res, e); }
+});
+router.post("/loot/:id/cancel", sameOriginWrite, need("events.loot"), (req, res) => {
+  try { loot().cancel(req.params.id); access.audit(req.consoleAccess, "loot_cancel", { detail: req.params.id }); res.json({ ok: true }); }
+  catch (e) { fail(res, e); }
+});
+router.post("/applications/:id/decide", sameOriginWrite, need("applications.review"), (req, res) => {
+  try {
+    const app = applications().decide(req.params.id, String(req.body?.decision || ""), req.consoleAccess.steamId, req.body?.note);
+    access.audit(req.consoleAccess, "application_" + app.status, { target: app.steamId, detail: app.reviewNote });
+    res.json({ application: app });
+  } catch (e) { fail(res, e); }
+});
+router.post("/guides/:species", sameOriginWrite, need("guides.edit"), (req, res) => {
+  try {
+    const guide = dinoGuides().save(req.params.species, req.body?.content, req.body?.publish === true, req.consoleAccess.steamId);
+    access.audit(req.consoleAccess, req.body?.publish === true ? "guide_publish" : "guide_save", { detail: req.params.species });
+    res.json({ guide });
+  } catch (e) { fail(res, e); }
+});
+router.post("/queue-skip/sync", sameOriginWrite, need("settings.edit"), (req, res) => {
+  try {
+    const result = queueSkip().sync({ queue: management.queueConsoleAction, force: true });
+    access.audit(req.consoleAccess, "queue_skip_sync", { detail: { count: result.count ?? null } });
+    res.json(result);
+  } catch (e) { fail(res, e); }
+});
+
 // ---------------------------------------------------------------- staff team
 router.get("/staff", (req, res) => {
   res.json({

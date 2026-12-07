@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Hollow Valley live feed: dinosaurs alive now, recent kills, in-game global chat and the website chat.">
+  <title>Live Feed | Hollow Valley</title>
+  <link rel="stylesheet" href="/assets/styles.css?v=38">
+  <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="nav-slot"></div>
+    <main>
+      <section class="page-header">
+        <p class="overline green">LIVE FEED</p>
+        <h1>The Valley, right now.</h1>
+        <p class="section-intro" id="live-intro">Loading…</p>
+      </section>
+      <section class="roster-section" id="live-body" hidden>
+        <div class="panel"><h3>Alive now</h3><div id="live-species"></div></div>
+        <div class="panel"><h3>Recent kills</h3><div id="live-kills"></div></div>
+        <div class="panel"><h3>In-game global chat</h3><div id="live-game-chat"></div></div>
+        <div class="panel" id="live-web-panel" hidden>
+          <h3>Website chat</h3>
+          <p class="section-intro">Chat with other players here. Website messages stay on the website and aren't sent into the game.</p>
+          <div id="live-web-chat"></div>
+          <form id="live-web-form">
+            <label>Message <input name="message" maxlength="300" required autocomplete="off"></label>
+            <button type="submit" class="small-button">Send</button>
+          </form>
+          <p id="live-web-msg" aria-live="polite"></p>
+        </div>
+      </section>
+    </main>
+    <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
+  </div>
+  <script src="/assets/common.js?v=2026112001"></script>
+  <script src="/assets/live-feed.js?v=1"></script>
+</body>
+</html>

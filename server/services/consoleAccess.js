@@ -29,16 +29,21 @@ const PERMISSIONS = Object.freeze({
   "backups.manage": "Run and restore game save backups",
   "streamers.manage": "Approve streamers for the streamer program",
   "audit.view": "Read the staff action log",
+  "chat.moderate": "Hide messages in the website chat",
+  "events.loot": "Place and cancel map loot drops",
+  "applications.review": "Read and decide staff applications",
+  "guides.edit": "Write and publish dino guides",
 });
 
 // Presets the owner picks from; a custom list is also allowed.
 const ROLES = Object.freeze({
   mentor: ["players.view", "players.message", "help.respond"],
-  helper: ["players.view", "players.message", "strikes.manage"],
+  helper: ["players.view", "players.message", "strikes.manage", "chat.moderate"],
   moderator: ["players.view", "players.message", "players.kick", "strikes.manage", "bans.manage", "server.save",
-    "help.respond", "players.teleport", "players.slay"],
+    "chat.moderate", "guides.edit", "help.respond", "players.teleport", "players.slay"],
   admin: ["players.view", "players.message", "players.kick", "strikes.manage", "bans.manage", "server.save",
-    "server.restart", "ai.events", "streamers.manage", "audit.view", "help.respond", "players.teleport", "players.slay"],
+    "server.restart", "ai.events", "streamers.manage", "audit.view", "chat.moderate", "events.loot",
+    "applications.review", "guides.edit", "help.respond", "players.teleport", "players.slay"],
 });
 
 // Which permission each existing console job needs.
@@ -64,6 +69,7 @@ const ACTION_PERMISSIONS = Object.freeze({
   ai_spawn: "ai.events",
   backup_saves: "backups.manage",
   restore_saves: "backups.manage",
+  sync_vips: "settings.edit",
 });
 
 db.exec(`

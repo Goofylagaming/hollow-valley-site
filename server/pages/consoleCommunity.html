@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Community | Hollow Valley console</title>
+  <link rel="stylesheet" href="/assets/console-page.css?v=1">
+</head>
+<body>
+  <h1>Community</h1>
+  <p class="intro">Website chat, loot drops, staff applications, dino guides and supporter queue skip. You only see the parts your role allows.</p>
+
+  <section class="panel hidden" id="loot-panel">
+    <h2>Loot drops</h2>
+    <p id="loot-note"></p>
+    <form id="loot-form">
+      <label>Region <select name="region"><option value="">Random</option></select></label>
+      <label>or Lat <input name="lat" type="number" step="1" style="width:6em"></label>
+      <label>Long <input name="long" type="number" step="1" style="width:6em"></label>
+      <label>Coins <input name="coins" type="number" min="10" max="10000" style="width:7em"></label>
+      <button type="submit">Place drop</button>
+    </form>
+    <table><thead><tr><th>Where</th><th>Coins</th><th>Status</th><th>Ends / claimed</th><th></th></tr></thead><tbody id="loot-list"></tbody></table>
+    <div class="msg" id="loot-msg"></div>
+  </section>
+
+  <section class="panel hidden" id="apps-panel">
+    <h2>Staff applications</h2>
+    <p id="apps-note"></p>
+    <div id="apps-list"></div>
+    <div class="msg" id="apps-msg"></div>
+  </section>
+
+  <section class="panel hidden" id="chat-panel">
+    <h2>Website chat</h2>
+    <p id="chat-note"></p>
+    <table><thead><tr><th>When</th><th>Player</th><th>Message</th><th></th></tr></thead><tbody id="chat-list"></tbody></table>
+    <div class="msg" id="chat-msg"></div>
+  </section>
+
+  <section class="panel hidden" id="guides-panel">
+    <h2>Dino guides</h2>
+    <p id="guides-note"></p>
+    <label>Species <select id="guide-species"></select></label>
+    <div id="guide-fields"></div>
+    <button type="button" id="guide-save">Save draft</button> <button type="button" id="guide-publish">Publish</button>
+    <div class="msg" id="guides-msg"></div>
+  </section>
+
+  <section class="panel hidden" id="vip-panel">
+    <h2>Supporter queue skip</h2>
+    <p id="vip-note"></p>
+    <button type="button" id="vip-sync">Send the list to the server now</button>
+    <div class="msg" id="vip-msg"></div>
+  </section>
+
+  <script src="/assets/console-page.js?v=1"></script>
+  <script src="/assets/console-community.js?v=1"></script>
+</body>
+</html>

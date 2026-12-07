@@ -337,6 +337,13 @@ function createApp() {
   app.use("/api/self-slay", selfSlayRouter);
   app.use("/api/dino-care", require("./routes/dinoCare"));
   app.use("/api/streamers", require("./routes/streamers"));
+  app.use("/api/live-feed", require("./routes/liveFeed").createRouter());
+  app.use("/api/loot-drops", require("./routes/lootDrops"));
+  app.use("/api/nesting-leaderboard", require("./routes/nestingLeaderboard"));
+  app.use("/api/pack-check", require("./routes/packCheck").router);
+  app.use("/api/viewer-rewards", require("./routes/viewerRewards"));
+  app.use("/api/staff-applications", require("./routes/staffApplications"));
+  app.use("/api/dino-guides", require("./routes/dinoGuides"));
   app.use("/api/overlay", require("./routes/overlay"));
   app.use("/api/teleport", teleportRouter);
   app.use("/api/private-messages", privateMessagesRouter);
@@ -384,7 +391,7 @@ function createApp() {
   app.use("/api/dinostorage", legacyDirectGameApiRetired);
   app.all(["/api/park", "/api/playerdata", "/api/redeem", "/api/parked", "/api/admin"], legacyDirectGameApiRetired);
 
-  const PAGE_ROUTES = ["streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch"];
+  const PAGE_ROUTES = ["live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch"];
   for (const page of PAGE_ROUTES) {
     app.get(`/${page}`, (req, res) => {
       res.sendFile(path.join(__dirname, "..", "public", `${page}.html`));
@@ -412,6 +419,9 @@ function createApp() {
   });
   app.get(["/console/backups", "/console/backups/"], consoleAccess.requireConsole("backups.manage"), (_req, res) => {
     res.sendFile(path.join(__dirname, "pages", "consoleBackups.html"));
+  });
+  app.get(["/console/community", "/console/community/"], consoleAccess.requireConsole(), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleCommunity.html"));
   });
   app.get(["/console/streamers", "/console/streamers/"], consoleAccess.requireConsole("streamers.manage"), (_req, res) => {
     res.sendFile(path.join(__dirname, "pages", "consoleStreamers.html"));
@@ -493,6 +503,23 @@ function startServer() {
       credit: (args) => require("./services/automationWebsiteClient").creditStreamerReward(args),
     });
     server.once("close", () => { if (streamerTimer) clearInterval(streamerTimer); });
+    const rewardCredit = (args) => require("./services/automationWebsiteClient").creditReward(args);
+    const systemAnnounce = (message) => {
+      try { require("./services/serverManagement").queueConsoleAction({ action: "announce", params: { message }, system: true }); }
+      catch (error) { console.warn("[announce]", error.message); }
+    };
+    const lootTimer = require("./services/lootDrops").start({ credit: rewardCredit, announce: systemAnnounce });
+    server.once("close", () => { if (lootTimer) clearInterval(lootTimer); });
+    const queueSkipTimer = require("./services/supporterQueueSkip").start({
+      queue: (job) => require("./services/serverManagement").queueConsoleAction(job),
+    });
+    server.once("close", () => { if (queueSkipTimer) clearInterval(queueSkipTimer); });
+    const nestingTimer = require("./services/nestingLeaderboard").start({
+      client: require("./services/automationWebsiteClient"), credit: rewardCredit,
+    });
+    server.once("close", () => { if (nestingTimer) clearInterval(nestingTimer); });
+    const viewerTimer = require("./services/viewerRewards").start({ credit: rewardCredit });
+    server.once("close", () => { if (viewerTimer) clearInterval(viewerTimer); });
     const alertTimer = require("./services/serverAlerts").start({
       getHealth: () => require("./services/serverManagement").heartbeat(),
       getStatus: () => serverStatusService.getState(),

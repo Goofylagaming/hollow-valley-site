@@ -20,6 +20,15 @@
       <section class="roster-section">
         <div class="panel"><h3>Live now</h3><div id="streamers-live"><p class="section-intro">Checking…</p></div></div>
       </section>
+      <section class="roster-section" id="viewers-panel" hidden>
+        <div class="panel">
+          <h3>Watch streams, earn Valley Coin</h3>
+          <p class="section-intro" id="viewers-rules"></p>
+          <p id="viewers-status"></p>
+          <p><a class="small-button" id="viewers-link" href="/api/viewer-rewards/link">Link Twitch</a>
+            <button type="button" class="small-button" id="viewers-unlink" hidden>Unlink Twitch</button></p>
+        </div>
+      </section>
       <section class="roster-section" id="streamers-join" hidden>
         <div class="panel">
           <h3>Stream Hollow Valley, earn Valley Coin</h3>
@@ -37,5 +46,6 @@
   </div>
   <script src="/assets/common.js?v=2026112001"></script>
   <script src="/assets/streamers.js?v=1"></script>
+  <script src="/assets/viewer-rewards.js?v=1"></script>
 </body>
 </html>
