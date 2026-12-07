@@ -10,7 +10,8 @@
 .status-editor label { display: grid; gap: 8px; margin: 16px 0; }
 .status-editor input, .status-editor select, .status-editor textarea { box-sizing: border-box; min-width: 0; width: 100%; min-height: 44px; padding: 12px; border: 1px solid #71816c; border-radius: 7px; background: #0e1b14; color: #f1edde; font: inherit; }
 /* The shared snapshot theme sets form text to 9px with !important. */
-.status-editor input, .status-editor select, .status-editor textarea { font-size: 16px !important; }
+/* Shared themes force form text below 16px with !important; keep 16px so phones do not zoom. :not(#_) only lifts specificity. */
+main.status-editor :is(input, select, textarea):not(#_) { font-size: 16px !important; }
 .status-editor textarea { resize: vertical; }
 .status-editor fieldset { margin: 18px 0; border: 1px solid #71816c; border-radius: 7px; }
 .status-editor-components { display: flex; gap: 16px; flex-wrap: wrap; }

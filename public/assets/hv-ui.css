@@ -291,3 +291,202 @@ body {
     var(--hv-bg) !important;
 }
 .hv-topbar .snapshot-wordmark { white-space: nowrap; }
+
+/* ROOM TO BREATHE ------------------------------------------------------
+   Goofy: "ensure the text isn't squished". Undo the old compact rules:
+   tight line heights, cramped page headers and squeezed caps labels. */
+main p { line-height: 1.6 !important; }
+main h1 { line-height: 1.12 !important; }
+main h2, main h3 { line-height: 1.22 !important; }
+main h1, main h2, main h3 { letter-spacing: -.005em !important; }
+main h1 { letter-spacing: .01em !important; }
+main label, main small { line-height: 1.45; }
+.page-header,
+.skin-page-header,
+.profile-page-header {
+  min-height: 0 !important;
+  margin: 0 0 20px !important;
+  padding: 26px 28px 24px 64px !important;
+  border-radius: var(--hv-radius) !important;
+  border: 1px solid var(--hv-line) !important;
+}
+.page-header .overline { margin: 0 0 8px !important; }
+.page-header h1 { margin: 0 0 10px !important; }
+.page-header .section-intro { line-height: 1.6 !important; max-width: 760px !important; }
+/* Uppercase labels and buttons: normal tracking, never condensed. */
+main button, main .button, main .btn, main [class*="-button"], main [class*="btn"] {
+  font-stretch: normal;
+  letter-spacing: .02em;
+  line-height: 1.25;
+}
+@media (max-width: 640px) {
+  .page-header,
+  .skin-page-header,
+  .profile-page-header { padding: 20px 18px 18px 18px !important; }
+  .page-header h1::before { display: none !important; }
+}
+
+/* SHARED COMPONENTS (round 2) -------------------------------------------
+   One look for the buttons, tabs, cards and form fields that Skin Studio,
+   the marketplace, profile, wallet and storage pages all reuse. */
+.small-button,
+.primary-button,
+.actions a,
+.actions button,
+button.primary-button,
+button.small-button {
+  display: inline-flex !important; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px !important;
+  padding: 0 18px !important;
+  border: 1px solid var(--hv-line-strong) !important;
+  border-radius: 10px !important;
+  color: var(--hv-text) !important;
+  background: var(--hv-surface-3) !important;
+  box-shadow: none !important;
+  font: 700 14px/1.2 var(--hv-sans) !important;
+  letter-spacing: .01em !important;
+  text-transform: none !important;
+  white-space: normal;
+  text-align: center;
+}
+.small-button:hover,
+.primary-button:hover,
+.actions a:hover,
+.actions button:hover { border-color: rgba(246, 231, 193, .45) !important; background: #18402f !important; filter: none; }
+.primary-button.green,
+.small-button.green,
+button.green {
+  border-color: transparent !important;
+  color: var(--hv-mint-ink) !important;
+  background: var(--hv-mint) !important;
+  font-weight: 800 !important;
+}
+.primary-button.green:hover,
+.small-button.green:hover,
+button.green:hover { background: #5cf0b2 !important; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+/* Tabs and filters */
+.skin-tabs { display: flex !important; flex-wrap: wrap; gap: 8px !important; margin-bottom: 18px !important; }
+.skin-tab,
+.filter {
+  min-height: 40px !important;
+  padding: 0 16px !important;
+  border: 1px solid var(--hv-line) !important;
+  border-radius: 999px !important;
+  color: var(--hv-muted) !important;
+  background: transparent !important;
+  font: 700 14px/1 var(--hv-sans) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+.skin-tab:hover, .filter:hover { color: #fff !important; border-color: var(--hv-line-strong) !important; }
+.skin-tab.active, .filter.active {
+  color: var(--hv-mint-ink) !important;
+  background: var(--hv-mint) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Cards and panels */
+.summary-tile,
+.storage-card,
+.profile-hub-card,
+.profile-account-card,
+.account-link-panel,
+.wallet-progress-panel,
+.wallet-balance,
+.profile-identity-panel,
+.profile-account-panel,
+.reward-overview,
+.profile-progression-panel,
+.bodydrop-panel,
+.activity-list,
+.empty-roster,
+.panel,
+.friends-search-card,
+.friends-section,
+.skin-editor-card,
+.skin-preview-card,
+.skin-share-result {
+  border: 1px solid var(--hv-line) !important;
+  border-radius: var(--hv-radius) !important;
+  background: var(--hv-surface) !important;
+}
+.storage-card { padding: 24px !important; }
+.storage-card h3 { margin: 6px 0 10px !important; font-size: clamp(22px, 2.4vw, 28px) !important; color: var(--hv-cream) !important; }
+.storage-card p { color: var(--hv-muted) !important; font-size: 15px !important; }
+.roster-section,
+.wallet-section,
+.profile-shell { border-radius: var(--hv-radius) !important; }
+.list-heading {
+  font: 800 13px/1.3 var(--hv-sans) !important;
+  letter-spacing: .1em !important;
+  text-transform: uppercase;
+  color: var(--hv-cream) !important;
+}
+.overline,
+.overline.green {
+  font: 800 12.5px/1.3 var(--hv-sans) !important;
+  letter-spacing: .12em !important;
+  color: var(--hv-mint) !important;
+  text-transform: uppercase;
+}
+.overline .rule { display: none !important; }
+
+/* Form fields */
+main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+main select,
+main textarea {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--hv-line-strong) !important;
+  border-radius: 10px !important;
+  background: #06170f !important;
+  color: var(--hv-text) !important;
+  font: 500 15px/1.4 var(--hv-sans) !important;
+}
+main textarea { padding: 10px 12px; min-height: 90px; }
+main input:focus, main select:focus, main textarea:focus { border-color: var(--hv-mint) !important; outline: none; box-shadow: 0 0 0 3px rgba(52, 227, 155, .18); }
+main input::placeholder, main textarea::placeholder { color: var(--hv-faint); }
+main label { font-size: 13.5px; font-weight: 700; color: var(--hv-muted); }
+
+/* Sign-in prompts */
+.profile-signin-card,
+.quest-signin-card,
+.skin-signin-card {
+  display: flex; align-items: center; gap: 18px;
+  max-width: 640px; padding: 24px !important;
+  border: 1px solid var(--hv-line-strong) !important; border-radius: var(--hv-radius) !important;
+  background: var(--hv-surface-2) !important; color: var(--hv-muted);
+  text-align: left;
+}
+.profile-signin-card[hidden], .quest-signin-card[hidden] { display: none !important; }
+.profile-signin-card strong,
+.quest-signin-card strong { font: 800 18px/1.3 var(--hv-sans) !important; color: var(--hv-cream) !important; }
+.profile-signin-card span,
+.quest-signin-card span { font-size: 15px !important; line-height: 1.55; color: var(--hv-muted) !important; }
+
+/* Skin Studio specifics */
+.skin-editor-card, .skin-preview-card { padding: 20px !important; }
+.skin-editor-card h3, .skin-preview-card h3 { font-size: 15px !important; letter-spacing: .08em !important; text-transform: uppercase; }
+.skin-editor-fields { gap: 14px !important; }
+.skin-segmented button { min-height: 38px !important; padding: 0 14px !important; border-radius: 9px !important; font: 700 14px/1 var(--hv-sans) !important; }
+.skin-preview-meta small, .skin-preview-meta span { line-height: 1.5 !important; }
+
+@media (max-width: 640px) {
+  .skin-tab, .filter { min-height: 38px !important; padding: 0 13px !important; font-size: 13.5px !important; }
+  .storage-card { padding: 18px !important; }
+  .profile-signin-card, .quest-signin-card { flex-direction: column; align-items: flex-start; }
+}
+
+/* Intro copy everywhere: readable size and measure. */
+main .section-intro { font-size: 15px !important; line-height: 1.6 !important; color: var(--hv-muted) !important; max-width: 64ch !important; }
+/* Panels with a heading on one side and actions on the other. */
+.bodydrop-panel { gap: 20px 32px !important; padding: 26px 28px !important; align-items: center !important; }
+.bodydrop-panel h2 { font-size: clamp(22px, 2.4vw, 28px) !important; margin: 4px 0 8px !important; color: var(--hv-cream) !important; }
+.bodydrop-panel .actions { margin-top: 0; justify-content: flex-start; align-self: center; }
+.bodydrop-panel .actions a, .bodydrop-panel .actions button { height: auto !important; align-self: center; }
+main select { min-width: 12ch; }
+main p .small-button { margin-left: 6px; vertical-align: middle; }
+@media (max-width: 640px) { .bodydrop-panel { padding: 20px 18px !important; } }

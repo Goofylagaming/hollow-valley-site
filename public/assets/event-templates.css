@@ -5,3 +5,8 @@
 #event-template-panel button{white-space:normal;text-align:left;margin:.25rem 0}
 #event-template-panel ul{padding-left:1.3rem}#event-template-panel li{margin:.6rem 0}
 #event-template-summary p{white-space:pre-wrap}#event-template-review{border-top:1px solid #55745c;margin-top:1rem}
+/* Keep staff event boxes inside narrow screens (the new site header leaves less room). */
+.event-admin-grid>*{min-width:0}
+.event-admin-box{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.event-admin-box .list-heading{flex-wrap:wrap;gap:6px}
+.event-inline-form input,.event-inline-form select{min-width:0}

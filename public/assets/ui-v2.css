@@ -369,7 +369,7 @@ main {
   color: #f4f8f4;
   font-size: clamp(34px, 4.5vw, 64px);
   line-height: .98;
-  letter-spacing: -.045em;
+  letter-spacing: -.01em;
 }
 
 .page-header .section-intro {
@@ -542,7 +542,7 @@ main {
 
 .wallet-balance-v2 b {
   font-size: clamp(42px, 6vw, 76px) !important;
-  letter-spacing: -.05em;
+  letter-spacing: -.01em;
 }
 
 .wallet-progress-track,
@@ -685,7 +685,7 @@ tbody tr:hover td {
   margin: 8px 0;
   color: #f1f7f2;
   font-size: clamp(22px, 2.4vw, 31px);
-  letter-spacing: -.03em;
+  letter-spacing: -.01em;
 }
 
 .bodydrop-panel {
