@@ -2,6 +2,7 @@ const express = require('express');
 const { requireWebsiteToken } = require('../middleware/websiteAuth');
 const combatEvents = require('../services/combatEventService');
 const killFeed = require('../services/killFeedService');
+const chatFeed = require('../services/chatFeedService');
 
 const router = express.Router();
 router.use(requireWebsiteToken);
@@ -12,6 +13,18 @@ router.get('/kill-feed', (req, res) => {
   } catch (error) {
     res.status(400).json({ error: 'Unable to read the kill feed.' });
   }
+});
+
+// Live feed (roadmap #50): in-game GLOBAL chat only, by display name. Local
+// (proximity) chat and SteamIDs are never shared with the website.
+router.get('/chat/global', (req, res) => {
+  const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 50));
+  const { messages, lastReceivedAt } = chatFeed.list();
+  res.json({
+    messages: messages.filter((m) => m.channel === 'global').slice(-limit)
+      .map((m) => ({ id: m.id, name: m.name, message: m.message, at: m.at })),
+    lastReceivedAt,
+  });
 });
 
 router.get('/leaderboards/combat', (req, res) => {

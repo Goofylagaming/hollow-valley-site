@@ -1,0 +1,8 @@
+#tracker-loot { pointer-events: none; z-index: 12; }
+.loot-drop { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.loot-drop .loot-dot { width: 18px; height: 18px; border-radius: 4px; transform: rotate(45deg); background: #f5c542; border: 2px solid #fff; box-shadow: 0 0 12px rgba(245, 197, 66, .9); animation: loot-pulse 1.8s ease-in-out infinite; }
+.loot-drop .loot-label { font: 700 11px/1.2 system-ui, sans-serif; color: #fff; background: rgba(0, 0, 0, .7); padding: 2px 6px; border-radius: 4px; white-space: nowrap; text-align: center; }
+.loot-drop .loot-label small { display: block; font-weight: 500; opacity: .8; }
+.layer-swatch.loot { background: #f5c542; }
+@keyframes loot-pulse { 50% { opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .loot-drop .loot-dot { animation: none; } }

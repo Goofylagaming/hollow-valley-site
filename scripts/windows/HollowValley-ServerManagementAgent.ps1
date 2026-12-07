@@ -1,4 +1,4 @@
-# Hollow Valley owner management agent v0.6
+# Hollow Valley owner management agent v0.7
 # Outbound HTTPS only. No inbound RDP, RCON, WinRM or arbitrary shell endpoint.
 # v0.3 adds the owner console actions. Every action is a fixed, named operation
 # with re-validated parameters: local RCON on 127.0.0.1, four allowlisted
@@ -9,6 +9,9 @@
 # v0.5 adds AI spawns at saved EventAI spawn points (EventAI pack 8 'anchorspawn').
 # v0.6 reports game save backups (HollowValley-SaveBackup.ps1) and can start the
 # "Hollow Valley Save Backup" task on demand. It never restores saves itself.
+# v0.7 keeps the supporter queue-skip list (VIPs= lines in Game.ini). It only
+# adds and removes the VIPs it manages itself (remembered in
+# C:\HollowValley\State\supporter-vips.json) and leaves hand-added VIPs alone.
 [CmdletBinding()]
 param(
     [ValidateSet('https://hollow-valley-management-staging.onrender.com', 'https://hollowvalleyisle.com')]
@@ -206,7 +209,7 @@ try {
             $states[$key] = Get-TaskState -Name $taskNames[$key]
         }
         return @{
-            agentVersion = 'v0.6-console'
+            agentVersion = 'v0.7-console'
             allowTaskWrites = [bool]$AllowTaskWrites
             consoleActions = $true
             settings = (Read-GameSettings)
@@ -397,6 +400,47 @@ try {
         return "Game.ini $Key=$Value (backup $(Split-Path -Leaf $backup))"
     }
 
+    # Supporter queue skip (#52): VIPs= lines under [/Script/TheIsle.TIGameStateBase].
+    function Sync-SupporterVips {
+        param([string[]]$SteamIds)
+        foreach ($id in $SteamIds) { if ($id -notmatch '^\d{17}$') { throw 'Rejected: invalid SteamID64 in queue skip list.' } }
+        if ($SteamIds.Count -gt 500) { throw 'Rejected: queue skip list too long.' }
+        if (-not (Test-Path -LiteralPath $GameIniPath)) { throw 'Game.ini not found.' }
+        $stateDir = 'C:\HollowValley\State'
+        $stateFile = Join-Path $stateDir 'supporter-vips.json'
+        $managed = @()
+        if (Test-Path -LiteralPath $stateFile) {
+            $managed = @((Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json).steamIds | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^\d{17}$' })
+        }
+        New-Item -ItemType Directory -Path $GameIniBackupDir -Force | Out-Null
+        $backup = Join-Path $GameIniBackupDir ('Game.ini.' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.bak')
+        Copy-Item -LiteralPath $GameIniPath -Destination $backup -Force
+        $lines = [System.Collections.Generic.List[string]]::new([string[]][System.IO.File]::ReadAllLines($GameIniPath))
+        $section = '[/Script/TheIsle.TIGameStateBase]'
+        $start = $lines.IndexOf($section)
+        if ($start -lt 0) { $lines.Add(''); $lines.Add($section); $start = $lines.Count - 1 }
+        $end = $lines.Count
+        for ($i = $start + 1; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*\[') { $end = $i; break } }
+        # VIPs already in the section that we didn't add are hand-added: keep them.
+        $existing = @()
+        for ($i = $start + 1; $i -lt $end; $i++) {
+            if ($lines[$i] -match '^\s*VIPs\s*=\s*(\d{17})\s*$') { $existing += $Matches[1] }
+        }
+        $manual = @($existing | Where-Object { $managed -notcontains $_ })
+        $want = @($SteamIds | Where-Object { $manual -notcontains $_ })
+        # Rewrite the section's VIPs= lines: hand-added first, then supporters.
+        for ($i = $end - 1; $i -gt $start; $i--) { if ($lines[$i] -match '^\s*VIPs\s*=') { $lines.RemoveAt($i) } }
+        $insert = $start + 1
+        foreach ($id in @($manual + $want)) { $lines.Insert($insert, "VIPs=$id"); $insert++ }
+        $tmp = $GameIniPath + '.console-tmp'
+        [System.IO.File]::WriteAllText($tmp, (($lines -join "`r`n") + "`r`n"), [Text.UTF8Encoding]::new($false))
+        Move-Item -LiteralPath $tmp -Destination $GameIniPath -Force
+        New-Item -ItemType Directory -Path $stateDir -Force | Out-Null
+        [System.IO.File]::WriteAllText($stateFile, (ConvertTo-Json -InputObject @{ steamIds = @($want); at = (Get-Date).ToString('o') } -Compress), [Text.UTF8Encoding]::new($false))
+        $queue = if ((Get-Content -LiteralPath $GameIniPath -Raw) -match '(?im)^\s*bQueueEnabled\s*=\s*true') { '' } else { ' Note: bQueueEnabled=true is not set, so the game has no queue to skip.' }
+        return "Queue skip list saved: $($want.Count) supporter(s), $($manual.Count) hand-added VIP(s) kept (backup $(Split-Path -Leaf $backup)). Applies at the next restart.$queue"
+    }
+
     # EventAI reads one JSON line per command from its inbox and answers in a results file.
     function Invoke-EventAi {
         param([string[]]$Arguments, [switch]$Admin, [string]$JobId)
@@ -468,6 +512,9 @@ try {
                 if ($state -eq 'Running') { throw 'A save backup is already running.' }
                 Start-ScheduledTask -TaskName $SaveBackupTask
                 return 'Save backup started. It saves the world, then copies player data (about a minute).'
+            }
+            'sync_vips' {
+                return (Sync-SupporterVips -SteamIds @($p.steamIds | ForEach-Object { [string]$_ }))
             }
             'save' {
                 & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $SaveScript
