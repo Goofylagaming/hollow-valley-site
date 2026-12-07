@@ -31,4 +31,4 @@ function health(state,now=Date.now()){
  for(const character of state.characters)if(!character||!position(character).position)return {...base,code:'unprojectable'};
  return {...base,code:'usable'};
 }
-module.exports={positions,health,position,MAX_AGE_MS};
+module.exports={positions,health,position,detailed,MAX_AGE_MS};

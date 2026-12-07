@@ -35,4 +35,4 @@ router.get("/positions", requireAuth, (req, res) => {
 
 module.exports = router;
 // Shared with the overlay (#34) so both describe a dinosaur the same way.
-module.exports.toDetailedEntry = toDetailedEntry;
+module.exports.toDetailedEntry = projection.detailed;
