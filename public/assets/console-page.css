@@ -1,0 +1,21 @@
+/* Shared look for console pages that live in their own frame (bans, staff, backups, streamers). */
+:root { --bg:#0b0f0c; --panel:#111813; --line:#1f2b22; --text:#d7e4d9; --dim:#8aa391; --green:#4ade80; --red:#f87171; --amber:#fbbf24; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 "Segoe UI", system-ui, sans-serif; padding:20px; }
+h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:15px; margin:0 0 10px; color:var(--green); }
+p.intro { color:var(--dim); margin:0 0 18px; max-width:760px; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+.row { display:flex; gap:10px; flex-wrap:wrap; align-items:end; }
+label { display:flex; flex-direction:column; gap:4px; font-size:13.5px; color:var(--dim); }
+input, select, textarea { background:#0a120c; border:1px solid var(--line); color:var(--text); border-radius:6px; padding:7px 9px; font:inherit; }
+button { background:var(--green); color:#04210f; border:0; border-radius:6px; padding:8px 14px; font-weight:600; cursor:pointer; }
+button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); }
+button.danger { background:var(--red); color:#2a0606; }
+button:disabled { opacity:.5; cursor:not-allowed; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--dim); font-weight:500; font-size:13.5px; }
+.tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:13.5px; border:1px solid var(--line); }
+.tag.on { color:var(--green); border-color:var(--green); } .tag.off { color:var(--amber); border-color:var(--amber); } .tag.bad { color:var(--red); border-color:var(--red); }
+.msg { margin-top:10px; min-height:20px; } .msg.err { color:var(--red); } .msg.ok { color:var(--green); }
+.muted { color:var(--dim); } .hidden { display:none !important; }

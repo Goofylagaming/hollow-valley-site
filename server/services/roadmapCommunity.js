@@ -5,11 +5,16 @@
 const { db } = require("../db");
 
 const MAX_VOTES = 3;
-const VOTABLE_FEATURE_IDS = Object.freeze([
-  // Features in development leave idea voting; historical votes remain stored.
-  5, 6, 28,
-]);
-const eligible = new Set(VOTABLE_FEATURE_IDS);
+// Features in development leave idea voting; historical votes remain stored.
+// #5 Dynamic Bounties entered development on 6 Dec 2026, #6 Heat / Wanted and
+// #28 Automatic Compensation on 7 Dec 2026. With no idea-stage feature left,
+// the ballot is empty until new ideas (e.g. approved suggestions) are added.
+// Roadmap 2 (7 Dec 2026): the idea-stage items #32-#49 open for voting. #32 Dino
+// Care, #34 overlay, #36 bans, #37 staff team, #41 backups and #47 streamers are
+// already in development and stay off the ballot.
+const VOTABLE_FEATURE_IDS = Object.freeze([33, 35, 38, 39, 40, 42, 43, 44, 45, 46, 48, 49]);
+let votable = VOTABLE_FEATURE_IDS;
+let eligible = new Set(votable);
 
 db.exec([
   "CREATE TABLE IF NOT EXISTS roadmap_votes (",
@@ -17,7 +22,7 @@ db.exec([
   " feature_id INTEGER NOT NULL,",
   " created_at TEXT NOT NULL DEFAULT (datetime('now')),",
   " PRIMARY KEY(steam_id, feature_id),",
-  " CHECK(feature_id BETWEEN 1 AND 30)",
+  " CHECK(feature_id BETWEEN 1 AND 99)",
   ");",
   "CREATE INDEX IF NOT EXISTS idx_roadmap_votes_feature ON roadmap_votes(feature_id);",
   "CREATE TABLE IF NOT EXISTS roadmap_suggestions (",
@@ -33,6 +38,33 @@ db.exec([
   "CREATE INDEX IF NOT EXISTS idx_roadmap_suggestions_status ON roadmap_suggestions(status, id DESC);",
   "CREATE INDEX IF NOT EXISTS idx_roadmap_suggestions_author ON roadmap_suggestions(steam_id, created_at);",
 ].join("\n"));
+
+// Databases created before Roadmap 2 only allow feature IDs 1-30. Rebuild that
+// table once with the wider range, keeping every stored vote.
+(function widenVoteRange() {
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='roadmap_votes'").get();
+  if (!row || !/BETWEEN 1 AND 30\b/.test(row.sql)) return;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.exec([
+      "CREATE TABLE roadmap_votes_v2 (",
+      " steam_id TEXT NOT NULL,",
+      " feature_id INTEGER NOT NULL,",
+      " created_at TEXT NOT NULL DEFAULT (datetime('now')),",
+      " PRIMARY KEY(steam_id, feature_id),",
+      " CHECK(feature_id BETWEEN 1 AND 99)",
+      ");",
+      "INSERT INTO roadmap_votes_v2 (steam_id, feature_id, created_at) SELECT steam_id, feature_id, created_at FROM roadmap_votes;",
+      "DROP TABLE roadmap_votes;",
+      "ALTER TABLE roadmap_votes_v2 RENAME TO roadmap_votes;",
+      "CREATE INDEX IF NOT EXISTS idx_roadmap_votes_feature ON roadmap_votes(feature_id);",
+    ].join("\n"));
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+})();
 
 function failure(code, message) {
   const error = new Error(message);
@@ -62,7 +94,7 @@ function voteSummary(steamId = null) {
     counts,
     myVotes,
     maxVotes: MAX_VOTES,
-    eligibleFeatureIds: VOTABLE_FEATURE_IDS,
+    eligibleFeatureIds: votable,
     requiresSteam: !validSteamId(steamId),
   };
 }
@@ -83,8 +115,8 @@ function setVote(steamId, featureId, selected) {
       // Only currently votable items consume ballot slots; keep older votes
       // in the database so community history is not rewritten.
       const count = db.prepare(
-        `SELECT COUNT(*) AS total FROM roadmap_votes WHERE steam_id = ? AND feature_id IN (${VOTABLE_FEATURE_IDS.map(() => "?").join(",")})`
-      ).get(steamId, ...VOTABLE_FEATURE_IDS).total;
+        `SELECT COUNT(*) AS total FROM roadmap_votes WHERE steam_id = ? AND feature_id IN (${votable.map(() => "?").join(",")})`
+      ).get(steamId, ...votable).total;
       if (count >= MAX_VOTES) {
         throw failure("VOTE_LIMIT", "You've used your three votes. Remove an existing vote to choose another idea.");
       }
@@ -161,7 +193,14 @@ function moderateSuggestion(id, decision, adminSteamId) {
   }
   return { id, status: decision };
 }
+// Tests exercise the ballot mechanics with a stand-in list of idea features.
+function setVotableForTest(ids) {
+  votable = Object.freeze(Array.isArray(ids) ? [...ids] : [...VOTABLE_FEATURE_IDS]);
+  eligible = new Set(votable);
+}
+
 module.exports = {
+  setVotableForTest,
   MAX_VOTES,
   VOTABLE_FEATURE_IDS,
   voteSummary,

@@ -3,69 +3,141 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore Hollow Valley memberships.">
+  <meta name="description" content="Support Hollow Valley and get monthly Valley Coins, premium skins and supporter perks.">
   <title>Memberships | Hollow Valley</title>
   <link rel="stylesheet" href="assets/styles.css?v=16">
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=4">
   <link rel="stylesheet" href="/assets/membership-rewards.css?v=4">
   <link rel="stylesheet" href="/assets/subscriber-progress.css?v=2">
+  <link rel="stylesheet" href="/assets/supporter-v2.css?v=1">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
 </head>
-<body>
+<body class="supporter-v2">
   <div class="app-shell">
     <div id="nav-slot"></div>
     <main>
-      <section class="page-header">
-        <p class="overline green">SUPPORTER</p>
-        <h1>Hollow Valley memberships</h1>
-        <p class="section-intro">Earn extra Valley Coins as you play. An eligible 100-coin reward earns you 200 with Valley Supporter, 300 with Guardian, or 500 with Legend.</p>
-        <p id="checkout-message" class="section-intro" role="status"></p>
+      <!-- Visitors see the hero; members see their membership panel instead. -->
+      <section class="sp-hero" id="supporter-hero">
+        <div class="sp-hero-copy">
+          <p class="overline green">SUPPORTER</p>
+          <h1>Keep the Valley running</h1>
+          <p class="section-intro">Hollow Valley is player funded. A membership pays for the server, mods and new features, and gives you monthly Valley Coins, premium skins and a supporter role in return. Nothing you buy here changes how strong your dinosaur is.</p>
+          <div class="sp-hero-actions">
+            <a class="sp-button sp-button-primary" href="#tier-grid">See tiers</a>
+            <a class="sp-button" href="#free-for-everyone">What's free for everyone</a>
+          </div>
+        </div>
       </section>
-      <section class="roster-section">
-        <section id="supporter-subscriber-progress" class="subscriber-progress" data-subscriber-progress hidden aria-label="Subscriber Bar" aria-busy="true"></section>
-        <div class="list-heading"><span>CHOOSE YOUR MEMBERSHIP</span><small>monthly tiers</small></div>
-        <fieldset id="membership-renewal-choice" class="membership-renewal-choice">
-          <legend>How would you like to pay?</legend>
-          <label><input type="radio" name="renewal-mode" value="one_month" checked> <strong>One month only</strong> — ends after your paid month.</label>
-          <label><input type="radio" name="renewal-mode" value="auto_renew"> <strong>Auto-renew monthly</strong> — charged each month until you cancel.</label>
-          <p class="section-intro">Both options include your tier's benefits for the paid month. One month only has no automatic renewal.</p>
-        </fieldset>
-        <div class="tier-grid" id="tier-grid"><p class="section-intro">Loading tiers…</p></div>
-        <p class="section-intro">Coin bonuses apply to eligible rewards. Marketplace sales, refunds, transfers and admin credits keep their original amounts.</p>
-        <p>DinoStorage is unlimited for all players. You don't need a membership to store your dinosaurs.</p>
-        <p><strong>Member skin vote:</strong> active subscribers get one equal vote in monthly premium skin polls. Higher tiers receive more skin choices, but every member gets the same voting power.</p>
-        <section class="membership-collection-preview" aria-labelledby="collection-preview-title">
-          <span class="membership-kicker">PREMIUM SKINS · COLLECTION PREVIEW</span>
-          <h2 id="collection-preview-title">A new look for your dinosaur</h2>
-          <p>We're preparing monthly skin choices: one for Supporter, two for Guardian and three for Legend. Once the collection opens, each skin you claim will stay in My Skins, even if your membership ends.</p>
-          <ul class="membership-palette-list">
-            <li><span class="membership-swatch ashfall" aria-hidden="true"></span><strong>Ashfall</strong><small>Charcoal, ash and burnt orange</small></li>
-            <li><span class="membership-swatch marsh" aria-hidden="true"></span><strong>Moonlit Marsh</strong><small>Deep blue, muted teal and pale highlights</small></li>
-            <li><span class="membership-swatch royalty" aria-hidden="true"></span><strong>Valley Royalty</strong><small>Dark plum, warm cream and gold</small></li>
-          </ul>
-          <p>These are colour concepts. Claims open after the skins have been checked in-game and released in <a href="/skins#premium-collection">Skin Studio</a>.</p>
-        </section>
-        <div class="list-heading"><span>ACCOUNT LINKS</span><small>membership identity</small></div>
-        <div id="supporter-account-status" class="summary-grid"></div>
+      <section id="supporter-subscriber-progress" class="subscriber-progress sp-hero-goal" data-subscriber-progress hidden aria-label="Subscriber Bar" aria-busy="true"></section>
+
+      <section class="sp-member-panel" id="supporter-member-panel" hidden aria-labelledby="sp-member-title">
+        <div class="sp-member-head">
+          <div>
+            <p class="overline green">YOUR MEMBERSHIP</p>
+            <h1 id="sp-member-title">Thanks for supporting the Valley</h1>
+          </div>
+          <a class="sp-button" href="#tier-grid">Change tier</a>
+        </div>
         <div class="list-heading supporter-membership-heading"><span>MEMBERSHIP STATUS</span><small>Stripe + rewards</small></div>
         <div id="supporter-status" class="summary-grid"></div>
-        <section id="daily-rewards" hidden></section>
-        <section id="membership-collection" hidden><h2>My Membership Collection Book</h2></section>
-        <section id="membership-rewards" class="membership-rewards" aria-label="My Membership rewards" aria-busy="true">
-          <div class="membership-empty"><strong>My Membership</strong><p>Loading your rewards…</p></div>
-        </section>
-        <p><a href="/supporter-wall.html">Supporter wall and showcase</a></p>
-        <p><a href="/valley-arcade.html">Play Valley Arcade</a> · Daily rewards and Arcade are open to every player.</p>
-        <p><a href="/subscriber-community.html">Subscriber suggestions and community updates →</a></p>
+      </section>
+
+      <p id="checkout-message" class="section-intro sp-message" role="status"></p>
+
+      <section class="roster-section sp-section" aria-labelledby="sp-tiers-title">
+        <div class="sp-section-head">
+          <h2 id="sp-tiers-title">Choose your membership</h2>
+          <fieldset id="membership-renewal-choice" class="membership-renewal-choice sp-toggle">
+            <legend class="sp-visually-hidden">How would you like to pay?</legend>
+            <label><input type="radio" name="renewal-mode" value="one_month" checked><span>One month only</span></label>
+            <label><input type="radio" name="renewal-mode" value="auto_renew"><span>Auto-renew monthly</span></label>
+          </fieldset>
+        </div>
+        <p class="section-intro sp-toggle-note">One month only ends after your paid month. Auto-renew charges you each month until you cancel. Both include every perk of your tier.</p>
+        <div class="tier-grid sp-tier-grid" id="tier-grid"><p class="section-intro">Loading tiers…</p></div>
+
+        <details class="sp-compare" id="sp-compare-wrap">
+          <summary>Compare every perk</summary>
+          <div class="sp-compare-scroll"><table class="sp-compare-table" id="tier-compare"><tbody><tr><td>Loading…</td></tr></tbody></table></div>
+          <p class="section-intro">Coin bonuses apply to eligible rewards. Marketplace sales, refunds, transfers and admin credits keep their original amounts.</p>
+        </details>
+      </section>
+
+      <section class="sp-section sp-free" id="free-for-everyone" aria-labelledby="sp-free-title">
+        <h2 id="sp-free-title">Free for every player</h2>
+        <p class="section-intro">A membership is a thank-you, not a power boost. Everyone on Hollow Valley gets these without paying.</p>
+        <ul class="sp-free-grid">
+          <li><strong>Unlimited DinoStorage</strong><span>Store as many dinosaurs as you like.</span></li>
+          <li><strong>2x growth</strong><span>The same growth speed for every player.</span></li>
+          <li><strong>Daily rewards</strong><span>Log in each day for Valley Coins.</span></li>
+          <li><strong>Valley Arcade</strong><span><a href="/arcade">Play for coins</a> any time.</span></li>
+        </ul>
+      </section>
+
+      <section class="membership-collection-preview sp-section sp-skins" aria-labelledby="collection-preview-title">
+        <span class="membership-kicker">PREMIUM SKINS · COLLECTION PREVIEW</span>
+        <h2 id="collection-preview-title">A new look for your dinosaur</h2>
+        <p>Each month, Supporters pick one premium skin, Guardians pick two and Legends pick three. Skins you claim stay in My Skins, even if your membership ends.</p>
+        <ul class="membership-palette-list sp-skin-grid">
+          <li><span class="membership-swatch ashfall" aria-hidden="true"></span><strong>Ashfall</strong><small>Charcoal, ash and burnt orange</small></li>
+          <li><span class="membership-swatch marsh" aria-hidden="true"></span><strong>Moonlit Marsh</strong><small>Deep blue, muted teal and pale highlights</small></li>
+          <li><span class="membership-swatch royalty" aria-hidden="true"></span><strong>Valley Royalty</strong><small>Dark plum, warm cream and gold</small></li>
+        </ul>
+        <p class="section-intro">These are colour concepts. In-game screenshots replace them once each skin is checked and released in <a href="/skins#premium-collection">Skin Studio</a>. <strong>Member skin vote:</strong> every member gets one equal vote in the monthly skin poll, whatever their tier.</p>
+      </section>
+
+      <section class="sp-section sp-wall" aria-labelledby="sp-wall-title">
+        <div class="sp-section-head">
+          <h2 id="sp-wall-title">The people keeping the Valley alive</h2>
+          <a class="sp-link" href="/supporter-wall.html">See the full supporter wall →</a>
+        </div>
+        <ul class="sp-wall-list" id="sp-wall-teaser"><li class="sp-wall-empty">Be the first name on the wall.</li></ul>
+      </section>
+
+      <section class="sp-section sp-faq" aria-labelledby="sp-faq-title">
+        <h2 id="sp-faq-title">Questions</h2>
+        <details><summary>Can I cancel any time?</summary><p>Yes. Turn off auto-renew from Your membership at the top of this page. Every perk, including coin bonuses, lasts until the end of the month you paid for.</p></details>
+        <details><summary>What do I keep when my membership ends?</summary><p>Premium skins you claimed stay in My Skins, and coins you earned stay in your wallet. The coin multiplier, discounts and supporter role stop at the end of your paid month.</p></details>
+        <details><summary>Can I change tier?</summary><p>Yes. Pick a new tier above. Stripe shows you the prorated adjustment before anything changes.</p></details>
+        <details><summary>Why do I need Steam linked?</summary><p>Coins and skins are delivered to your Steam account in game, so we need it to know who you are on the server.</p></details>
+        <details><summary>Do I need a membership for DinoStorage?</summary><p>No. DinoStorage is unlimited for all players.</p></details>
+      </section>
+
+      <section class="sp-section sp-tabs" id="sp-my-membership" aria-labelledby="sp-tabs-title">
+        <h2 id="sp-tabs-title">My membership</h2>
+        <div class="sp-tab-bar" role="tablist" aria-label="My membership">
+          <button type="button" role="tab" id="sp-tab-rewards" aria-controls="sp-panel-rewards" aria-selected="true">Rewards &amp; Collection Book</button>
+          <button type="button" role="tab" id="sp-tab-account" aria-controls="sp-panel-account" aria-selected="false" tabindex="-1">Account &amp; Discord role</button>
+          <button type="button" role="tab" id="sp-tab-community" aria-controls="sp-panel-community" aria-selected="false" tabindex="-1">Community</button>
+        </div>
+        <div class="sp-tab-panel" role="tabpanel" id="sp-panel-rewards" aria-labelledby="sp-tab-rewards">
+          <section id="daily-rewards" hidden></section>
+          <section id="membership-collection" hidden><h2>My Membership Collection Book</h2></section>
+          <section id="membership-rewards" class="membership-rewards" aria-label="My Membership rewards" aria-busy="true">
+            <div class="membership-empty"><strong>My Membership</strong><p>Loading your rewards…</p></div>
+          </section>
+        </div>
+        <div class="sp-tab-panel" role="tabpanel" id="sp-panel-account" aria-labelledby="sp-tab-account" hidden>
+          <div class="list-heading"><span>ACCOUNT LINKS</span><small>membership identity</small></div>
+          <div id="supporter-account-status" class="summary-grid"></div>
+        </div>
+        <div class="sp-tab-panel" role="tabpanel" id="sp-panel-community" aria-labelledby="sp-tab-community" hidden>
+          <ul class="sp-link-list">
+            <li><a href="/supporter-wall.html">Supporter wall and showcase</a></li>
+            <li><a href="/subscriber-community.html">Subscriber suggestions and community updates →</a></li>
+            <li><a href="/arcade">Play Valley Arcade</a> · Daily rewards and Arcade are open to every player.</li>
+          </ul>
+        </div>
       </section>
     </main>
     <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
   </div>
-  <script src="assets/common.js?v=2026111101"></script>
-  <script defer src="/assets/daily-rewards.js"></script>
+  <script src="assets/common.js?v=2026112001"></script>
+  <script defer src="/assets/daily-rewards.js?v=2026112001"></script>
   <script defer src="/assets/membership-collection.js"></script>
-  <script src="/assets/membership-rewards.js?v=6"></script>
-  <script src="assets/supporter.js?v=14"></script>
+  <script src="/assets/membership-rewards.js?v=7"></script>
+  <script src="assets/supporter.js?v=16"></script>
   <script src="assets/supporter-stripe-upgrade.js?v=1"></script>
   <script src="/assets/subscriber-progress.js?v=2"></script>
 </body>

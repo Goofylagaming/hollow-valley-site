@@ -10,12 +10,15 @@
   <link rel="stylesheet" href="/assets/prime-zone-reset.css?v=1">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=4">
   <link rel="stylesheet" href="assets/livemap-trail.css?v=3">
-  <link rel="stylesheet" href="assets/territory-map-overlay.css?v=5">
+  <link rel="stylesheet" href="assets/territory-map-overlay.css?v=6">
   <link rel="stylesheet" href="assets/livemap-precision.css?v=3">
   <link rel="stylesheet" href="assets/livemap-navigation.css?v=1">
   <link rel="stylesheet" href="assets/livemap-routes.css?v=1">
   <link rel="stylesheet" href="assets/livemap-wildlife.css?v=1">
   <link rel="stylesheet" href="assets/livemap-pins.css?v=1">
+  <link rel="stylesheet" href="assets/livemap-wanted.css?v=1">
+  <link rel="stylesheet" href="assets/livemap-loot.css?v=1">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
 </head>
 <body>
   <div class="app-shell">
@@ -65,10 +68,13 @@
                   <svg class="map-layer" id="tracker-roads" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
                   <svg class="map-layer map-shapes" id="territory-war-shapes" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
                   <div class="map-layer" id="tracker-pois"></div>
+                  <div class="map-layer" id="tracker-discoveries"></div>
                   <div class="map-layer" id="tracker-wildlife"></div>
                   <div class="map-layer" id="tracker-labels"></div>
                   <svg class="map-layer" id="tracker-trails" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
                   <div class="map-layer" id="tracker-markers"></div>
+                  <div class="map-layer" id="tracker-wanted" aria-label="Wanted players, rough regions"></div>
+                  <div class="map-layer" id="tracker-loot" aria-label="Loot drops"></div>
                   <div class="map-layer" id="tracker-target-pins"></div>
                   <div class="map-layer" id="map-navigation-layer" aria-hidden="true"></div>
                 </div>
@@ -78,8 +84,20 @@
             <p class="map-status" id="tracker-status">Checking live connection&hellip;</p>
           </div>
           <aside class="map-layers-panel">
+            <section id="discovery-controls" hidden>
+              <h3>My discoveries</h3>
+              <label><input type="checkbox" id="discovery-mode"> Show discovered locations only</label>
+              <label><input type="checkbox" id="discovery-optin" disabled> Record future discoveries</label>
+              <button type="button" id="discovery-save" disabled>Save preference</button>
+              <button type="button" id="discovery-refresh">Refresh discoveries</button>
+              <button type="button" id="discovery-delete" disabled>Clear progress and stop recording</button>
+              <p id="discovery-status" role="status" aria-live="polite">Loading discoveries…</p>
+              <ul id="discovery-regions" aria-label="Region discovery progress"></ul>
+            </section>
             <p class="overline green">MAP LAYERS</p>
             <label class="layer-toggle"><input type="checkbox" id="layer-players" checked><span class="layer-swatch player"></span>Player tracking</label>
+            <label class="layer-toggle" id="wanted-layer-row" hidden><input type="checkbox" id="layer-wanted" checked><span class="layer-swatch wanted"></span>Wanted players (rough region)</label>
+            <label class="layer-toggle" id="loot-layer-row" hidden><input type="checkbox" id="layer-loot" checked><span class="layer-swatch loot"></span>Loot drops</label>
             <label class="layer-toggle"><input type="checkbox" id="layer-trails" checked><span class="layer-swatch trail"></span>My dino trail</label>
             <div class="trail-tools" id="trail-tools">
               <div class="trail-tools-head"><span>FOOTSTEP HISTORY</span><button type="button" id="trail-clear">CLEAR</button></div>
@@ -140,15 +158,20 @@
     </main>
     <footer><span>&copy; 2026 Hollow Valley</span><span>ISLE SERVER</span><a href="/">Back to top ↑</a></footer>
   </div>
-  <script src="assets/common.js?v=2026111101"></script>
-  <script src="assets/livemap.js?v=18"></script>
-  <script src="assets/territory-map-overlay.js?v=5"></script>
+  <script src="assets/common.js?v=2026112001"></script>
+  <script src="assets/live-map-observation.js?v=1"></script>
+  <script src="assets/livemap.js?v=21"></script>
+  <script src="assets/territory-map-overlay.js?v=8"></script>
   <script src="assets/livemap-precision.js?v=1"></script>
   <script src="assets/livemap-navigation.js?v=1"></script>
   <script src="assets/livemap-pins.js?v=1"></script>
   <script src="assets/livemap-heatmap.js?v=1"></script>
   <script src="assets/livemap-prime-summary.js?v=2"></script>
   <script src="assets/livemap-trail.js?v=2"></script>
+  <script src="assets/livemap-discovery.js?v=4"></script>
+  <link rel="stylesheet" href="/assets/livemap-discovery.css?v=1">
+  <script src="assets/livemap-wanted.js?v=1"></script>
+  <script src="assets/livemap-loot.js?v=1"></script>
   <script src="assets/prime-zone-reset.js?v=1"></script>
 </body>
 </html>

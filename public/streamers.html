@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Hollow Valley streamers: who is live on the server now, and how to join the streamer program.">
+  <title>Streamers | Hollow Valley</title>
+  <link rel="stylesheet" href="/assets/styles.css?v=38">
+  <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="nav-slot"></div>
+    <main>
+      <section class="page-header">
+        <p class="overline green">STREAMER PROGRAM</p>
+        <h1>Live in the Valley.</h1>
+        <p class="section-intro" id="streamers-intro">Hollow Valley streamers playing on the server right now.</p>
+      </section>
+      <section class="roster-section">
+        <div class="panel"><h3>Live now</h3><div id="streamers-live"><p class="section-intro">Checking…</p></div></div>
+      </section>
+      <section class="roster-section" id="viewers-panel" hidden>
+        <div class="panel">
+          <h3>Watch streams, earn Valley Coin</h3>
+          <p class="section-intro" id="viewers-rules"></p>
+          <p id="viewers-status"></p>
+          <p><a class="small-button" id="viewers-link" href="/api/viewer-rewards/link">Link Twitch</a>
+            <button type="button" class="small-button" id="viewers-unlink" hidden>Unlink Twitch</button></p>
+        </div>
+      </section>
+      <section class="roster-section" id="streamers-join" hidden>
+        <div class="panel">
+          <h3>Stream Hollow Valley, earn Valley Coin</h3>
+          <p class="section-intro" id="streamers-rules"></p>
+          <p id="streamers-mine"></p>
+          <form id="streamers-form">
+            <label>Your Twitch channel <input name="twitchLogin" maxlength="60" required placeholder="twitch.tv/yourname"></label>
+            <button type="submit" class="small-button">Save</button>
+          </form>
+          <p id="streamers-msg" aria-live="polite"></p>
+        </div>
+      </section>
+    </main>
+    <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
+  </div>
+  <script src="/assets/common.js?v=2026112001"></script>
+  <script src="/assets/streamers.js?v=1"></script>
+  <script src="/assets/viewer-rewards.js?v=1"></script>
+</body>
+</html>

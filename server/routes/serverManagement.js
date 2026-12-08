@@ -27,8 +27,9 @@ function requireAgent(req, res, next) {
   next();
 }
 function sameOriginOwnerWrite(req, res, next) {
+  const expected = req.path === "/console" ? "console-v1" : "enable-start-v1";
   if (!req.is("application/json")
-      || req.get("x-hv-owner-action") !== "enable-start-v1") {
+      || req.get("x-hv-owner-action") !== expected) {
     return res.status(403).json({ error: "Invalid management request headers." });
   }
   try {
@@ -58,6 +59,25 @@ ownerRouter.post("/jobs", sameOriginOwnerWrite, (req, res) => {
     res.status(202).json({ job });
   } catch (e) { rejectError(res, e); }
 });
+ownerRouter.post("/console", sameOriginOwnerWrite, (req, res) => {
+  try {
+    const job = management.queueConsoleAction({
+      action: req.body?.action,
+      params: req.body?.params,
+      confirmation: req.body?.confirmation,
+      ownerSteamId: req.user?.steam_id,
+    });
+    // Owner actions go in the same staff action log as staff actions (#37).
+    require("../services/consoleAccess").audit({ steamId: req.user?.steam_id, role: "owner" }, "console_" + job.action,
+      { target: job.params?.steamId || job.params?.anchorSteamId || null, detail: job.params });
+    res.status(202).json({ job });
+  } catch (e) { rejectError(res, e); }
+});
+ownerRouter.get("/jobs/:id", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try { res.json({ job: management.getJob(req.params.id) }); }
+  catch (e) { rejectError(res, e); }
+});
 
 agentRouter.use(requireAgent);
 
@@ -68,6 +88,10 @@ agentRouter.post("/status", (req, res) => {
       return res.status(413).json({ error: "Status payload too large." });
     }
     management.receiveHeartbeat(req.body);
+    // Independent public worker observation only; never leases a management job.
+    // Failure cannot interrupt the owner's existing heartbeat/control channel.
+    try { require('../services/bridgeWorkerHealth').captureManagementObservation(req.body); }
+    catch { console.warn('[component-status] worker observation could not be saved'); }
     res.json({ ok: true, at: new Date().toISOString() });
   } catch (e) { rejectError(res, e); }
 });
@@ -76,6 +100,25 @@ agentRouter.post("/status", (req, res) => {
 agentRouter.get("/probe", (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.json({ ok: true, writesEnabled: management.writesEnabled() });
+});
+
+// New "!" chat lines the agent read from the game log (agent v0.8+).
+agentRouter.post("/staff-chat", (req, res) => {
+  try {
+    if (JSON.stringify(req.body || {}).length > 40_000) {
+      return res.status(413).json({ error: "Chat payload too large." });
+    }
+    const staffCommands = require("../services/staffGameCommands");
+    const serverStatus = require("../services/serverStatus");
+    const result = staffCommands.receiveChat(req.body?.lines, {
+      queue: (action, params, actor) => {
+        try { management.queueStaffJob(action, params, actor); }
+        catch (e) { console.warn("[staff-game-commands] job not queued:", action, e?.message); }
+      },
+      getOnline: () => serverStatus.getState().players,
+    });
+    res.json({ ok: true, ...result });
+  } catch (e) { rejectError(res, e); }
 });
 
 agentRouter.get("/next", (_req, res) => {

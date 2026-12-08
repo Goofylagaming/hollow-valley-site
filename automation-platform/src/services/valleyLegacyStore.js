@@ -35,13 +35,22 @@ function species(value) {
 }
 
 // Additive, transactional schema. Does not alter existing game/economy tables.
-function createLegacyStore(db, { now = Date.now } = {}) {
+// Automatic hatch detection (#8): a website nest request that the host accepted,
+// followed by the requester's new hatchling of the same species spawning near
+// the living parent, links the lineage without staff review.
+const AUTO_HATCH_WINDOW_MS = 60 * 60000;
+const AUTO_HATCH_MAX_GROWTH = 0.1;
+const AUTO_HATCH_MAX_UNITS = 15000; // 150 m in game units (cm)
+const AUTO_HATCH_PARENT_FRESH_MS = 15 * 60000;
+
+function createLegacyStore(db, { now = Date.now, autoHatch = () => process.env.VALLEY_LEGACY_AUTO_HATCH_ENABLED === '1' } = {}) {
   db.exec(`BEGIN IMMEDIATE;
     CREATE TABLE IF NOT EXISTS vl_seasons (id TEXT PRIMARY KEY, name TEXT NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER);
     CREATE UNIQUE INDEX IF NOT EXISTS vl_one_season ON vl_seasons((1)) WHERE ended_at IS NULL;
     CREATE TABLE IF NOT EXISTS vl_lives (id TEXT PRIMARY KEY, steam_id TEXT NOT NULL, name TEXT NOT NULL, species TEXT NOT NULL, started_at INTEGER NOT NULL, last_at INTEGER NOT NULL, ended_at INTEGER, growth REAL, location TEXT, mutations TEXT NOT NULL DEFAULT '[]', generation INTEGER NOT NULL DEFAULT 1);
     CREATE UNIQUE INDEX IF NOT EXISTS vl_one_life ON vl_lives(steam_id) WHERE ended_at IS NULL;
     CREATE INDEX IF NOT EXISTS vl_lives_player ON vl_lives(steam_id, started_at);
+    CREATE TABLE IF NOT EXISTS vl_life_closures(life_id TEXT PRIMARY KEY,reason TEXT NOT NULL,at INTEGER NOT NULL,event_id TEXT);
     CREATE TABLE IF NOT EXISTS vl_mastery (steam_id TEXT NOT NULL, species TEXT NOT NULL, seconds INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(steam_id,species));
     CREATE TABLE IF NOT EXISTS vl_records (scope TEXT NOT NULL, metric TEXT NOT NULL, subject TEXT NOT NULL, name TEXT NOT NULL, value REAL NOT NULL, achieved_at INTEGER NOT NULL, PRIMARY KEY(scope,metric,subject));
     CREATE TABLE IF NOT EXISTS vl_events (id TEXT PRIMARY KEY, payload TEXT NOT NULL, occurred_at INTEGER NOT NULL);
@@ -52,7 +61,30 @@ function createLegacyStore(db, { now = Date.now } = {}) {
     CREATE TABLE IF NOT EXISTS vl_nests (id TEXT PRIMARY KEY, host TEXT NOT NULL, parent TEXT NOT NULL, species TEXT NOT NULL, name TEXT NOT NULL, eggs INTEGER NOT NULL CHECK(eggs BETWEEN 1 AND 12), remaining INTEGER NOT NULL CHECK(remaining>=0), status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS vl_requests (id TEXT PRIMARY KEY, nest TEXT NOT NULL, player TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, UNIQUE(nest,player));
     CREATE TABLE IF NOT EXISTS vl_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS vl_request_decisions (request_id TEXT PRIMARY KEY, decided_at INTEGER NOT NULL, hatched_life TEXT UNIQUE);
     COMMIT;`);
+  const journeys = require('./journeyStore').createJourneyStore(db,{now,describeLife:(steamId,lifeId)=>{
+    const row=db.prepare(`SELECT id,species,started_at,last_at,ended_at FROM vl_lives WHERE steam_id=? AND id=?`).get(steamId,lifeId);
+    if(!row)return null;
+    const closure=db.prepare('SELECT reason,at FROM vl_life_closures WHERE life_id=?').get(lifeId);
+    // Only events bracketed by connected, retained samples are attributed to
+    // this observation segment. Gaps and deleted/expired points cannot qualify.
+    const cutoff=now()-30*86400000;
+    const combat=db.prepare(`WITH samples AS MATERIALIZED (
+      SELECT at,break_before,LAG(at) OVER (ORDER BY at) AS previous_at
+      FROM journey_points WHERE steam_id=? AND life_id=? AND at>=?
+    ) SELECT occurred_at AS at FROM vl_events
+      WHERE json_extract(payload,'$.steamId')=? AND json_extract(payload,'$.type')='combat_kill'
+      AND occurred_at>=? AND occurred_at<=?
+      AND EXISTS(SELECT 1 FROM samples WHERE break_before=0 AND previous_at<occurred_at AND at>=occurred_at)
+      ORDER BY occurred_at DESC,id DESC LIMIT 21`).all(steamId,lifeId,cutoff,steamId,Math.max(row.started_at,cutoff),row.last_at);
+    return {id:row.id,species:row.species,firstObservedAt:row.started_at,lastObservedAt:row.last_at,
+      endedAt:row.ended_at,closureReason:closure?.reason||null,
+      combatEvents:combat.slice(0,20).map(event=>({type:'combat_kill',at:event.at})),combatEventsLimited:combat.length>20};
+  }});
+  const discoveries = require('./discoveryVisitStore').createDiscoveryVisitStore(db,{now});
+  const discoveryCatalogs = require('./discoveryCatalog').createDiscoveryCatalogStore(db);
+  const challenges = require('./dynamicChallengeStore').createDynamicChallengeStore(db,{now});
   const initial = now();
   db.prepare("INSERT OR IGNORE INTO vl_state VALUES ('started', ?)").run(
     String(initial),
@@ -136,7 +168,7 @@ function createLegacyStore(db, { now = Date.now } = {}) {
           ?.value || 0,
       );
       if (at <= previous) return { duplicate: true };
-      const seen = new Set();
+      const seen = new Set(), newLives = [];
       for (const p of players) {
         if (!/^\d{17}$/.test(String(p.steamId)) || seen.has(p.steamId))
           continue;
@@ -153,7 +185,7 @@ function createLegacyStore(db, { now = Date.now } = {}) {
         const loc =
           p.location &&
           [p.location.x, p.location.y].every(
-            (v) => v != null && Number.isFinite(Number(v)),
+            (v) => ['number','string'].includes(typeof v) && String(v).trim()!=='' && Number.isFinite(Number(v)),
           )
             ? { x: Number(p.location.x), y: Number(p.location.y) }
             : null;
@@ -168,12 +200,15 @@ function createLegacyStore(db, { now = Date.now } = {}) {
               old.growth != null &&
               growth < old.growth - 0.05))
         ) {
+          const reason=old.species!==sp?'species_changed':at-old.last_at>900000?'observation_gap':'growth_reset';
+          db.prepare('INSERT OR IGNORE INTO vl_life_closures VALUES (?,?,?,NULL)').run(old.id,reason,old.last_at);
           db.prepare("UPDATE vl_lives SET ended_at=last_at WHERE id=?").run(
             old.id,
           );
           old = null;
         }
         const id = old?.id || randomUUID();
+        if (!old) newLives.push(id);
         if (!old)
           db.prepare(
             "INSERT INTO vl_lives(id,steam_id,name,species,started_at,last_at,growth,location,mutations) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -242,6 +277,14 @@ function createLegacyStore(db, { now = Date.now } = {}) {
           );
         }
       }
+      journeys.prune();
+      discoveries.prune();
+      const discoveryVersion=process.env.POI_DISCOVERY_CATALOG_VERSION;
+      const discoveryActive=process.env.POI_DISCOVERY_ENABLED==='1' && discoveryVersion && discoveryCatalogs.get(discoveryVersion);
+      for(const row of db.prepare('SELECT id,steam_id,location FROM vl_lives WHERE last_at=? AND ended_at IS NULL').all(at)) {
+        journeys.record({steamId:row.steam_id,lifeId:row.id,at,location:JSON.parse(row.location||'null')});
+        if(discoveryActive) discoveries.observe({steamId:row.steam_id,version:discoveryVersion,lifeId:row.id,at,location:JSON.parse(row.location||'null')});
+      }
       // Record growth evidence only from accepted samples within the same observed
       // life. No historical first-growth inference or cross-life accumulation.
       for (const p of players) {
@@ -260,12 +303,16 @@ function createLegacyStore(db, { now = Date.now } = {}) {
           "SELECT id,steam_id,last_at FROM vl_lives WHERE ended_at IS NULL",
         )
         .all()) {
-        if (!seen.has(row.steam_id))
+        if (!seen.has(row.steam_id)) {
+          db.prepare('INSERT OR IGNORE INTO vl_life_closures VALUES (?,?,?,NULL)').run(row.id,'not_observed',row.last_at);
           db.prepare("UPDATE vl_lives SET ended_at=? WHERE id=?").run(
             row.last_at,
             row.id,
           );
+        }
       }
+      if (newLives.length && autoHatch()) for (const lifeId of newLives) detectHatch(lifeId, at);
+      challenges.observe(db.prepare('SELECT id,steam_id,species,growth,location FROM vl_lives WHERE last_at=? AND ended_at IS NULL').all(at).map(row=>({...row,location:JSON.parse(row.location||'null')})),at);
       db.prepare(
         "INSERT INTO vl_state VALUES ('snapshot',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
       ).run(String(at));
@@ -321,12 +368,17 @@ function createLegacyStore(db, { now = Date.now } = {}) {
         e.at,
       );
       if (e.type === "combat_death") {
+        challenges.reconcileDeath(e);
         const row = current(e.steamId);
-        if (row && row.started_at <= e.at)
+        // An older death must not close a life with newer alive observations.
+        // Keep unmatched events for later review, without inventing a life link.
+        if (row && row.started_at <= e.at && row.last_at <= e.at && e.at-row.last_at<=120000) {
+          db.prepare('INSERT OR IGNORE INTO vl_life_closures VALUES (?,?,?,?)').run(row.id,'combat_death',e.at,e.id);
           db.prepare("UPDATE vl_lives SET ended_at=? WHERE id=?").run(
             e.at,
             row.id,
           );
+        }
       }
       if (e.type.startsWith("combat_")) {
         // Recompute in event-time order so delayed deaths cannot inflate streaks.
@@ -427,7 +479,7 @@ function createLegacyStore(db, { now = Date.now } = {}) {
         gameplayCoins: "playtime and event reward ledger",
         territoryCaptures: "verified capture participants; durable result reconciliation",
         groupBattles: "pending",
-        hatches: "admin-verified evidence required",
+        hatches: autoHatch() ? "accepted website nest request plus hatchling spawn near the parent, or admin-verified evidence" : "admin-verified evidence required",
       },
     };
   }
@@ -441,6 +493,7 @@ function createLegacyStore(db, { now = Date.now } = {}) {
       .all(id)
       .map((row) => ({
         ...row,
+        closure: db.prepare('SELECT reason,at,event_id AS eventId FROM vl_life_closures WHERE life_id=?').get(row.id)||null,
         parents: db
           .prepare(
             "SELECT l.id,l.name,l.species FROM vl_parents p JOIN vl_lives l ON l.id=p.parent WHERE p.child=?",
@@ -581,8 +634,54 @@ function createLegacyStore(db, { now = Date.now } = {}) {
         input.action === "accept" ? "accepted" : "rejected",
         r.id,
       );
+      if (input.action === "accept")
+        db.prepare("INSERT OR IGNORE INTO vl_request_decisions(request_id,decided_at) VALUES (?,?)").run(r.id, now());
       return { ok: true };
     });
+  }
+  function detectHatch(lifeId, at) {
+    const child = life(lifeId);
+    if (!child || child.growth == null || child.growth > AUTO_HATCH_MAX_GROWTH) return null;
+    const spot = JSON.parse(child.location || "null");
+    if (!spot) return null;
+    const candidates = db.prepare(`SELECT r.id request_id,n.id nest_id,n.parent,d.decided_at FROM vl_requests r
+      JOIN vl_nests n ON n.id=r.nest JOIN vl_request_decisions d ON d.request_id=r.id
+      WHERE r.player=? AND r.status='accepted' AND n.species=? AND d.hatched_life IS NULL AND d.decided_at<=? AND d.decided_at>=?
+      ORDER BY d.decided_at DESC`).all(child.steam_id, child.species, at, at - AUTO_HATCH_WINDOW_MS);
+    for (const c of candidates) {
+      const parent = life(c.parent);
+      if (!parent || parent.started_at >= child.started_at || at - parent.last_at > AUTO_HATCH_PARENT_FRESH_MS) continue;
+      const where = JSON.parse(parent.location || "null");
+      if (!where || Math.hypot(where.x - spot.x, where.y - spot.y) > AUTO_HATCH_MAX_UNITS) continue;
+      const result = linkHatch(child, [parent], `auto:nest:${c.nest_id}:request:${c.request_id}`);
+      if (!result.accepted) return null;
+      db.prepare("UPDATE vl_request_decisions SET hatched_life=? WHERE request_id=?").run(child.id, c.request_id);
+      db.prepare("UPDATE vl_requests SET status='hatched' WHERE id=?").run(c.request_id);
+      return { child: child.id, parent: parent.id, nest: c.nest_id };
+    }
+    return null;
+  }
+  function linkHatch(child, parents, evidence) {
+    const existing = db.prepare("SELECT parent FROM vl_parents WHERE child=?").all(child.id).map((r) => r.parent).sort();
+    const requested = parents.map((p) => p.id).sort();
+    if (existing.length) {
+      if (JSON.stringify(existing) !== JSON.stringify(requested)) fail("Lineage is immutable", 409);
+      return { duplicate: true };
+    }
+    // Do not retroactively change descendants when verifying an old generation.
+    if (db.prepare("SELECT child FROM vl_parents WHERE parent=?").get(child.id))
+      fail("Verify ancestors before their descendants", 409);
+    for (const p of parents) {
+      db.prepare("INSERT INTO vl_parents VALUES (?,?)").run(child.id, p.id);
+      record("offspring", p.id, p.name, 1, now(), true);
+    }
+    db.prepare("UPDATE vl_lives SET generation=? WHERE id=?").run(1 + Math.max(...parents.map((p) => p.generation)), child.id);
+    db.prepare("INSERT INTO vl_events VALUES (?,?,?)").run(
+      `hatch:${child.id}`,
+      JSON.stringify({ type: "hatch", child: child.id, parents: requested, evidence }),
+      now(),
+    );
+    return { accepted: true };
   }
   function hatch(input) {
     const child = life(input.child);
@@ -602,46 +701,13 @@ function createLegacyStore(db, { now = Date.now } = {}) {
       fail("Parents must be earlier dinosaurs of the same species");
     if (!text(input.evidence, 300))
       fail("Hatch evidence reference is required");
-    return tx(() => {
-      const existing = db
-        .prepare("SELECT parent FROM vl_parents WHERE child=?")
-        .all(child.id)
-        .map((r) => r.parent)
-        .sort();
-      const requested = parents.map((p) => p.id).sort();
-      if (existing.length) {
-        if (JSON.stringify(existing) !== JSON.stringify(requested))
-          fail("Lineage is immutable", 409);
-        return { duplicate: true };
-      }
-      // Do not retroactively change descendants when verifying an old generation.
-      if (
-        db.prepare("SELECT child FROM vl_parents WHERE parent=?").get(child.id)
-      )
-        fail("Verify ancestors before their descendants", 409);
-      for (const p of parents) {
-        db.prepare("INSERT INTO vl_parents VALUES (?,?)").run(child.id, p.id);
-        record("offspring", p.id, p.name, 1, now(), true);
-      }
-      db.prepare("UPDATE vl_lives SET generation=? WHERE id=?").run(
-        1 + Math.max(...parents.map((p) => p.generation)),
-        child.id,
-      );
-      db.prepare("INSERT INTO vl_events VALUES (?,?,?)").run(
-        `hatch:${child.id}`,
-        JSON.stringify({
-          type: "hatch",
-          child: child.id,
-          parents: requested,
-          evidence: text(input.evidence, 300),
-        }),
-        now(),
-      );
-      return { accepted: true };
-    });
+    return tx(() => linkHatch(child, parents, text(input.evidence, 300)));
   }
   return {
     snapshot,
+    journeys,
+    discoveries,
+    challenges,
     ingest,
     rotate,
     overview,

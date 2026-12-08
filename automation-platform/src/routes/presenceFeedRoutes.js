@@ -32,4 +32,16 @@ router.post('/snapshot', async (req, res) => {
   }
 });
 
+router.post('/server-fps', (req, res) => {
+  try {
+    const result = require('../services/serverFpsService').getDefaultStore().record(req.body || {});
+    return res.status(result.stored ? 201 : 200).json(result);
+  } catch (error) {
+    return res.status(error.status === 400 ? 400 : 500).json({
+      error: error.status === 400 ? error.message : 'Server FPS sample could not be stored.',
+      code: error.code || 'SERVER_FPS_FAILED',
+    });
+  }
+});
+
 module.exports = router;

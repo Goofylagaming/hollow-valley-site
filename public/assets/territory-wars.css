@@ -1,3 +1,7 @@
+.tw-holdings { display: grid; gap: 8px; margin-top: 12px; }
+.tw-holding { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.03); }
+.tw-holding strong { font-size: 15px; }
+.tw-holding small { color: #aa9b86; }
 .tw-shell {
   display: grid;
   gap: 16px;
@@ -21,7 +25,7 @@
   color: #9cb5ab;
   text-decoration: none;
   background: rgba(8, 21, 17, .55);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: .02em;
 }
@@ -67,7 +71,7 @@
 
 .tw-card-head h3,
 .tw-card-body h3 {
-  font-size: 12px;
+  font-size: 13.5px;
 }
 
 .tw-card-body {
@@ -76,7 +80,7 @@
 
 .tw-kicker {
   color: #39dda0;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .13em;
   text-transform: uppercase;
@@ -84,7 +88,7 @@
 
 .tw-muted {
   color: #789087;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -97,7 +101,7 @@
   border-radius: 999px;
   color: #a9bdb5;
   background: rgba(255,255,255,.025);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: .06em;
@@ -161,14 +165,14 @@
 
 .tw-faction span {
   color: #789087;
-  font-size: 9px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: .08em;
 }
 
 .tw-versus {
   color: #526a61;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 900;
 }
 
@@ -182,7 +186,7 @@
   justify-content: space-between;
   gap: 10px;
   color: #9cb1a9;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -227,7 +231,7 @@
   display: block;
   margin-bottom: 4px;
   color: #657e74;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -236,7 +240,7 @@
 .tw-meta b,
 .tw-stat b {
   color: #dcebe5;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .tw-actions {
@@ -254,7 +258,7 @@
   background: rgba(9, 29, 22, .9);
   color: #c5d8d0;
   font: inherit;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -291,7 +295,7 @@
   border-radius: 8px;
   color: #789087;
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -314,13 +318,13 @@
 .tw-list-row strong {
   display: block;
   color: #dcebe5;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .tw-list-row span,
 .tw-list-row time {
   color: #70877e;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .tw-rank {
@@ -345,7 +349,7 @@
 
 .tw-field label {
   color: #758e84;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -362,7 +366,7 @@
   color: #dcebe5;
   padding: 0 10px;
   font: inherit;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .tw-admin-layout {
@@ -387,7 +391,7 @@
   border-left: 2px solid rgba(57, 221, 160, .45);
   background: rgba(57, 221, 160, .04);
   color: #81988f;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -395,7 +399,7 @@
   min-height: 18px;
   margin-top: 8px;
   color: #86a097;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .tw-inline-message.error {
@@ -422,7 +426,7 @@
 .tw-groups-promo p {
   margin: 0;
   color: #81988f;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -454,7 +458,7 @@
 .tw-event-entry-heading strong {
   display: block;
   color: #e7f4ef;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .tw-group-title-row span:not(.tw-status),
@@ -462,7 +466,7 @@
   display: block;
   margin-top: 3px;
   color: #71877f;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .tw-lineup-heading h3 {
@@ -524,19 +528,19 @@
 .tw-lineup-info strong {
   display: block;
   color: #dcebe5;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .tw-lineup-info > span {
   display: block;
   margin-top: 3px;
   color: #71877f;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .tw-lineup-badge {
   color: #60776e;
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: .06em;
 }
 

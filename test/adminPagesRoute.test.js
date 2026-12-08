@@ -20,6 +20,8 @@ test("all admin HTML routes are protected before static file serving", async (t)
   for (const path of [
     "/admin",
     "/admin.html",
+    "/adminlive",
+    "/adminlive.html",
     "/adminoperations",
     "/adminoperations.html",
     "/admincomms",

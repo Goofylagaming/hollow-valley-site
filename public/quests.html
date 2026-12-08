@@ -8,6 +8,9 @@
   <link rel="stylesheet" href="/assets/styles.css?v=20">
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=4">
+  <link rel="stylesheet" href="/assets/dynamic-challenges.css?v=1">
+  <link rel="stylesheet" href="/assets/season-track.css?v=1">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
 </head>
 <body>
   <div class="app-shell">
@@ -17,7 +20,7 @@
         <div>
           <p class="overline green">QUEST BOARD</p>
           <h1>Valley challenges.</h1>
-          <p class="section-intro">Complete daily and weekly objectives simply by playing on Hollow Valley. Progress is verified automatically from server activity and rewards apply without manual claiming.</p>
+          <p class="section-intro">Complete quests by playing on Hollow Valley. Existing quest rewards apply automatically from verified server activity. Optional challenges below have separate participation and reward details.</p>
         </div>
         <div class="quest-header-mark" aria-hidden="true">
           <span>HV</span>
@@ -66,9 +69,29 @@
             <p class="section-intro quest-section-intro">Verified server activity completes these automatically. No manual claiming.</p>
           </div>
 
+          <div id="quest-streak" class="quest-board-note" hidden></div>
+
           <div class="quest-list" id="quest-list">
             <p class="section-intro">Loading quests…</p>
           </div>
+
+          <section id="quest-messages-staff" class="quest-board-note" hidden>
+            <div>
+              <strong>Private in-game messages (staff)</strong>
+              <p>Quest messages are sent by the game mod straight to one player's chat box or screen, never by RCON. Tests go only to your own account, and you must be in-game.</p>
+              <p id="quest-messages-state">Loading…</p>
+              <div class="form-row">
+                <select id="quest-messages-style" aria-label="Message style">
+                  <option value="auto">Chat line, else notification</option>
+                  <option value="chat">Chat line only</option>
+                  <option value="notify">Notification only</option>
+                </select>
+                <button class="small-button" id="quest-messages-test" type="button">Send me a test</button>
+                <button class="small-button" id="quest-messages-probe" type="button">Probe game functions</button>
+              </div>
+              <p id="quest-messages-result" aria-live="polite"></p>
+            </div>
+          </section>
 
           <div class="quest-board-note">
             <span class="quest-note-dot"></span>
@@ -79,10 +102,63 @@
           </div>
         </div>
       </section>
+      <section id="dynamic-challenges" hidden aria-labelledby="dynamic-heading">
+        <p class="overline green">OPTIONAL CHALLENGES</p>
+        <h2 id="dynamic-heading">Your daily and weekly goals</h2>
+        <p>Track new gameplay observations after you join. Survival uses connected observations; gaps and life changes break continuity, and late death reports can correct progress. This rotation has no coin rewards or streak bonuses. Missing a day creates no debt.</p>
+        <p id="dynamic-preview"></p>
+        <p id="dynamic-status" role="status" aria-live="polite">Loading challenge progress…</p>
+        <button id="dynamic-refresh" type="button" class="small-button">Refresh challenges</button>
+        <div id="dynamic-details" hidden>
+          <p id="dynamic-participation"></p>
+          <div id="dynamic-list"></div>
+          <button id="dynamic-choice" type="button" class="small-button">Review participation</button>
+          <div id="dynamic-location" hidden>
+            <p id="dynamic-location-status"></p>
+            <button id="dynamic-location-choice" type="button" class="small-button">Review location tracking</button>
+          </div>
+        </div>
+        <div id="dynamic-review" hidden>
+          <h3>Review your participation choice</h3>
+          <p id="dynamic-review-text"></p>
+          <button id="dynamic-confirm" type="button" class="small-button">Confirm participation choice</button>
+          <button id="dynamic-cancel" type="button" class="small-button">Cancel review</button>
+        </div>
+      </section>
+      <section id="season-track" hidden aria-labelledby="season-heading">
+        <p class="overline green">FREE SEASON TRACK</p>
+        <h2 id="season-heading">Your season in the Valley</h2>
+        <p>Join a season for free and follow your progress through its milestones. Only activity with a supported source time counts; unknown history is excluded. Joining does not issue coins or cosmetic rewards. Your permanent levels and existing quest rewards continue separately.</p>
+        <p id="season-status" role="status" aria-live="polite">Loading seasons…</p>
+        <p id="season-preview"></p>
+        <button id="season-refresh" type="button" class="small-button">Refresh season progress</button>
+        <div id="season-catalog"></div>
+        <button id="season-more" type="button" class="small-button" hidden>More seasons</button>
+        <div id="season-details" hidden>
+          <h3 id="season-title"></h3>
+          <p id="season-dates"></p>
+          <p id="season-retention"></p>
+          <p id="season-achievement-rules" hidden></p>
+          <p id="season-participation"></p>
+          <p id="season-points"></p>
+          <p id="season-evidence"></p>
+          <div id="season-tiers"></div>
+          <button id="season-sync" type="button" class="small-button">Update saved progress</button>
+          <button id="season-choice" type="button" class="small-button">Review joining</button>
+        </div>
+        <div id="season-review" hidden>
+          <h3>Review your season choice</h3>
+          <p id="season-review-text"></p>
+          <button id="season-confirm" type="button" class="small-button">Confirm season choice</button>
+          <button id="season-cancel" type="button" class="small-button">Cancel season review</button>
+        </div>
+      </section>
     </main>
     <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
   </div>
-  <script src="/assets/common.js?v=2026111101"></script>
-  <script src="/assets/quests.js?v=8"></script>
+  <script src="/assets/common.js?v=2026112001"></script>
+  <script src="/assets/quests.js?v=10"></script>
+  <script src="/assets/dynamic-challenges.js?v=5"></script>
+  <script src="/assets/season-track.js?v=8"></script>
 </body>
 </html>

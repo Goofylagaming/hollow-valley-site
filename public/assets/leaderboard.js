@@ -11,8 +11,13 @@ let data = {
   mostLevels: [],
 };
 let activeTab = "mostKills";
+const SAFE_COLOR = /^#[0-9a-f]{6}$/i;
 function playerLabel(row) {
-  return escapeHtml(row.username||'Unknown')+(row.selectedTitle?.name?`<small class="leaderboard-title" style="display:block">${escapeHtml(row.selectedTitle.name)}</small>`:'');
+  const look = row.supporter || null;
+  const color = look && SAFE_COLOR.test(String(look.nameColor || "")) ? look.nameColor : null;
+  const name = color ? `<span class="leaderboard-supporter-name" style="color:${color}">${escapeHtml(row.username||'Unknown')}</span>` : escapeHtml(row.username||'Unknown');
+  const badge = look?.badge ? ` <span class="leaderboard-supporter-badge" title="Hollow Valley supporter" style="display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid currentColor;border-radius:999px;font-size:10px;font-weight:700;opacity:.85;vertical-align:middle">${escapeHtml(look.badge)}</span>` : '';
+  return name+badge+(row.selectedTitle?.name?`<small class="leaderboard-title" style="display:block">${escapeHtml(row.selectedTitle.name)}</small>`:'');
 }
 
 function combatEmptyMessage() {

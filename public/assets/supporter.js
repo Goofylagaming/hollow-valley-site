@@ -75,6 +75,15 @@ function renderAccountStatus(me = currentMe, syncState = discordSyncState) {
   });
 }
 
+// Members see their membership panel at the top; everyone else sees the hero.
+function setMemberMode(isMember) {
+  document.body.classList.toggle("sp-is-member", Boolean(isMember));
+  const hero = document.getElementById("supporter-hero");
+  const panel = document.getElementById("supporter-member-panel");
+  if (hero) hero.hidden = Boolean(isMember);
+  if (panel) panel.hidden = !isMember;
+}
+
 async function loadStatus() {
   const me = await window.HDS.loadMe();
   currentMe = me;
@@ -91,6 +100,7 @@ async function loadStatus() {
     const status = await api("/api/supporter");
     currentStatus = status;
 
+    setMemberMode(Boolean(status?.tier));
     if (!status?.tier) {
       if (!reconcileAttempted) {
         reconcileAttempted = true;
@@ -207,9 +217,68 @@ async function syncDiscordAccount(status = currentStatus) {
   renderAccountStatus(currentMe, discordSyncState);
 }
 
+// Monthly premium skin choices per tier (matches membershipRewards BENEFITS).
+const SKIN_CHOICES = { supporter: 1, guardian: 2, legend: 3 };
+const POPULAR_TIER = "guardian";
+
+// Extra perks per tier, listed only when they are switched on.
+function perkItems(key, perks) {
+  if (!perks) return [];
+  const items = [];
+  const tier = perks.byTier?.[key];
+  const shop = Number(perks.dinoShopDiscountPercent?.[key]);
+  if (perks.enabled && tier) {
+    if (Number(tier.discountPercent) > 0) items.push(`${Number(tier.discountPercent)}% off teleports, skin purchases and Skin Studio saves`);
+    if (Number(tier.extraAuctionSlots) > 0) items.push(`${Number(tier.extraAuctionSlots)} extra auction slot${Number(tier.extraAuctionSlots) === 1 ? "" : "s"}`);
+    if (Number(tier.auctionFeeCut) > 0) items.push(`${Number(tier.auctionFeeCut)}% lower auction seller fee`);
+  }
+  if (Number.isFinite(shop) && shop > 0) items.push(`${shop}% off the Dino Shop`);
+  if (perks.premiumWear) items.push("Wear premium skins free while subscribed");
+  if (perks.nameColours) items.push("Supporter name colour on leaderboards");
+  return items;
+}
+
+function perkList(key, perks) {
+  const items = perkItems(key, perks);
+  return items.length ? `<ul class="sp-perks sp-perks-extra">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : "";
+}
+
+// Side-by-side comparison of every perk the page knows about.
+function renderComparison(tiers, monthlyCoinBonuses, perks) {
+  const table = document.getElementById("tier-compare");
+  if (!table) return;
+  const keys = Object.keys(tiers);
+  const yes = '<span class="sp-yes" aria-label="Included">✓</span>';
+  const no = '<span class="sp-no" aria-label="Not included">–</span>';
+  const pct = (value) => (Number(value) > 0 ? `${Number(value)}%` : no);
+  const tierPerks = perks?.enabled ? perks.byTier || {} : {};
+  const rows = [
+    ["Price", (k) => `A$${tiers[k].priceAud.toFixed(2)} / month`],
+    ["Valley Coins each month", (k) => {
+      const c = monthlyCoinBonuses?.[k];
+      return Number.isSafeInteger(c) && c > 0 ? c.toLocaleString("en-AU") : no;
+    }],
+    ["Coin reward multiplier", (k) => `×${Number(tiers[k].multiplier || 1)}`],
+    ["Premium skin picks each month", (k) => String(SKIN_CHOICES[k] || 0)],
+    ["Equal vote in the skin poll", () => yes],
+    ["Discord supporter role", () => yes],
+  ];
+  if (keys.some((k) => Number(tierPerks[k]?.discountPercent) > 0)) rows.push(["Teleport and skin discount", (k) => pct(tierPerks[k]?.discountPercent)]);
+  if (keys.some((k) => Number(perks?.dinoShopDiscountPercent?.[k]) > 0)) rows.push(["Dino Shop discount", (k) => pct(perks.dinoShopDiscountPercent[k])]);
+  if (keys.some((k) => Number(tierPerks[k]?.extraAuctionSlots) > 0)) rows.push(["Extra auction slots", (k) => (Number(tierPerks[k]?.extraAuctionSlots) > 0 ? String(Number(tierPerks[k].extraAuctionSlots)) : no)]);
+  if (keys.some((k) => Number(tierPerks[k]?.auctionFeeCut) > 0)) rows.push(["Lower auction seller fee", (k) => pct(tierPerks[k]?.auctionFeeCut)]);
+  if (perks?.premiumWear) rows.push(["Wear premium skins while subscribed", () => yes]);
+  if (perks?.nameColours) rows.push(["Leaderboard name colour", () => yes]);
+  rows.push(["Unlimited DinoStorage", () => '<span class="sp-free-tag">Free for all</span>']);
+
+  const cls = (k) => (k === POPULAR_TIER ? ' class="sp-col-popular"' : "");
+  table.innerHTML = `<thead><tr><th scope="col"><span class="sp-visually-hidden">Perk</span></th>${keys.map((k) => `<th scope="col"${cls(k)}>${escapeHtml(tiers[k].label)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(([label, cell]) => `<tr><th scope="row">${escapeHtml(label)}</th>${keys.map((k) => `<td${cls(k)}>${cell(k)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+}
+
 async function loadTiers(status = currentStatus) {
   const grid = document.getElementById("tier-grid");
-  const { tiers, monthlyCoinBonuses, checkoutConfigured } = await api("/api/supporter/tiers");
+  const { tiers, monthlyCoinBonuses, checkoutConfigured, perks } = await api("/api/supporter/tiers");
   const managing = activeManagedSubscription(status);
   const renewalChoice = document.getElementById("membership-renewal-choice");
   if (renewalChoice) renewalChoice.hidden = managing;
@@ -240,22 +309,35 @@ async function loadTiers(status = currentStatus) {
       }
 
       const coins = monthlyCoinBonuses?.[key];
-      const bonus = Number.isSafeInteger(coins) && coins > 0
-        ? `<p><strong>${coins.toLocaleString("en-AU")} Valley Coins</strong><br>on each eligible monthly payment</p>` : "";
-      return `<div class="tier-card">
-        <h3>${escapeHtml(tier.label)}</h3>
-        <p class="price">A$${tier.priceAud.toFixed(2)} / month</p>
-        ${bonus}
-        <p class="section-intro">×${Number(tier.multiplier || 1)} on eligible Valley Coin rewards</p>
-        <button
-          class="small-button"
+      const headline = [];
+      if (Number.isSafeInteger(coins) && coins > 0) headline.push(`<strong>${coins.toLocaleString("en-AU")} Valley Coins</strong> every month`);
+      headline.push(`<strong>×${Number(tier.multiplier || 1)}</strong> on eligible coin rewards`);
+      if (SKIN_CHOICES[key]) headline.push(`<strong>${SKIN_CHOICES[key]} premium skin${SKIN_CHOICES[key] === 1 ? "" : "s"}</strong> to pick each month`);
+      headline.push("Discord supporter role");
+      const popular = key === POPULAR_TIER;
+      // Logged-out visitors get a working sign-in link instead of a dead button.
+      const signIn = !currentMe?.loggedIn && checkoutConfigured;
+      const cta = signIn
+        ? `<a class="small-button sp-cta" href="/auth/steam?returnTo=/supporter">Sign in with Steam to join</a>`
+        : `<button
+          class="small-button sp-cta"
           data-tier="${key}"
           data-action="${action || ""}"
           ${disabled ? "disabled" : ""}
-        >${escapeHtml(label)}</button>
+        >${escapeHtml(label)}</button>`;
+      return `<div class="tier-card sp-tier sp-tier-${key}${popular ? " popular" : ""}${isCurrent ? " sp-current" : ""}">
+        ${popular && !isCurrent ? '<span class="sp-badge">Most popular</span>' : ""}
+        ${isCurrent ? '<span class="sp-badge sp-badge-current">Your tier</span>' : ""}
+        <h3>${escapeHtml(tier.label)}</h3>
+        <p class="price">A$${tier.priceAud.toFixed(2)}<small> / month</small></p>
+        <ul class="sp-perks">${headline.map((item) => `<li>${item}</li>`).join("")}</ul>
+        ${perkList(key, perks)}
+        ${cta}
       </div>`;
     })
     .join("");
+
+  renderComparison(tiers, monthlyCoinBonuses, perks);
 
   grid.querySelectorAll("button[data-tier]:not([disabled])").forEach((btn) =>
     btn.addEventListener("click", async () => {
@@ -313,6 +395,43 @@ async function loadPage() {
     document.getElementById("tier-grid").textContent = "Unable to load membership tiers. Please refresh to try again.";
   }
 }
+
+// "My membership" tabs.
+(function setupTabs() {
+  const tabs = Array.from(document.querySelectorAll('.sp-tab-bar [role="tab"]'));
+  const select = (tab) => {
+    for (const t of tabs) {
+      const on = t === tab;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !on;
+    }
+  };
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => select(tab));
+    tab.addEventListener("keydown", (event) => {
+      const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+      if (!step) return;
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      select(next);
+      next.focus();
+    });
+  });
+})();
+
+// A short row of supporter names from the public wall.
+async function loadWallTeaser() {
+  const host = document.getElementById("sp-wall-teaser");
+  if (!host) return;
+  const response = await fetch("/api/community-recognition/wall");
+  if (!response.ok) return;
+  const data = await response.json();
+  const names = (data?.supporters || []).map((s) => s?.alias).filter(Boolean).slice(0, 24);
+  if (!names.length) return;
+  host.innerHTML = names.map((name) => `<li>${escapeHtml(name)}</li>`).join("");
+}
+loadWallTeaser().catch(() => {});
 
 loadPage().catch(() => {
   document.getElementById("tier-grid").textContent =

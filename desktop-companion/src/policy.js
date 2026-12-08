@@ -1,0 +1,138 @@
+"use strict";
+
+// Pure rules shared by the companion app and its tests. No Electron imports.
+const SITE = "https://hollowvalleyisle.com";
+const LOGIN_HOSTS = new Set(["steamcommunity.com"]);
+const EVENT_SOON_MS = 15 * 60000;
+
+function parse(url) { try { return new URL(url); } catch { return null; } }
+
+// Pages that may open inside the app. Everything else goes to the browser.
+function isAppUrl(url, site = SITE) {
+  const u = parse(url), s = parse(site);
+  if (!u || !s) return false;
+  if (u.origin === s.origin) return true;
+  return u.protocol === "https:" && LOGIN_HOSTS.has(u.hostname) && u.pathname.startsWith("/openid");
+}
+
+// Pages each app window may show. Everything else on the site opens in the
+// person's browser, so the app stays the companion and never turns into the
+// whole website. Sign-in (/auth and Steam OpenID) is allowed everywhere.
+const WINDOW_PAGES = { main: ["/companion"], voice: ["/voice"], overlay: ["/overlay"] };
+function allowedInWindow(url, role, site = SITE) {
+  const u = parse(url), s = parse(site);
+  if (!u || !s) return false;
+  if (u.origin !== s.origin) return isAppUrl(url, site);
+  if (u.pathname.startsWith("/auth/")) return true;
+  return (WINDOW_PAGES[role] || []).some((p) => u.pathname === p || u.pathname === p + "/" || u.pathname === p + ".html");
+}
+
+// Only the site's own voice page may use the microphone. Nothing else gets any permission.
+function allowPermission(permission, requestingUrl, site = SITE) {
+  const u = parse(requestingUrl), s = parse(site);
+  if (!u || !s || u.origin !== s.origin) return false;
+  return permission === "media" && u.pathname.startsWith("/voice");
+}
+
+// Compare two summaries and return the alerts worth a desktop notification.
+// The first reading never alerts. `notified` remembers event ids already announced.
+function alerts(prev, next, now = Date.now(), notified = new Set()) {
+  const out = [];
+  if (!next) return out;
+  const ps = prev?.server, ns = next.server;
+  if (ps?.known && ns?.known && ps.online !== ns.online) {
+    out.push(ns.online
+      ? { kind: "server", title: "Hollow Valley is back online", body: "The server is up again. Time to log in." }
+      : { kind: "server", title: "Hollow Valley went offline", body: "The server is restarting or down." });
+  }
+  for (const e of next.events || []) {
+    const at = Date.parse(e.startTime);
+    if (!Number.isFinite(at) || notified.has(e.id)) continue;
+    if (at - now <= EVENT_SOON_MS && at - now > -5 * 60000) {
+      notified.add(e.id);
+      out.push({ kind: "event", title: e.live ? "Event live now" : "Event starting soon", body: e.title, url: e.url || null });
+    }
+  }
+  if (prev?.friends && next.friends) {
+    const before = new Set(prev.friends.online);
+    const arrived = next.friends.online.filter((n) => !before.has(n));
+    if (arrived.length) out.push({ kind: "friends", title: arrived.length === 1 ? `${arrived[0]} is online` : `${arrived.length} friends came online`, body: arrived.slice(0, 5).join(", ") });
+    if (next.friends.incomingRequests > prev.friends.incomingRequests) out.push({ kind: "friends", title: "New friend request", body: "Open Friends to answer it." });
+  }
+  return out;
+}
+
+function trayText(summary) {
+  if (!summary) return "Hollow Valley Companion";
+  const s = summary.server || {};
+  const server = !s.known ? "status unknown" : s.online ? `online${s.playerCount !== null && s.playerCount !== undefined ? ", " + s.playerCount + " players" : ""}` : "offline";
+  const friends = summary.friends ? `, ${summary.friends.online.length} friend(s) online` : "";
+  return `Hollow Valley: ${server}${friends}`;
+}
+
+// ---- App settings (hotkeys, voice, overlay). Stored as JSON in the user's app data folder.
+const DEFAULT_SETTINGS = Object.freeze({
+  hotkeys: Object.freeze({ talk: "F8", voiceWindow: "CommandOrControl+Shift+V", overlay: "CommandOrControl+Shift+O" }),
+  voice: Object.freeze({ mode: "open", autoConnect: false, micId: "", speakerId: "", volume: 1 }),
+  overlay: Object.freeze({ enabled: false, clickThrough: true, opacity: 0.9, corner: "top-right", size: 300 }),
+  app: Object.freeze({ closeToTray: true, launchAtLogin: false, alerts: true, startInTray: false }),
+});
+const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
+const MODIFIERS = new Set(["CommandOrControl", "Control", "Ctrl", "Alt", "Shift", "Super"]);
+const KEY_RE = /^(?:[A-Z0-9]|F(?:[1-9]|1[0-9]|2[0-4])|Space|Tab|Insert|Home|End|PageUp|PageDown|Up|Down|Left|Right|Backspace|Delete|Num[0-9]|numadd|numsub|nummult|numdiv|numdec|`|-|=|\[|\]|;|'|,|\.|\/|\\)$/;
+
+// A global shortcut is a key, optionally with modifiers. A bare letter or digit would
+// steal normal typing from the game, so those need a modifier. F-keys and numpad keys may stand alone.
+function validAccelerator(value) {
+  if (typeof value !== "string" || value.length > 60) return false;
+  const parts = value.split("+");
+  const key = parts.pop();
+  if (!KEY_RE.test(key)) return false;
+  if (parts.some((m) => !MODIFIERS.has(m)) || new Set(parts).size !== parts.length) return false;
+  const standalone = /^(?:F\d+|Num\d|num\w+|Insert|Home|End|PageUp|PageDown|Delete)$/.test(key);
+  return standalone || parts.length > 0;
+}
+
+// Browser media device ids: "", "default", "communications" or an opaque id.
+const deviceId = (v) => typeof v === "string" && v.length <= 200 && /^[\w=+/.:-]*$/.test(v);
+
+function sanitizeSettings(input) {
+  const src = input && typeof input === "object" ? input : {};
+  const d = DEFAULT_SETTINGS;
+  const pick = (v, ok, fallback) => (ok(v) ? v : fallback);
+  const bool = (v) => typeof v === "boolean";
+  const hk = src.hotkeys || {}, vo = src.voice || {}, ov = src.overlay || {}, ap = src.app || {};
+  const hotkeys = {};
+  for (const k of Object.keys(d.hotkeys)) hotkeys[k] = hk[k] === "" ? "" : pick(hk[k], validAccelerator, d.hotkeys[k]);
+  // Two actions on one key would fight; keep the first and clear the rest.
+  const seen = new Set();
+  for (const k of Object.keys(hotkeys)) { if (hotkeys[k] && seen.has(hotkeys[k])) hotkeys[k] = ""; else seen.add(hotkeys[k]); }
+  return {
+    hotkeys,
+    voice: {
+      mode: pick(vo.mode, (v) => v === "open" || v === "toggle", d.voice.mode),
+      autoConnect: pick(vo.autoConnect, bool, d.voice.autoConnect),
+      micId: pick(vo.micId, deviceId, d.voice.micId),
+      speakerId: pick(vo.speakerId, deviceId, d.voice.speakerId),
+      volume: Number.isFinite(vo.volume) ? Math.min(1, Math.max(0, Math.round(vo.volume * 100) / 100)) : d.voice.volume,
+    },
+    overlay: {
+      enabled: pick(ov.enabled, bool, d.overlay.enabled),
+      clickThrough: pick(ov.clickThrough, bool, d.overlay.clickThrough),
+      opacity: Number.isFinite(ov.opacity) ? Math.min(1, Math.max(0.3, Math.round(ov.opacity * 100) / 100)) : d.overlay.opacity,
+      corner: pick(ov.corner, (v) => CORNERS.includes(v), d.overlay.corner),
+      size: Number.isFinite(ov.size) ? Math.min(480, Math.max(220, Math.round(ov.size))) : d.overlay.size,
+    },
+    app: { closeToTray: pick(ap.closeToTray, bool, d.app.closeToTray), launchAtLogin: pick(ap.launchAtLogin, bool, d.app.launchAtLogin), alerts: pick(ap.alerts, bool, d.app.alerts), startInTray: pick(ap.startInTray, bool, d.app.startInTray) },
+  };
+}
+
+// Where the overlay sits on a display's work area.
+function overlayBounds(workArea, corner, size, margin = 16) {
+  const w = size, h = Math.round(size * 1.3);
+  const left = corner.endsWith("left") ? workArea.x + margin : workArea.x + workArea.width - w - margin;
+  const top = corner.startsWith("top") ? workArea.y + margin : workArea.y + workArea.height - h - margin;
+  return { x: left, y: top, width: w, height: h };
+}
+
+module.exports = { SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };

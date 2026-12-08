@@ -1,5 +1,21 @@
 const { api, escapeHtml } = window.HDS;
 
+// One key per purchase attempt. It is kept when the request fails without a
+// clear answer (network error, timeout, 5xx) so a retry cannot buy twice, and
+// dropped after success or a definite rejection so the next click is new.
+const purchaseKeys = new Map();
+function purchaseKey(op) {
+  if (!purchaseKeys.has(op)) {
+    const random = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    purchaseKeys.set(op, random.replace(/[^A-Za-z0-9_-]/g, ""));
+  }
+  return purchaseKeys.get(op);
+}
+function settlePurchaseKey(op, err) {
+  const status = Number(err?.status);
+  if (!err || (status >= 400 && status < 500)) purchaseKeys.delete(op);
+}
+
 let speciesById = {};
 let catalog = [];
 let activeFilter = "all";
@@ -69,10 +85,119 @@ async function loadMyListingIds() {
 function sortCatalog(list) {
   const mode = document.getElementById("sort-select").value;
   const copy = [...list];
-  if (mode === "price-asc") copy.sort((a, b) => a.price - b.price);
-  if (mode === "price-desc") copy.sort((a, b) => b.price - a.price);
+  if (mode === "price-asc") copy.sort((a, b) => shopPrice(a) - shopPrice(b));
+  if (mode === "price-desc") copy.sort((a, b) => shopPrice(b) - shopPrice(a));
   if (mode === "size-desc") copy.sort((a, b) => b.size_percent - a.size_percent);
   return copy;
+}
+
+// Dino Shop deals: sale and supporter prices and limited stock, when on.
+function shopPrice(entry) {
+  return Number(entry.pricing?.final ?? entry.price) || 0;
+}
+function shopSoldOut(entry) {
+  return Boolean(entry.stock && Number(entry.stock.remaining) <= 0);
+}
+function shopPriceMarkup(entry) {
+  const final = shopPrice(entry);
+  if (final === Number(entry.price)) return `${Number(entry.price).toLocaleString()} Valley Coin`;
+  return `<s>${Number(entry.price).toLocaleString()}</s> <b>${final.toLocaleString()} Valley Coin</b>`;
+}
+function shopDealMarkup(entry) {
+  const p = entry.pricing || {};
+  const tags = [];
+  if (p.salePercent) tags.push(`${p.salePercent}% off · ${escapeHtml(p.sale?.name || "Sale")}`);
+  if (p.supporterPercent) tags.push(`${p.supporterPercent}% supporter discount`);
+  if (p.floor) tags.push(`Minimum price ${Number(p.floor).toLocaleString()} VC`);
+  if (entry.stock) tags.push(shopSoldOut(entry) ? "Sold out" : `${Number(entry.stock.remaining).toLocaleString()} left`);
+  return tags.length ? `<div class="market-tier-meta" style="flex-wrap:wrap;gap:6px">${tags.map((t) => `<span class="prime-badge" style="background:rgba(255,255,255,.08)">${t}</span>`).join("")}</div>` : "";
+}
+function renderShopExtras() {
+  const tiers = new Map();
+  catalog.forEach((entry) => {
+    const key = entry.growth_tier || String(entry.size_percent);
+    if (!tiers.has(key)) tiers.set(key, entry.growth_tier_label || `${entry.size_percent}%`);
+  });
+  const select = document.getElementById("tier-select");
+  if (select && select.options.length <= 1) {
+    [...tiers.entries()].sort((a, b) => Number(a[0]) - Number(b[0])).forEach(([key, label]) => {
+      const option = document.createElement("option");
+      option.value = key;
+      option.textContent = label + (key === "75" ? " Prime" : "");
+      select.append(option);
+    });
+  }
+  const extra = [...tiers.keys()].filter((key) => key === "25" || key === "100");
+  const note = document.getElementById("shop-extra-note");
+  if (note && extra.length) {
+    note.hidden = false;
+    note.textContent = `Also available: ${extra.map((key) => key + "% growth").join(" and ")}, without Prime.`;
+  }
+  const sales = new Map();
+  catalog.forEach((entry) => { if (entry.pricing?.sale) sales.set(entry.pricing.sale.id, entry.pricing.sale); });
+  const salesNote = document.getElementById("shop-sales-note");
+  if (salesNote) {
+    salesNote.textContent = [...sales.values()].map((sale) => `${sale.name}: ends ${new Date(sale.endsAt).toLocaleString()}`).join(" · ");
+  }
+}
+
+// Staff panel for Dino Shop sales and limited stock (admins only, deals on).
+async function loadDealsAdmin() {
+  const panel = document.getElementById("shop-deals-admin");
+  if (!panel || !currentUser?.user?.is_admin) return;
+  let state;
+  try { state = await api("/api/marketplace/deals"); } catch { return; }
+  if (!state.enabled) return;
+  panel.hidden = false;
+  const sales = (state.sales || []).map((sale) =>
+    `<div class="stat-row"><span><b>${escapeHtml(sale.name)}</b> · ${sale.percent}% off ${escapeHtml(sale.scope === "all" ? "everything" : sale.scope + " " + (sale.target || ""))} · ${new Date(sale.starts_at).toLocaleString()} → ${new Date(sale.ends_at).toLocaleString()}</span>` +
+    `<button class="small-button" data-deal="end" data-id="${escapeHtml(sale.id)}">End now</button></div>`).join("") || '<p class="section-intro">No sales running or scheduled.</p>';
+  const stock = (state.stock || []).map((row) => `<div class="stat-row"><span>${escapeHtml(row.catalogId)}</span><span>${Number(row.remaining)} of ${Number(row.initial)} left</span></div>`).join("");
+  panel.innerHTML = `
+    <div><p class="overline green">STAFF · DINO SHOP DEALS</p><h2>Sales and limited stock.</h2>
+    <p class="section-intro">Supporter discounts: ${state.supporterPercent.supporter}% / ${state.supporterPercent.guardian}% / ${state.supporterPercent.legend}% (Supporter / Guardian / Legend). 75% Prime never goes below its minimum.</p></div>
+    <form id="deal-sale-form" class="actions" style="gap:8px;flex-wrap:wrap">
+      <input name="name" placeholder="Sale name" required maxlength="80">
+      <select name="scope"><option value="all">Everything</option><option value="species">One species</option><option value="tier">One growth tier</option><option value="item">One item</option></select>
+      <input name="target" placeholder="species id, tier (49/75/25/100) or item id">
+      <input name="percent" type="number" min="1" max="90" placeholder="% off" required style="width:80px">
+      <input name="hours" type="number" min="1" max="720" placeholder="hours" required style="width:80px">
+      <button class="small-button" type="submit">Start sale</button>
+    </form>
+    ${sales}
+    <form id="deal-stock-form" class="actions" style="gap:8px;flex-wrap:wrap;margin-top:12px">
+      <input name="catalogId" placeholder="item id, e.g. dino:tyrannosaurus:75" required>
+      <input name="remaining" type="number" min="0" placeholder="stock (blank = unlimited)" style="width:200px">
+      <button class="small-button" type="submit">Set stock</button>
+    </form>
+    ${stock}
+    <p class="section-intro" id="deal-admin-message"></p>`;
+  const say = (text) => { const node = document.getElementById("deal-admin-message"); if (node) node.textContent = text; };
+  const refreshAll = async () => { catalog = await api("/api/marketplace/catalog"); renderShopExtras(); renderCatalog(); await loadDealsAdmin(); };
+  panel.querySelector("#deal-sale-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const f = new FormData(event.target);
+    try {
+      await api("/api/marketplace/deals/sale", { method: "POST", body: JSON.stringify({
+        name: f.get("name"), scope: f.get("scope"), target: f.get("target"), percent: Number(f.get("percent")),
+        endsAt: new Date(Date.now() + Number(f.get("hours")) * 3600000).toISOString(),
+      }) });
+      await refreshAll();
+    } catch (error) { say(error.message || "Could not start the sale."); }
+  });
+  panel.querySelector("#deal-stock-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const f = new FormData(event.target);
+    const raw = String(f.get("remaining") || "").trim();
+    try {
+      await api("/api/marketplace/deals/stock", { method: "POST", body: JSON.stringify({ catalogId: f.get("catalogId"), remaining: raw === "" ? null : Number(raw) }) });
+      await refreshAll();
+    } catch (error) { say(error.message || "Could not set stock."); }
+  });
+  panel.querySelectorAll("[data-deal='end']").forEach((button) => button.addEventListener("click", async () => {
+    try { await api("/api/marketplace/deals/end-sale", { method: "POST", body: JSON.stringify({ saleId: button.dataset.id }) }); await refreshAll(); }
+    catch (error) { say(error.message || "Could not end the sale."); }
+  }));
 }
 
 function renderCatalog() {
@@ -82,8 +207,17 @@ function renderCatalog() {
     const growth = Number(entry.size_percent || 0);
     const validOfficialTier =
       (growth === 50 && entry.is_prime !== true)
-      || (growth === 75 && entry.is_prime === true);
-    return validOfficialTier && (activeFilter === "all" || species?.category === activeFilter);
+      || (growth === 75 && entry.is_prime === true)
+      || ((growth === 25 || growth === 100) && entry.is_prime !== true);
+    const tierFilter = document.getElementById("tier-select")?.value || "all";
+    const search = (document.getElementById("shop-search")?.value || "").trim().toLowerCase();
+    const saleOnly = document.getElementById("sale-only")?.checked === true;
+    const tierKey = entry.growth_tier || String(growth);
+    return validOfficialTier
+      && (activeFilter === "all" || species?.category === activeFilter)
+      && (tierFilter === "all" || tierKey === tierFilter)
+      && (!search || String(species?.name || entry.species_id).toLowerCase().includes(search))
+      && (!saleOnly || Number(entry.pricing?.salePercent) > 0);
   });
   filtered = sortCatalog(filtered);
   if (!filtered.length) {
@@ -102,9 +236,10 @@ function renderCatalog() {
     const options = entries.map((entry) => `
       <div class="market-tier ${entry.is_prime ? "prime" : ""}" data-id="${entry.id}">
         <div class="market-tier-title"><b>${escapeHtml(entry.growth_tier_label || (entry.is_prime ? "Prime" : entry.size_percent + "%"))}</b>${entry.is_prime ? '<span class="prime-badge">PRIME</span>' : ""}</div>
-        <div class="market-tier-meta"><span>${entry.price.toLocaleString()} Valley Coin</span><span>${entry.size_percent}% growth</span></div>
+        <div class="market-tier-meta"><span>${shopPriceMarkup(entry)}</span><span>${entry.size_percent}% growth</span></div>
+        ${shopDealMarkup(entry)}
         <div class="market-tier-actions">
-          <button class="small-button buy-catalog-btn" data-id="${entry.id}" data-size="${entry.size_percent}" ${marketplaceState.officialWritesEnabled === true ? "" : "disabled"}>${marketplaceState.officialWritesEnabled === true ? "Buy" : "Offline"}</button>
+          <button class="small-button buy-catalog-btn" data-id="${entry.id}" data-size="${entry.size_percent}" ${marketplaceState.officialWritesEnabled === true && !shopSoldOut(entry) ? "" : "disabled"}>${shopSoldOut(entry) ? "Sold out" : marketplaceState.officialWritesEnabled === true ? "Buy" : "Offline"}</button>
           ${currentUser?.user?.is_admin ? `<button class="small-button admin-catalog-edit" data-id="${entry.id}">Edit</button>` : ""}
         </div>
       </div>`).join("");
@@ -123,7 +258,18 @@ function renderCatalog() {
     btn.disabled = true;
     btn.textContent = "Purchasing...";
     try {
-      const result = await api(`/api/marketplace/catalog/${btn.dataset.id}/buy`, { method: "POST" });
+      const op = `catalog:${btn.dataset.id}`;
+      let result;
+      try {
+        result = await api(`/api/marketplace/catalog/${btn.dataset.id}/buy`, {
+          method: "POST",
+          body: JSON.stringify({ idempotencyKey: purchaseKey(op) }),
+        });
+      } catch (err) {
+        settlePurchaseKey(op, err);
+        throw err;
+      }
+      settlePurchaseKey(op);
       if (result.fulfilled || result.order?.status === "fulfilled") {
         alert("Purchased! The dino is now available in My Dinos.");
         window.location.href = "/mydinos";
@@ -212,7 +358,17 @@ async function loadListings() {
         btn.disabled = true;
         btn.textContent = "Purchasing...";
         try {
-          await api(`/api/marketplace/listings/${btn.dataset.id}/buy`, { method: "POST" });
+          const op = `listing:${btn.dataset.id}`;
+          try {
+            await api(`/api/marketplace/listings/${btn.dataset.id}/buy`, {
+              method: "POST",
+              body: JSON.stringify({ idempotencyKey: purchaseKey(op) }),
+            });
+          } catch (err) {
+            settlePurchaseKey(op, err);
+            throw err;
+          }
+          settlePurchaseKey(op);
           alert("Purchased! The dino has been transferred straight to your 'My Dinos' storage and can be redeemed in-game at any time.");
           window.location.href = "/mydinos";
         } catch (err) {
@@ -346,7 +502,11 @@ async function init() {
   renderMarketplaceState();
   await loadMyListingIds();
   catalog = await api("/api/marketplace/catalog");
+  renderShopExtras();
   renderCatalog();
+  ["tier-select", "sale-only"].forEach((id) => document.getElementById(id)?.addEventListener("change", renderCatalog));
+  document.getElementById("shop-search")?.addEventListener("input", renderCatalog);
+  await loadDealsAdmin();
   await loadListings();
   await loadMyOrders();
   await loadMyListings();

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Staff-only live player view for Hollow Valley.">
+  <meta name="robots" content="noindex">
+  <title>Live players | Hollow Valley</title>
+  <link rel="stylesheet" href="/assets/styles.css?v=17">
+  <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
+  <link rel="stylesheet" href="/assets/snapshot-ui.css?v=4">
+  <style>
+    .live-toolbar { align-items: center; }
+    .live-toolbar input[type="search"] { min-width: 220px; padding: 10px; background: #0f172a; color: #fff; border: 1px solid #334155; }
+    .live-summary { margin-top: 18px; }
+    .live-note { margin: 14px 0; color: #9c8a72; font-size: 12px; line-height: 1.6; }
+    .live-table-wrap { max-height: 70vh; overflow: auto; }
+    .live-table td { white-space: normal; vertical-align: top; }
+    .live-name { color: #eee9d6; font-weight: 650; }
+    .live-steam { display: block; margin-top: 4px; color: #8a7a6c; font-size: 11px; }
+    .live-badge { display: inline-block; margin: 0 6px 4px 0; padding: 2px 6px; border: 1px solid #5a3a34; color: #e2a13a; font: 9px Manrope, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+    .live-badge.ok { border-color: #5b6d2c; color: #c5d39a; }
+    .live-badge.warn { border-color: #7d2721; color: #efb1a8; }
+    .live-sub { display: block; margin-top: 4px; color: #8a7a6c; font-size: 11px; line-height: 1.45; }
+  </style>
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="nav-slot"></div>
+    <main>
+      <section class="page-header">
+        <p class="overline green">ADMIN · LIVE PLAYERS</p>
+        <h1>Who is on the island.</h1>
+        <p class="section-intro">A read-only view of the current Hollow Valley session. It shows the dinosaur, growth, website and Discord link, and how long this visit has been tracked. It does not send game commands.</p>
+      </section>
+
+      <section class="roster-section">
+        <div id="live-guard"><p class="section-intro">Checking admin access…</p></div>
+        <div id="live-content" hidden data-read-only="true">
+          <div class="page-toolbar live-toolbar">
+            <button class="small-button" id="live-refresh" type="button">Refresh</button>
+            <input id="live-search" type="search" autocomplete="off" placeholder="Filter by name, dinosaur or Steam ID" aria-label="Filter live players">
+            <label><input id="live-attention" type="checkbox"> Needs an account link</label>
+            <span id="live-updated" role="status" aria-live="polite">Loading…</span>
+          </div>
+
+          <div class="ops-summary-grid live-summary">
+            <div class="summary-tile"><small>ISLE SERVER</small><b id="live-server">Checking…</b><span id="live-server-detail">—</span></div>
+            <div class="summary-tile"><small>ONLINE</small><b id="live-count">—</b><span id="live-count-detail">—</span></div>
+            <div class="summary-tile"><small>WEBSITE ACCOUNTS</small><b id="live-website">—</b><span id="live-website-detail">—</span></div>
+            <div class="summary-tile"><small>DISCORD LINKS</small><b id="live-discord">—</b><span id="live-discord-detail">—</span></div>
+            <div class="summary-tile"><small>OPEN SESSIONS</small><b id="live-sessions">—</b><span id="live-sessions-detail">—</span></div>
+          </div>
+          <p id="live-message" class="live-note"></p>
+
+          <div class="ops-table-wrap live-table-wrap">
+            <table class="ops-table live-table">
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  <th>Dinosaur</th>
+                  <th>Growth</th>
+                  <th>Account</th>
+                  <th>Session</th>
+                </tr>
+              </thead>
+              <tbody id="live-players">
+                <tr><td class="ops-empty" colspan="5">Loading live players…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer><span>© 2026 Hollow Valley</span><span>ADMIN ONLY · READ ONLY</span><a href="/admin">Admin hub</a></footer>
+  </div>
+  <script src="/assets/common.js?v=2026113001"></script>
+  <script src="/assets/admin-live-players.js?v=1"></script>
+</body>
+</html>

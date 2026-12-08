@@ -36,6 +36,8 @@ let editingPresetId = null;
 let editingPremiumSkinId = null;
 let wearState = null;
 let previewSex = "male";
+// Valley Points state, when points are switched on. Adds an "Unlock with points" button.
+let pointsState = null;
 
 const EXTERNAL_LIBRARY_RE = /^\[External Library:([^\]]+)\]\s*/;
 
@@ -281,6 +283,10 @@ function skinCard(preset, mode) {
   const actions = [];
   if (mode === "store" && !owned) {
     actions.push(`<button class="small-button skin-buy" data-id="${preset.id}">Unlock · ${price.toLocaleString()} VC</button>`);
+    if (pointsState?.enabled && price > 0 && !preset.isPremium && !preset.exclusive) {
+      const pointsPrice = Math.max(1, Math.ceil(price / (pointsState.skinCoinsPerPoint || 10)));
+      actions.push(`<button class="small-button skin-buy-points" data-id="${preset.id}" data-points="${pointsPrice}">Unlock · ${pointsPrice.toLocaleString()} VP</button>`);
+    }
   }
   if (owned && mode !== "library") {
     actions.push(`<button class="small-button skin-wear" data-id="${preset.id}">Wear live</button>`);
@@ -349,6 +355,25 @@ function wireCardActions(root) {
         body: JSON.stringify({ idempotencyKey: requestKey("skin-buy") }),
       });
       showAlert(`Skin unlocked. Valley Coin balance: ${result.wallet?.balance ?? "updated"}.`, "success");
+      await Promise.all([loadStore(), loadMine()]);
+    } catch (err) {
+      showAlert(err.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  }));
+
+  root.querySelectorAll(".skin-buy-points").forEach((button) => button.addEventListener("click", async () => {
+    if (!me.loggedIn) return showAlert("Sign in with Steam before unlocking a skin.", "warning");
+    if (!window.confirm(`Unlock this skin for ${Number(button.dataset.points).toLocaleString()} Valley Points?`)) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/points/skin", {
+        method: "POST",
+        body: JSON.stringify({ presetId: button.dataset.id, idempotencyKey: requestKey("skin-points") }),
+      });
+      showAlert(`Skin unlocked. Valley Points left: ${Number(result.balance).toLocaleString()}.`, "success");
+      pointsState = null;
       await Promise.all([loadStore(), loadMine()]);
     } catch (err) {
       showAlert(err.message, "error");
@@ -544,6 +569,7 @@ async function loadStore() {
   grid.innerHTML = '<p class="section-intro">Loading skin shop…</p>';
   try {
     storeState = await api(`/api/skins${species ? `?species=${encodeURIComponent(species)}` : ""}`);
+    if (me.loggedIn && pointsState === null) pointsState = await api("/api/points").catch(() => ({ enabled: false }));
     const skins = storeState.skins || [];
     document.getElementById("skin-system-state").textContent = storeState.systemEnabled ? "ONLINE" : "DISABLED";
     grid.innerHTML = skins.length

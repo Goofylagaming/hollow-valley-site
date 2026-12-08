@@ -261,17 +261,21 @@ test('countdown telemetry is accepted and the Windows restart script keeps the e
   const route = read('automation-platform/src/routes/binaryLaneCommandBridgeRoutes.js');
   const index = read('automation-platform/src/index.js');
 
-  // The live VPS restart script is hand-tuned and is not updated here.
-  // Discord still follows telemetry; this file keeps today's single warning and save.
-  assert.match(ps, /Game is restarting in 10 minutes/);
-  assert.match(ps, /Send-RestartTelemetry -Event 'warning_sent'/);
+  assert.match(ps, /HOLLOW_VALLEY_RESTART_COUNTDOWN -eq 'true'/);
+  assert.match(ps, /\[switch\]\$Countdown/);
+  assert.match(ps, /Start-Sleep -Seconds 300/);
+  assert.match(ps, /Start-Sleep -Seconds 240/);
+  assert.match(ps, /Start-Sleep -Seconds 50/);
   assert.match(ps, /Start-Sleep -Seconds 590/);
-  assert.doesNotMatch(ps, /HOLLOW_VALLEY_RESTART_COUNTDOWN/);
-  assert.doesNotMatch(ps, /\[switch\]\$Countdown/);
-  assert.doesNotMatch(ps, /countdown_sent/);
+  assert.match(ps, /countdown_sent/);
+  assert.match(ps, /countdownFollows = \$true/);
+  for (const minutes of [10, 5, 1]) {
+    assert.ok(ps.includes(countdown.MESSAGES[minutes]), `missing in-game warning for ${minutes}`);
+  }
   assert.match(ps, /Send-RconCommand -Code \(\[byte\]0x50\)/);
   assert.match(ps, /Stop-Process -Force/);
   assert.doesNotMatch(ps, /\bStart-Process\b/);
+  assert.doesNotMatch(ps, /StartHollowValley\.bat/);
   assert.doesNotMatch(ps, /dwmapi|Synstack/i);
 
   assert.doesNotMatch(service, /rconControl|executeRconCommand|0x10/);

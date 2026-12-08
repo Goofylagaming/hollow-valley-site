@@ -69,7 +69,7 @@ test("consolidated website retains independent Wallet, Quests and Live Map short
   assert.match(nav,/id="valley-legacy-nav" hidden/);
 });
 
-test("all 31 feature descriptions, voting and the three active vote slots survive W01/UX integration",()=>{
+test("all 59 feature descriptions (Roadmap 1 and 2), voting and the three active vote slots survive W01/UX integration",()=>{
   const roadmap=read("public/assets/home-roadmap.js");
   const votes=read("server/services/roadmapCommunity.js");
   const home=read("public/index.html");
@@ -81,7 +81,7 @@ test("all 31 feature descriptions, voting and the three active vote slots surviv
   assert.match(roadmap,/Working on/);
   assert.match(roadmap,/View status page/);
   assert.match(roadmap,/Player Reports/);
-  assert.equal((roadmap.match(/\[\d+, '[^']+'/g)||[]).length,31);
+  assert.equal((roadmap.match(/\[\d+, '[^']+'/g)||[]).length,59);
   assert.match(home,/roadmap-vote-status/);
   assert.match(home,/roadmap-suggestion-form/);
   assert.match(votes,/MAX_VOTES = 3/);
@@ -110,7 +110,7 @@ test("integrated homepage retains read-only status, releases and personal progre
   const release=read("public/assets/site-updates.js");
   assert.match(home,/href="\/status"/);
   assert.match(home,/home-updates-list/);
-  assert.match(home,/home-roadmap\.js\?v=20261111-zone-notifications/);
+  assert.match(home,/home-roadmap\.js\?v=20261207-companion2/);
   assert.match(client,/status\?\.online && !status\?\.stale/);
   assert.match(client,/home-profile-progress/);
   assert.doesNotMatch(release,/\.innerHTML\s*=/);

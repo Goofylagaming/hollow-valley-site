@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Streamers | Hollow Valley console</title>
+  <link rel="stylesheet" href="/assets/console-page.css?v=1">
+</head>
+<body>
+  <h1>Streamers</h1>
+  <p class="intro" id="intro">Approve players' Twitch channels for the streamer program.</p>
+  <p id="off-note" class="panel hidden"></p>
+  <section class="panel">
+    <table><thead><tr><th>Channel</th><th>Steam ID</th><th>Status</th><th>Coins earned</th><th>Hours paid today</th><th></th></tr></thead><tbody id="list"></tbody></table>
+    <div class="msg" id="msg"></div>
+  </section>
+  <script src="/assets/console-page.js?v=1"></script>
+  <script>
+  (() => {
+    const { api, el, say } = window.HVConsole;
+    const $ = (id) => document.getElementById(id);
+    async function decide(id, decision) {
+      try { await api(`/api/console/streamers/${id}/review`, { method: "POST", body: { decision } }); await load(); }
+      catch (e) { say($("msg"), e.message); }
+    }
+    async function load() {
+      const d = await api("/api/console/streamers");
+      const off = [];
+      if (!d.config.enabled) off.push("STREAMERS_ENABLED=1");
+      if (!d.config.twitchConfigured) off.push("TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET");
+      if (!d.config.webhook) off.push("STREAMERS_DISCORD_WEBHOOK_URL (for live alerts)");
+      $("off-note").classList.toggle("hidden", !off.length);
+      $("off-note").textContent = off.length ? "Not fully set up. Website settings still needed: " + off.join(", ") + "." : "";
+      $("intro").textContent = `Approved streamers with "${d.config.keyword}" in a The Isle stream title earn ${d.config.coinsPerHour} Valley Coin per full hour, up to ${d.config.dailyHours} hours a day.`;
+      $("list").replaceChildren(...(d.streamers.length ? d.streamers.map((s) => el("tr", {},
+        el("td", {}, el("a", { href: s.url, target: "_blank", rel: "noopener" }, s.twitchLogin)), el("td", {}, s.steamId),
+        el("td", {}, el("span", { class: "tag " + (s.status === "approved" ? "on" : s.status === "pending" ? "off" : "bad") }, s.status)),
+        el("td", {}, String(s.coinsEarned)), el("td", {}, String(s.hoursPaidToday)),
+        el("td", {}, s.status !== "approved" ? el("button", { onclick: () => decide(s.steamId, "approve") }, "Approve") : "",
+          " ", s.status !== "rejected" ? el("button", { class: "ghost", onclick: () => decide(s.steamId, "reject") }, "Reject") : ""))) :
+        [el("tr", {}, el("td", { colspan: 6, class: "muted" }, "No channels added yet."))]));
+    }
+    load().catch((e) => say($("msg"), e.message));
+  })();
+  </script>
+</body>
+</html>

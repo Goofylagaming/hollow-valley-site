@@ -25,6 +25,8 @@ db.exec(`
     ON automation_requests(kind, status, created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_automation_requests_steam_kind
     ON automation_requests(steam_id, kind, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_automation_requests_updated
+    ON automation_requests(status, julianday(updated_at) DESC, id DESC);
 
   CREATE TABLE IF NOT EXISTS automation_jobs (
     id TEXT PRIMARY KEY,
@@ -56,6 +58,8 @@ db.exec(`
     ON automation_audit(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_automation_audit_category_action
     ON automation_audit(category, action, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_automation_audit_updated
+    ON automation_audit(status, julianday(updated_at) DESC, id DESC);
 
   CREATE TABLE IF NOT EXISTS automation_state (
     key TEXT PRIMARY KEY,
@@ -437,12 +441,27 @@ function reserveState(key, value) {
   return { inserted: result.changes === 1, value: getState(key).value };
 }
 
+// Serialize read/validate/write updates across independent workers. Returning
+// undefined leaves both the saved value and its update timestamp unchanged.
+function mutateState(key, transform) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const current=getState(key,null);
+    const next=transform(current?.value??null);
+    const result=next===undefined?current:setState(key,next);
+    db.exec('COMMIT');return result;
+  }catch(error){db.exec('ROLLBACK');throw error;}
+}
+
 function deleteState(key) {
   return db.prepare('DELETE FROM automation_state WHERE key = ?').run(String(key)).changes;
 }
 
 module.exports = {
   dbPath,
+  readIncidentOperations: input => require('./incidentOperationsService').createIncidentOperationsSource({db}).read(input),
+  readAdminSpectator: input => require('./adminSpectatorService').createAdminSpectatorSource({db}).read(input),
+  close: () => db.close(),
   createRequest,
   getRequest,
   updateRequest,
@@ -469,6 +488,7 @@ module.exports = {
   getOutboxSummary,
   getState,
   setState,
+  mutateState,
   deleteState,
   reserveState,
 };
