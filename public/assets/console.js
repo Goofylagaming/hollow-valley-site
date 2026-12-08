@@ -31,6 +31,7 @@
       { id: "operations", label: "Operations & health", url: "/adminoperations" },
       { id: "incidents", label: "Incidents", url: "/adminincidents" },
       { id: "backups", label: "Save backups & alerts", url: "/console/backups", perm: "backups.manage" },
+      { id: "all-settings", label: "All server settings", url: "/console/settings", perm: "settings.all" },
     ] },
     { id: "s-players", label: "Players", icon: "players", pages: [
       { id: "players", label: "Players", view: "v-players", perm: "players.view" },
@@ -46,6 +47,7 @@
       { id: "growth-ai", label: "Growth & AI", view: "v-growth-ai", perm: "settings.edit" },
       { id: "growth-tools", label: "Growth test tools", url: "/adminoperations#growth-controls" },
       { id: "bodydrop", label: "Body drop", url: "/adminoperations#ops-global-bodydrop-toggle" },
+      { id: "world-rules", label: "World rules & fair play", url: "/console/world", perm: "*" },
     ] },
     { id: "s-events", label: "Events", icon: "events", pages: [
       { id: "ai-event", label: "AI event", view: "v-ai-event", perm: "ai.events" },

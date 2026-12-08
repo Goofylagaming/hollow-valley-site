@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>All server settings | Hollow Valley console</title>
+  <link rel="stylesheet" href="/assets/console-page.css?v=1">
+  <style>
+    td input.val { width: 100%; min-width: 14em; }
+    tr.changed td { background: #1b2a14; } tr.removed td { text-decoration: line-through; opacity: .6; }
+    .section-name { color: var(--green); margin: 18px 0 6px; font-weight: 600; }
+    .filter { margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <h1>All server settings</h1>
+  <p class="intro">Every line of Game.ini, as the VPS agent last read it. Passwords, tokens and webhooks are hidden and can only be changed on the VPS. Change values, add or remove lines, then review the before-and-after and save. Game.ini is backed up first, and each change can be undone. Most settings apply at the next restart.</p>
+  <p class="muted" id="state"></p>
+  <input class="filter" id="filter" placeholder="Filter settings…" style="width:22em">
+  <div id="sections"></div>
+  <section class="panel">
+    <h2>Add a setting</h2>
+    <form id="add-form" class="row">
+      <label>Section <select name="section"></select></label>
+      <label>Name <input name="key" required pattern="[A-Za-z][A-Za-z0-9_.]{0,63}"></label>
+      <label>Value <input name="value" maxlength="300" style="width:18em"></label>
+      <button type="submit" class="ghost">Add to changes</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Before and after</h2>
+    <table><thead><tr><th>Section</th><th>Setting</th><th>Before</th><th>After</th></tr></thead><tbody id="diff"></tbody></table>
+    <p><label style="display:inline-flex">Type SAVE SETTINGS to confirm <input id="confirm" style="width:12em"></label>
+      <button type="button" id="save">Save to Game.ini</button> <button type="button" class="ghost" id="reset">Discard changes</button></p>
+    <div class="msg" id="msg"></div>
+  </section>
+  <section class="panel">
+    <h2>History</h2>
+    <table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Result</th><th></th></tr></thead><tbody id="history"></tbody></table>
+    <div class="msg" id="history-msg"></div>
+  </section>
+  <script src="/assets/console-page.js?v=1"></script>
+  <script src="/assets/console-settings.js?v=1"></script>
+</body>
+</html>

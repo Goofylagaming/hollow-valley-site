@@ -362,6 +362,8 @@ function createApp() {
   app.use("/api/staff-applications", require("./routes/staffApplications"));
   app.use("/api/dino-guides", require("./routes/dinoGuides"));
   app.use("/api/overlay", require("./routes/overlay"));
+  // Roadmap 2: inventory, skin rentals, invites and /api/world (each behind its own switch).
+  app.use("/api", require("./routes/roadmap2Extras").createRouter());
   app.use("/api/teleport", teleportRouter);
   app.use("/api/private-messages", privateMessagesRouter);
   app.use("/api/auctions", auctionsRouter);
@@ -416,6 +418,8 @@ function createApp() {
   // Owner-only UI; agent uses a separate bearer-authenticated outbound HTTPS channel.
   app.use("/api/admin/server-management", requireFinanceOwner, ownerServerManagementRouter);
   // Bans, strikes and the staff team (#36, #37). Owner always; staff only when CONSOLE_STAFF_ENABLED=1.
+  // Roadmap 2 world rules and the full settings editor (#35-#46, #40).
+  app.use("/api/console/world", consoleAccess.requireConsole(), require("./routes/consoleWorld"));
   app.use("/api/console", consoleAccess.requireConsole(), require("./routes/consoleTeam"));
   app.use("/api/binarylane-management", binaryLaneManagementRouter);
   app.use("/api/hvs-desktop-readonly", desktopReadOnlyManagementRouter);
@@ -425,11 +429,16 @@ function createApp() {
   app.use("/api/dinostorage", legacyDirectGameApiRetired);
   app.all(["/api/park", "/api/playerdata", "/api/redeem", "/api/parked", "/api/admin"], legacyDirectGameApiRetired);
 
-  const PAGE_ROUTES = ["live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch", "death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery"];
+  const PAGE_ROUTES = ["inventory", "world", "live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch", "death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery"];
   // Player companion page (#30): hidden until COMPANION_ENABLED=1.
   app.get("/companion", (req, res, next) => {
     if (process.env.COMPANION_ENABLED !== "1") return next();
     res.sendFile(path.join(__dirname, "..", "public", "companion.html"));
+  });
+  // Personal invite links (#48): the page reads the code from the address.
+  app.get("/join/:code", (req, res) => {
+    if (!/^[A-Za-z0-9]{8}$/.test(String(req.params.code))) return res.redirect(302, "/");
+    res.sendFile(path.join(__dirname, "..", "public", "join.html"));
   });
   for (const page of PAGE_ROUTES) {
     app.get(`/${page}`, (req, res) => {
@@ -464,6 +473,12 @@ function createApp() {
   });
   app.get(["/console/streamers", "/console/streamers/"], consoleAccess.requireConsole("streamers.manage"), (_req, res) => {
     res.sendFile(path.join(__dirname, "pages", "consoleStreamers.html"));
+  });
+  app.get(["/console/world", "/console/world/"], consoleAccess.requireConsole(), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleWorld.html"));
+  });
+  app.get(["/console/settings", "/console/settings/"], consoleAccess.requireConsole("settings.all"), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleSettings.html"));
   });
   app.get(["/console/staff", "/console/staff/"], consoleAccess.requireConsole(), (_req, res) => {
     res.sendFile(path.join(__dirname, "pages", "consoleStaff.html"));
@@ -571,6 +586,16 @@ function startServer() {
       client: require("./services/automationWebsiteClient"), credit: rewardCredit,
     });
     server.once("close", () => { if (nestingTimer) clearInterval(nestingTimer); });
+    // Roadmap 2 world rules (#35, #38, #39, #42, #43, #45, #46, #48): one shared
+    // watcher, started only when at least one of their switches is on.
+    const worldSwitches = ["AFK_CHECKS_ENABLED", "CHEAT_FLAGS_ENABLED", "DAMAGE_LOG_ENABLED", "ZONES_ENABLED", "SPECIES_CAPS_ENABLED",
+      "SPAWN_CHOICE_ENABLED", "PRIME_GOALS_ENABLED", "ARENA_NIGHTS_ENABLED", "INVITE_REWARDS_ENABLED"];
+    const worldTimer = worldSwitches.some((k) => process.env[k] === "1") ? require("./services/worldWatch").start() : null;
+    server.once("close", () => { if (worldTimer) clearInterval(worldTimer); });
+    const seasonTimer = require("./services/seasons").start({
+      queue: (job) => require("./services/serverManagement").queueConsoleAction(job), announce: systemAnnounce,
+    });
+    server.once("close", () => { if (seasonTimer) clearInterval(seasonTimer); });
     const viewerTimer = require("./services/viewerRewards").start({ credit: rewardCredit });
     server.once("close", () => { if (viewerTimer) clearInterval(viewerTimer); });
     const alertTimer = require("./services/serverAlerts").start({
