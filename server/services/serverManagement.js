@@ -50,6 +50,9 @@ if (!db.prepare("PRAGMA table_info(hv_management_jobs)").all().some((c) => c.nam
 }
 
 const STEAM_ID = /^\d{17}$/;
+const INI_KEY = /^[A-Za-z][A-Za-z0-9_.]{0,63}$/;
+const INI_SECTION = /^[A-Za-z0-9_./ -]{1,120}$/;
+const INI_SECRET = /password|secret|token|webhook|apikey/i;
 function consoleText(value, label, max = 200) {
   const text = String(value == null ? "" : value).trim();
   if (!text) reject(`${label} is required.`);
@@ -141,6 +144,45 @@ const CONSOLE_ACTIONS = Object.freeze({
   aievent_status: { label: "AI event status", cooldownMs: 2_000, params: () => ({}) },
   aievent_stop: { label: "Stop AI event", cooldownMs: 2_000, params: () => ({}) },
   aievent_killall: { label: "Kill all event AI", confirm: "KILL ALL", cooldownMs: 5_000, params: () => ({}) },
+  // #40 full settings editor (agent v0.9): change, add or remove Game.ini
+  // lines. The agent backs Game.ini up first and refuses secret keys.
+  set_game_ini: { label: "Edit Game.ini", confirm: "SAVE SETTINGS", cooldownMs: 5_000, params: (p) => {
+    const hash = String(p.expectHash || "");
+    if (!/^[0-9a-f]{64}$/i.test(hash)) reject("Reload the settings before saving.");
+    const list = Array.isArray(p.changes) ? p.changes : [];
+    if (!list.length || list.length > 40) reject("Make 1 to 40 changes at a time.");
+    const changes = list.map((c) => {
+      const section = String(c?.section || "");
+      const key = String(c?.key || "");
+      if (!INI_SECTION.test(section)) reject("Invalid section name.");
+      if (!INI_KEY.test(key)) reject(`Invalid setting name: ${key.slice(0, 40)}`);
+      if (INI_SECRET.test(key)) reject(`${key} is a secret and can only be changed on the VPS.`);
+      const occurrence = Number(c?.occurrence ?? 0);
+      if (!Number.isInteger(occurrence) || occurrence < -1 || occurrence > 500) reject("Invalid line number.");
+      if (c?.remove === true) {
+        if (occurrence < 0) reject("Choose an existing line to remove.");
+        return { section, key, occurrence, remove: true };
+      }
+      const value = String(c?.value ?? "");
+      if (value.length > 300 || /[\x00-\x1f\x7f]/.test(value)) reject(`${key}: value must be one line of at most 300 characters.`);
+      if (value === "[hidden]") reject(`${key}: "[hidden]" is not a real value.`);
+      return { section, key, occurrence, value };
+    });
+    // Order matters to the agent, which applies them one by one: edits, then
+    // new lines (added at the end of their section), then removals from the
+    // last line up, so no change moves a line another change points at.
+    const ordered = [
+      ...changes.filter((c) => !c.remove && c.occurrence >= 0),
+      ...changes.filter((c) => c.occurrence === -1),
+      ...changes.filter((c) => c.remove).sort((a, b) => b.occurrence - a.occurrence),
+    ];
+    return { expectHash: hash.toLowerCase(), changes: ordered };
+  } },
+  restore_game_ini: { label: "Undo Game.ini change", confirm: "UNDO", cooldownMs: 5_000, params: (p) => {
+    const backup = String(p.backup || "");
+    if (!/^Game\.ini\.\d{8}-\d{6}\.bak$/.test(backup)) reject("Choose a Game.ini backup.");
+    return { backup };
+  } },
   // #41: starts the VPS "Hollow Valley Save Backup" task (agent v0.6). Restores stay a manual VPS step.
   backup_saves: { label: "Back up game saves", cooldownMs: 5 * 60_000, params: () => ({}) },
   // #52: the supporter VIPs= list for queue skip (agent v0.7). Applies at the next game restart.
@@ -196,7 +238,9 @@ function normalizeHeartbeat(source = {}) {
     allowTaskWrites: source.allowTaskWrites === true,
     consoleActions: source.consoleActions === true,
     staffActions: source.staffActions === true,
+    worldActions: source.worldActions === true,
     settings: normalizeSettings(source.settings),
+    gameIni: normalizeGameIni(source.gameIni),
     eventAi: normalizeEventAi(source.eventAi),
     backups: normalizeBackups(source.backups),
   };
@@ -216,6 +260,24 @@ function normalizeSettings(raw) {
     disabledAiClasses: classes.map((c) => clampText(c, 32)).filter((c) => /^[A-Za-z]{2,32}$/.test(c)).slice(0, 40),
     maxPlayers: finiteOr(raw.maxPlayers, 0, 1000),
     serverName: clampText(raw.serverName, 120),
+  };
+}
+// #40: the agent (v0.9) reports every Game.ini line, with secret values
+// (passwords, tokens, webhooks) already replaced by "[hidden]".
+function normalizeGameIni(raw) {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.lines)) return null;
+  const lines = [];
+  for (const l of raw.lines.slice(0, 600)) {
+    const section = String(l?.section || "");
+    const key = String(l?.key || "");
+    if (!INI_SECTION.test(section) || !INI_KEY.test(key)) continue;
+    const value = INI_SECRET.test(key) ? "[hidden]" : clampText(l?.value, 300).replace(/[\r\n]/g, " ");
+    lines.push({ section, key, value });
+  }
+  return {
+    hash: /^[0-9a-f]{64}$/i.test(String(raw.hash || "")) ? String(raw.hash).toLowerCase() : null,
+    lines,
+    backups: (Array.isArray(raw.backups) ? raw.backups : []).map(String).filter((b) => /^Game\.ini\.\d{8}-\d{6}\.bak$/.test(b)).slice(0, 30),
   };
 }
 function normalizeBackups(raw) {
@@ -395,13 +457,24 @@ const STAFF_ACTIONS = Object.freeze({
   },
   staff_unstuck: (p) => ({ steamId: consoleSteamId(p.steamId) }),
   staff_slay: (p) => ({ steamId: consoleSteamId(p.steamId) }),
+  // Roadmap 2 world rules (agent v0.9 + AdminActions v010 / DinoStorage):
+  // move a dinosaur to a spot staff saved in game (#35 spawn choice, #46 arena),
+  // and set the Prime flags on a live dinosaur (#45 Prime goals).
+  teleport_point: (p) => ({
+    steamId: consoleSteamId(p.steamId),
+    x: Math.round(consoleNumber(p.x, "X", -1e7, 1e7)),
+    y: Math.round(consoleNumber(p.y, "Y", -1e7, 1e7)),
+    z: Math.round(consoleNumber(p.z, "Z", -1e6, 1e6)),
+  }),
+  grant_prime: (p) => ({ steamId: consoleSteamId(p.steamId) }),
 });
+const WORLD_ACTIONS = new Set(["teleport_point", "grant_prime"]);
 const STAFF_QUEUE_CAP = 40;
 function queueStaffJob(action, params, actorSteamId) {
   if (!writesEnabled() || !tokenConfigured()) reject("Server actions are not enabled.", 503);
   const validate = Object.prototype.hasOwnProperty.call(STAFF_ACTIONS, action) ? STAFF_ACTIONS[action] : null;
   if (!validate) reject("Unsupported staff action.");
-  if (!STEAM_ID.test(String(actorSteamId || ""))) reject("Staff Steam ID required.", 403);
+  if (actorSteamId !== "system" && !STEAM_ID.test(String(actorSteamId || ""))) reject("Staff Steam ID required.", 403);
   const cleanParams = validate(params && typeof params === "object" ? params : {});
   const health = heartbeat();
   if (!health.connected || health.snapshot?.allowTaskWrites !== true || health.snapshot?.consoleActions !== true) {
@@ -409,6 +482,9 @@ function queueStaffJob(action, params, actorSteamId) {
   }
   if (action.startsWith("staff_") && health.snapshot?.staffActions !== true) {
     reject("Update the VPS agent to v0.8 to use staff commands.", 409);
+  }
+  if (WORLD_ACTIONS.has(action) && health.snapshot?.worldActions !== true) {
+    reject("Update the VPS agent to v0.9 to use world rule actions.", 409);
   }
   expireStaleJobs();
   const queued = db.prepare("SELECT COUNT(*) AS n FROM hv_management_jobs WHERE state IN ('queued','running')").get().n;
@@ -420,6 +496,11 @@ function queueStaffJob(action, params, actorSteamId) {
     VALUES (?,?,'console','queued',?,?,?,?)`)
     .run(id, action, String(actorSteamId), now, now + JOB_TTL_MS, JSON.stringify(cleanParams));
   return publicJob(db.prepare("SELECT * FROM hv_management_jobs WHERE id=?").get(id));
+}
+// Jobs the website raises by itself (world rules #35-#46): same checks and
+// queue cap as staff jobs, recorded as "system".
+function queueSystemJob(action, params) {
+  return queueStaffJob(action, params, "system");
 }
 // Kick a banned player. Only called by the ban enforcer inside the website.
 function queueSystemKick(steamId, reason) {
@@ -470,7 +551,7 @@ function completeJob({ id, leaseToken, state, message }) {
 
 module.exports = {
   TASKS, ACTION_TARGETS, enabled, tokenConfigured, writesEnabled,
-  CONSOLE_ACTIONS, queueConsoleAction, queueSystemKick, getJob, STAFF_ACTIONS, queueStaffJob,
+  CONSOLE_ACTIONS, queueConsoleAction, queueSystemKick, getJob, STAFF_ACTIONS, queueStaffJob, queueSystemJob,
   receiveHeartbeat, heartbeat, ownerOverview, queueAction, leaseNextJob, completeJob,
   normalizeHeartbeat,
 };

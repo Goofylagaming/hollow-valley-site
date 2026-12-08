@@ -33,6 +33,9 @@ const PERMISSIONS = Object.freeze({
   "events.loot": "Place and cancel map loot drops",
   "applications.review": "Read and decide staff applications",
   "guides.edit": "Write and publish dino guides",
+  "world.rules": "Manage zones, species caps, spawn and arena points, Arena Nights and seasons",
+  "world.review": "Review AFK and cheat flags, zone flags and the damage log",
+  "settings.all": "Edit every Game.ini setting in the full settings editor",
 });
 
 // Presets the owner picks from; a custom list is also allowed.
@@ -40,10 +43,10 @@ const ROLES = Object.freeze({
   mentor: ["players.view", "players.message", "help.respond"],
   helper: ["players.view", "players.message", "strikes.manage", "chat.moderate"],
   moderator: ["players.view", "players.message", "players.kick", "strikes.manage", "bans.manage", "server.save",
-    "chat.moderate", "guides.edit", "help.respond", "players.teleport", "players.slay"],
+    "chat.moderate", "guides.edit", "help.respond", "players.teleport", "players.slay", "world.review"],
   admin: ["players.view", "players.message", "players.kick", "strikes.manage", "bans.manage", "server.save",
     "server.restart", "ai.events", "streamers.manage", "audit.view", "chat.moderate", "events.loot",
-    "applications.review", "guides.edit", "help.respond", "players.teleport", "players.slay"],
+    "applications.review", "guides.edit", "help.respond", "players.teleport", "players.slay", "world.rules", "world.review"],
 });
 
 // Which permission each existing console job needs.
@@ -60,7 +63,8 @@ const ACTION_PERMISSIONS = Object.freeze({
   set_ai_spawning: "settings.edit",
   set_ai_spawn_interval: "settings.edit",
   disable_ai_classes: "settings.edit",
-  set_game_ini: "settings.edit",
+  set_game_ini: "settings.all",
+  restore_game_ini: "settings.all",
   wild_ai: "ai.events",
   aievent_start: "ai.events",
   aievent_status: "ai.events",

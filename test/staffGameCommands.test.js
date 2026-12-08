@@ -176,9 +176,9 @@ test("staff jobs validate their parameters", () => {
 
 test("agent v0.8 reads only new ! chat lines and calls three fixed AdminActions verbs", () => {
   const script = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
-  assert.match(script, /agentVersion = 'v0\.8-staff'/);
+  assert.match(script, /agentVersion = 'v0\.9-world'/);
   assert.match(script, /staffActions = \$true/);
-  assert.match(script, /\$Arguments\[0\] -notin @\('teleport_to', 'unstuck', 'slay'\)/);
+  assert.match(script, /\$Arguments\[0\] -notin @\('teleport_to', 'unstuck', 'slay', 'teleport_point'\)/);
   const reader = script.slice(script.indexOf("function Read-StaffChatLines"), script.indexOf("function Invoke-AdminActions"));
   assert.match(reader, /\$script:chatOffset = \$len/, "starts at the end of the log");
   assert.doesNotMatch(script, /Invoke-Expression|\biex\b|Stop-Process|Start-Process/i);
