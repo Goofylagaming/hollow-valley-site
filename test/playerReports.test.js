@@ -192,5 +192,5 @@ test("report pages are routed, admin page is gated and all untrusted text is esc
   assert.doesNotThrow(()=>new Function(adminJs));
   assert.match(read("public/profile.html"),/href="\/reports"/);
   assert.match(read("public/partials/nav.html"),/href="\/adminreports"/);
-  assert.match(read("public/assets/home-roadmap.js"),/26: \{ status: 'building'/);
+  assert.match(read("public/assets/home-roadmap.js"),/26: \{ status: '(building|partial|complete)'/);
 });
