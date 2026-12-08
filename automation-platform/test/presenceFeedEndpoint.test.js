@@ -159,3 +159,15 @@ test('BinaryLane presence feed is private, validated, deduplicated and reconcile
   assert.equal(sessions[0].steam_id, steamId);
   assert.ok(sessions[0].ended_at);
 });
+
+test('presence feed accepts PowerShell round-trip timestamps with 7 fractional digits', async (t) => {
+  const server = await listen();
+  t.after(() => close(server));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const iso = new Date(Date.now() - 5000).toISOString();
+  const sampledAt = iso.replace(/Z$/, '4567Z'); // e.g. 2026-12-08T06:57:20.1234567Z
+  const response = await post(base, { sampleId: 'binarylane-ps-roundtrip-0001', sampledAt, players: [] });
+  assert.ok([200, 201, 202].includes(response.status), `status ${response.status}`);
+  const body = await response.json();
+  assert.equal(body.sampledAt, iso);
+});

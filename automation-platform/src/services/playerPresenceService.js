@@ -354,7 +354,11 @@ async function ingestExternalPresenceSnapshot(input = {}) {
     throw presenceFeedError('PRESENCE_SAMPLE_INVALID', 'sampleId must be 8-180 safe characters');
   }
 
-  const sampledAtMs = parseSourceTimestamp(input.sampledAt);
+  // The VPS agent sends PowerShell round-trip times (7 fractional digits).
+  // Keep millisecond precision so they parse like any other ISO-8601 time.
+  const sampledAtMs = parseSourceTimestamp(typeof input.sampledAt === 'string'
+    ? input.sampledAt.replace(/(\.\d{3})\d+(?=Z|[+-]\d{2}:\d{2}$|$)/, '$1')
+    : input.sampledAt);
   if (sampledAtMs === null) {
     throw presenceFeedError('PRESENCE_SAMPLE_INVALID', 'sampledAt must be a valid ISO-8601 timestamp');
   }
