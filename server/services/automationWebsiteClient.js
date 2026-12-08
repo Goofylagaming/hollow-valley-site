@@ -531,11 +531,24 @@ function adminCreditWallet({ steamId, amount }) {
 function creditReward({ steamId, amount, rewardKey }) {
   const credit = Number(amount);
   if (!Number.isSafeInteger(credit) || credit <= 0 || credit > 100000) throw new Error('Reward must be 1 to 100,000 coins');
-  if (!/^(streamer|viewer|nesting|loot):[\w:-]{8,100}$/.test(String(rewardKey || ''))) throw new Error('Invalid reward key');
+  if (!/^(streamer|viewer|nesting|loot|arena|invite):[\w:-]{8,100}$/.test(String(rewardKey || ''))) throw new Error('Invalid reward key');
   return call('/admin-wallet/credit', {
     method: 'POST',
     body: { steamId: validateSteamId(steamId), amount: credit, rewardKey },
   });
+}
+
+// Roadmap 2: #33 item inventory and #49 skin rentals.
+function getInventory(steamId) {
+  return call(`/inventory/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+function getSkinRentals(steamId) {
+  return call(`/skin-rentals/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+function rentSkin({ steamId, skinId, requestId }) {
+  if (!/^[A-Za-z0-9_-]{8,128}$/.test(String(skinId || ''))) throw new Error('Invalid skin');
+  if (!/^[A-Za-z0-9_-]{8,80}$/.test(String(requestId || ''))) throw new Error('Invalid request');
+  return call('/skin-rentals', { method: 'POST', body: { steamId: validateSteamId(steamId), skinId: String(skinId), requestId: String(requestId) } });
 }
 
 function getDinoMarketplaceState() {
@@ -1078,6 +1091,7 @@ function uploadAdminRestore({ steamId, slot, restore, fullNutrients = false }) {
 }
 
 module.exports = {
+  getInventory, getSkinRentals, rentSkin,
   getPlayerMilestones: (steamId, after) => call('/milestones/' + encodeURIComponent(validateSteamId(steamId)) + (after === undefined ? '' : '?after=' + encodeURIComponent(String(after)))),
   setPlayerMilestonePreferences: (steamId, body) => call('/milestones/' + encodeURIComponent(validateSteamId(steamId)) + '/preferences', { method: 'POST', body }),
   arcadeRewardsRequest: (action, body) => call('/admin-wallet/arcade-rewards/' + action, {method:'POST',body}),
