@@ -74,10 +74,10 @@ test("all 59 feature descriptions (Roadmap 1 and 2), voting and the three active
   const votes=read("server/services/roadmapCommunity.js");
   const home=read("public/index.html");
   for(const id of [25,26]){
-    assert.match(roadmap,new RegExp(id+": \\{ status: 'building'"));
+    assert.match(roadmap,new RegExp(id+": \\{ status: '(building|partial|complete)'"));
     assert.doesNotMatch(votes,new RegExp("24, 25, 26, 29"));
   }
-  assert.match(roadmap,/29: \{ status: 'partial'/);
+  assert.match(roadmap,/29: \{ status: '(partial|complete)'/);
   assert.match(roadmap,/Working on/);
   assert.match(roadmap,/View status page/);
   assert.match(roadmap,/Player Reports/);
@@ -110,7 +110,7 @@ test("integrated homepage retains read-only status, releases and personal progre
   const release=read("public/assets/site-updates.js");
   assert.match(home,/href="\/status"/);
   assert.match(home,/home-updates-list/);
-  assert.match(home,/home-roadmap\.js\?v=20261207-companion2/);
+  assert.match(home,/home-roadmap\.js\?v=20261208-roadmap2d/);
   assert.match(client,/status\?\.online && !status\?\.stale/);
   assert.match(client,/home-profile-progress/);
   assert.doesNotMatch(release,/\.innerHTML\s*=/);

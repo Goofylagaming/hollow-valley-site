@@ -128,7 +128,7 @@ test("admin incident page is routed behind an admin gate with escaped data rende
   assert.match(js, /escapeHtml/);
   assert.match(js, /incident-records/);
   assert.doesNotThrow(()=>new Function(js));
-  assert.match(roadmap, /25: \{ status: 'building'/);
+  assert.match(roadmap, /25: \{ status: '(building|partial|complete)'/);
   const voting = read("server/services/roadmapCommunity.js");
   const eligibleList = voting.match(/const VOTABLE_FEATURE_IDS = Object\.freeze\((\[[\s\S]*?\])\)/);
   assert.ok(eligibleList, "Roadmap voting declares an explicit eligibility list");

@@ -42,8 +42,8 @@ test("CommandBridge v006.10 routes admin_slay, self_slay, teleport_to and privat
 
 test("AdminActions v009 resolves Steam target, applies zero health, teleports and messages privately", () => {
   const lua = read("server-mods/AdminActions/Scripts/main.lua");
-  assert.match(lua, /AdminActions v009/);
-  assert.match(lua, /MOD_VERSION = "v009"/);
+  assert.match(lua, /AdminActions v010/);
+  assert.match(lua, /MOD_VERSION = "v010"/);
   assert.match(lua, /GetControllerBySteamId\(steam\)/);
   assert.match(lua, /K2_GetPawn\(\)/);
   assert.match(lua, /SetSmited\(\)/);

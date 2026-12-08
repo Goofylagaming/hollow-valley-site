@@ -36,10 +36,10 @@ test('global chat for the live feed (#50): global channel only, names only, no S
   assert.equal(JSON.stringify(body).includes('7656119'), false);
 });
 
-test('website reward keys: loot, nesting and viewer rewards are paid once each; unknown prefixes are plain credits', () => {
+test('website reward keys: loot, nesting, viewer, arena and invite rewards are paid once each; unknown prefixes are plain credits', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/routes/websiteAdminWalletRoutes.js'), 'utf8');
-  assert.match(source, /\^\(streamer\|viewer\|nesting\|loot\):/);
-  for (const kind of ['viewer_reward', 'nesting_prize', 'loot_drop', 'streamer_reward']) assert.match(source, new RegExp(`kind: '${kind}'`));
+  assert.match(source, /\^\(streamer\|viewer\|nesting\|loot\|arena\|invite\):/);
+  for (const kind of ['viewer_reward', 'nesting_prize', 'loot_drop', 'streamer_reward', 'arena_prize', 'invite_reward']) assert.match(source, new RegExp(`kind: '${kind}'`));
   assert.match(source, /idempotencyKey: rewardKey \? `reward:\$\{rewardKey\}`/);
 });
 

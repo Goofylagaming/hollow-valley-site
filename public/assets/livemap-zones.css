@@ -1,0 +1,5 @@
+#tracker-zones { pointer-events: none; z-index: 11; }
+.map-zone { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed rgba(74, 222, 128, .9); background: rgba(74, 222, 128, .12); }
+.map-zone.sanctuary { border-color: rgba(96, 165, 250, .95); background: rgba(96, 165, 250, .14); }
+.map-zone span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 700 11px/1.2 system-ui, sans-serif; color: #fff; background: rgba(0, 0, 0, .65); padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+.layer-swatch.zone { background: #4ade80; border-radius: 50%; }

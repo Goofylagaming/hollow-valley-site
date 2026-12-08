@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>World rules | Hollow Valley console</title>
+  <link rel="stylesheet" href="/assets/console-page.css?v=1">
+</head>
+<body>
+  <h1>World rules and fair play</h1>
+  <p class="intro">Spawn and arena spots, zones, species caps, Arena Nights, seasons, and the AFK, cheat, zone and damage logs. You only see the parts your role allows. Each feature has its own website switch, shown below.</p>
+
+  <section class="panel" id="switch-panel"><h2>Switches</h2><div id="switches"></div></section>
+
+  <section class="panel hidden" id="points-panel">
+    <h2>Spawn regions and arena spot</h2>
+    <p class="muted">Stand your own dinosaur on the spot in game, then save it here. The exact position, height included, is used when moving players. Saving a new arena spot replaces the old one.</p>
+    <form id="point-form" class="row">
+      <label>Kind <select name="kind"><option value="spawn">Spawn region</option><option value="arena">Arena</option></select></label>
+      <label>Name <input name="name" maxlength="40" required placeholder="e.g. South Plains meadow"></label>
+      <button type="submit">Save where I'm standing</button>
+    </form>
+    <table><thead><tr><th>Kind</th><th>Name</th><th>Where</th><th></th></tr></thead><tbody id="point-list"></tbody></table>
+    <div class="msg" id="point-msg"></div>
+  </section>
+
+  <section class="panel hidden" id="zones-panel">
+    <h2>Zones</h2>
+    <p class="muted">Lat/Long are the Live Map numbers. Safe: no fighting. Sanctuary: no fighting, and carnivores are asked to move on. A camping limit warns players who stay too long and flags them for review.</p>
+    <form id="zone-form" class="row">
+      <label>Name <input name="name" maxlength="40" required></label>
+      <label>Kind <select name="kind"><option value="safe">Safe</option><option value="sanctuary">Sanctuary</option></select></label>
+      <label>Lat <input name="lat" type="number" step="1" required style="width:6em"></label>
+      <label>Long <input name="long" type="number" step="1" required style="width:6em"></label>
+      <label>Radius (m) <input name="radiusM" type="number" min="20" max="2000" value="200" style="width:7em"></label>
+      <label>Camping limit (min) <input name="campMinutes" type="number" min="5" max="600" style="width:7em" placeholder="none"></label>
+      <label>Rules shown <input name="rules" maxlength="300" style="width:18em"></label>
+      <button type="submit">Add zone</button>
+    </form>
+    <table><thead><tr><th>Zone</th><th>Kind</th><th>Where</th><th>Radius</th><th>Camping</th><th></th></tr></thead><tbody id="zone-list"></tbody></table>
+    <div class="msg" id="zone-msg"></div>
+  </section>
+
+  <section class="panel hidden" id="caps-panel">
+    <h2>Species caps and apex queue</h2>
+    <p class="muted" id="caps-note"></p>
+    <form id="cap-form" class="row">
+      <label>Species <input name="species" required maxlength="40" placeholder="Tyrannosaurus"></label>
+      <label>Cap <input name="cap" type="number" min="0" max="200" style="width:6em" placeholder="empty = no cap"></label>
+      <button type="submit">Save cap</button>
+    </form>
+    <table><thead><tr><th>Species</th><th>Cap</th><th>Live now</th><th>Reserved</th><th>Queue</th></tr></thead><tbody id="cap-list"></tbody></table>
+    <div class="msg" id="cap-msg"></div>
+  </section>
+
+  <section class="panel hidden" id="arena-panel">
+    <h2>Arena Nights</h2>
+    <p class="muted" id="arena-note"></p>
+    <form id="arena-form" class="row">
+      <label>Day <select name="weekday"></select></label>
+      <label>Start (Brisbane) <input name="startTime" pattern="[0-2][0-9]:[0-5][0-9]" style="width:6em"></label>
+      <label>Minutes <input name="minutes" type="number" min="10" max="180" style="width:6em"></label>
+      <label>Winner coins <input name="prize" type="number" min="0" max="100000" style="width:8em"></label>
+      <label>Participation coins <input name="participation" type="number" min="0" max="10000" style="width:8em"></label>
+      <label>Arena radius (m) <input name="radiusM" type="number" min="30" max="1000" style="width:7em"></label>
+      <button type="submit">Save schedule</button>
+      <button type="button" class="ghost" id="arena-cancel">Cancel next night</button>
+      <button type="button" class="ghost" id="arena-retry">Retry failed payouts</button>
+    </form>
+    <div id="arena-board"></div>
+    <div class="msg" id="arena-msg"></div>
+  </section>
+
+  <section class="panel hidden" id="seasons-panel">
+    <h2>Seasons</h2>
+    <p class="muted" id="seasons-note"></p>
+    <table><thead><tr><th>Season</th><th>Description</th><th>Growth</th><th>AI density</th><th>Weather</th><th></th></tr></thead><tbody id="season-list"></tbody></table>
+    <div class="msg" id="season-msg"></div>
+  </section>
+
+  <section class="panel hidden" id="flags-panel">
+    <h2>AFK and cheat checks</h2>
+    <p class="muted">Cheat flags never act on their own. Check the player, then mark the flag reviewed with a note.</p>
+    <table><thead><tr><th>When</th><th>Player</th><th>Flag</th><th>Detail</th><th></th></tr></thead><tbody id="flag-list"></tbody></table>
+    <h2 style="margin-top:16px">Recent AFK kicks</h2>
+    <table><thead><tr><th>When</th><th>Steam ID</th><th>Why</th></tr></thead><tbody id="afk-list"></tbody></table>
+    <div class="msg" id="flag-msg"></div>
+  </section>
+
+  <section class="panel hidden" id="zoneflags-panel">
+    <h2>Zone flags and species cap removals</h2>
+    <table><thead><tr><th>When</th><th>Zone</th><th>Flag</th><th>Detail</th><th></th></tr></thead><tbody id="zoneflag-list"></tbody></table>
+    <h2 style="margin-top:16px">Over-cap new dinosaurs</h2>
+    <table><thead><tr><th>When</th><th>Player</th><th>Species</th><th>Outcome</th></tr></thead><tbody id="overcap-list"></tbody></table>
+  </section>
+
+  <section class="panel hidden" id="damage-panel">
+    <h2>Damage log</h2>
+    <p class="muted">Built from each player's health every few seconds: The Isle doesn't log single hits. The likely attacker is the nearest other player at the time.</p>
+    <form id="damage-form" class="row">
+      <label>Steam ID <input name="steamId" pattern="\d{17}" placeholder="all players" style="width:13em"></label>
+      <label>From <input name="from" type="datetime-local"></label>
+      <label>To <input name="to" type="datetime-local"></label>
+      <button type="submit">Search</button>
+    </form>
+    <table><thead><tr><th>When</th><th>Hurt</th><th>Lost</th><th>Likely attacker</th><th>Where</th></tr></thead><tbody id="damage-list"></tbody></table>
+    <div class="msg" id="damage-msg"></div>
+  </section>
+
+  <section class="panel hidden" id="invites-panel">
+    <h2>Invites</h2>
+    <table><thead><tr><th>Since</th><th>Friend</th><th>Invited by</th><th>Status</th></tr></thead><tbody id="invite-list"></tbody></table>
+  </section>
+
+  <script src="/assets/console-page.js?v=1"></script>
+  <script src="/assets/console-world.js?v=1"></script>
+</body>
+</html>

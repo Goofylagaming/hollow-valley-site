@@ -76,6 +76,8 @@ router.post("/", requireAuth, async (req, res) => {
       steamId, targetSteamId, groupId: group.id, payWith: req.body?.payWith === "points" ? "points" : "coins",
       supporterTier: activeSupporterTier(req.user),
     });
+    // The AFK/cheat check (#38) must not flag a move the website made.
+    try { require("../services/worldWatch").noteTeleport(steamId, "group-teleport"); } catch { /* best effort */ }
     return res.json(result);
   } catch (error) {
     const mapped = mapError(error, "Teleport failed.");

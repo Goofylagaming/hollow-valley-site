@@ -20,7 +20,7 @@ app.get('/api/mapdata',(_req,res)=>res.json({mapVersion:'synthetic',layers:{salt
 app.get('/api/map/activity',(_req,res)=>res.json({trackingEnabled:false,topSpecies:[],activityTrend:[]}));
 app.get('/api/mydinos/prime-tracker',(_req,res)=>res.json({enabled:false}));
 app.get('/api/live-map/territory-overlay/overlay-state',(_req,res)=>res.status(401).json({error:'Fixture overlay unavailable'}));
-app.get('/api/heat',(_req,res)=>res.json({state:{enabled:false},players:[]}));app.get('/api/loot-drops',(_req,res)=>res.json({enabled:false,drops:[]}));app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected fixture API'});});
+app.get('/api/world',(_req,res)=>res.json({enabled:false,zones:[]}));app.get('/api/heat',(_req,res)=>res.json({state:{enabled:false},players:[]}));app.get('/api/loot-drops',(_req,res)=>res.json({enabled:false,drops:[]}));app.use('/api',(req,res)=>{unexpected.push(req.method+' '+req.path);res.status(404).json({error:'Unexpected fixture API'});});
 app.use(express.static(path.resolve(__dirname,'../public')));
 (async()=>{
  const server=app.listen(0,'127.0.0.1');let browser;

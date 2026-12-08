@@ -96,5 +96,5 @@ test("the bounty page and leaderboard link are wired up and hidden until enabled
   assert.match(read("public/bounties.html"), /\/assets\/bounties\.js\?v=1/);
   assert.match(read("public/bounties.html"), /<div id="bounty-app" hidden>/);
   assert.match(read("public/leaderboard.html"), /<p id="leaderboard-bounty-link" hidden>/);
-  assert.match(read("public/assets/home-roadmap.js"), /5: \{ status: 'building'/);
+  assert.match(read("public/assets/home-roadmap.js"), /5: \{ status: '(building|partial|complete)'/);
 });

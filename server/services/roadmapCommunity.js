@@ -12,7 +12,9 @@ const MAX_VOTES = 3;
 // Roadmap 2 (7 Dec 2026): the idea-stage items #32-#49 open for voting. #32 Dino
 // Care, #34 overlay, #36 bans, #37 staff team, #41 backups and #47 streamers are
 // already in development and stay off the ballot.
-const VOTABLE_FEATURE_IDS = Object.freeze([33, 35, 38, 39, 40, 42, 43, 44, 45, 46, 48, 49]);
+// Every Roadmap 2 idea is now being built (8 Dec 2026), so none is open for votes.
+// Existing votes stay in roadmap_votes; they no longer use ballot slots.
+const VOTABLE_FEATURE_IDS = Object.freeze([]);
 let votable = VOTABLE_FEATURE_IDS;
 let eligible = new Set(votable);
 
