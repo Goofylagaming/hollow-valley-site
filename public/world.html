@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Hollow Valley world rules: this week's season and forecast, safe zones, species caps and apex queue, Arena Nights, choose your spawn and Prime goals.">
+  <title>World | Hollow Valley</title>
+  <link rel="stylesheet" href="/assets/styles.css?v=38">
+  <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
+  <style>
+    main .primary-button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 9px 18px; font-size: 15px; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+    .world-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .world-grid .panel { line-height: 1.55; padding: 20px 22px; }
+    .world-grid ul, .world-grid ol { padding-left: 1.2em; margin: .4em 0; }
+    .world-grid li { margin: .25em 0; }
+    .goal-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; margin: 4px 0 10px; }
+    .goal-bar span { display: block; height: 100%; background: #4ade80; }
+    .world-grid select, .world-grid button { margin-top: 6px; }
+    .muted { opacity: .75; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="nav-slot"></div>
+    <main>
+      <section class="page-header">
+        <p class="overline green">WORLD RULES</p>
+        <h1>How the Valley works this week.</h1>
+        <p class="section-intro" id="world-intro">Loading…</p>
+      </section>
+      <section class="roster-section world-grid" id="world-body" hidden>
+        <div class="panel" id="season-panel"><h3>Season and forecast</h3><div id="season"></div></div>
+        <div class="panel" id="arena-panel" hidden><h3>Arena Nights</h3><div id="arena"></div></div>
+        <div class="panel" id="spawn-panel" hidden><h3>Choose your spawn</h3><div id="spawn"></div></div>
+        <div class="panel" id="prime-panel" hidden><h3>Prime goals</h3><div id="prime"></div></div>
+        <div class="panel" id="caps-panel" hidden><h3>Species caps and apex queue</h3><div id="caps"></div></div>
+        <div class="panel" id="zones-panel" hidden><h3>Safe zones and sanctuaries</h3><div id="zones"></div></div>
+      </section>
+      <p class="section-intro" id="world-msg" role="status"></p>
+    </main>
+    <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
+  </div>
+  <script src="/assets/common.js?v=2026112001"></script>
+  <script src="/assets/world.js?v=2"></script>
+</body>
+</html>

@@ -239,6 +239,13 @@ function fulfillClaim({ claimId, steamId, skinId }) {
     // the catalogue under the same lock as the permanent unlock insertion.
     const {entry,preset}=find(skinId);
     if (entry.state !== 'published' || !entry.verified_at || !preset.membershipVerifiedSpecies.length) fail('This skin is not available for membership claims.', 'PREMIUM_SKIN_UNAVAILABLE',409);
+    // A skin the player is renting (#49) becomes theirs for good when claimed.
+    if (require('./skinRentalService').convertIfRented(steam,preset.id,`membership:${claim}`)) {
+      store.db.prepare('INSERT INTO economy_membership_skin_claims (claim_id,steam_id,skin_id,preset_id) VALUES (?,?,?,?)').run(claim,steam,entry.id,preset.id);
+      grantedPreset = skins.getPresetForPlayer(steam,preset.id);
+      store.db.exec('COMMIT');
+      return { claimId:claim,skinId:String(skinId),presetId:preset.id,duplicate:false,alreadyOwned:false,convertedRental:true,preset:grantedPreset };
+    }
     if (store.hasSkinUnlock(steam,preset.id) || preset.owner_steam_id === steam) {
       store.db.exec('COMMIT'); return { claimId:claim,skinId:entry.id,presetId:preset.id,duplicate:true,alreadyOwned:true };
     }

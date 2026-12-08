@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Everything you own on Hollow Valley in one place: Valley Coin, points, crates, skins, skin rentals, Dino Storage and body drops, plus your invite link.">
+  <title>Inventory | Hollow Valley</title>
+  <link rel="stylesheet" href="/assets/styles.css?v=38">
+  <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
+  <style>
+    main .primary-button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 9px 18px; font-size: 15px; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+    .inv-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .inv-grid .panel { line-height: 1.55; padding: 20px 22px; }
+    .inv-grid ul { padding-left: 1.2em; margin: .4em 0; }
+    .inv-grid li { margin: .25em 0; }
+    .big { font-size: 1.6rem; font-weight: 700; }
+    .muted { opacity: .75; }
+    .invite-link { font-family: ui-monospace, monospace; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="nav-slot"></div>
+    <main>
+      <section class="page-header">
+        <p class="overline green">INVENTORY</p>
+        <h1>Everything you own.</h1>
+        <p class="section-intro" id="inv-intro">Loading…</p>
+      </section>
+      <section class="roster-section inv-grid" id="inv-body" hidden>
+        <div class="panel"><h3>Currency</h3><div id="currency"></div></div>
+        <div class="panel"><h3>Crates and rewards</h3><div id="crates"></div></div>
+        <div class="panel"><h3>Dino Storage</h3><div id="storage"></div></div>
+        <div class="panel"><h3>Body drops</h3><div id="bodydrop"></div></div>
+        <div class="panel"><h3>Skins</h3><div id="skins"></div></div>
+      </section>
+      <section class="roster-section inv-grid">
+        <div class="panel" id="rentals-panel" hidden><h3>Rent a premium skin</h3><div id="rentals"></div></div>
+        <div class="panel" id="invites-panel" hidden><h3>Invite a friend</h3><div id="invites"></div></div>
+      </section>
+      <p class="section-intro" id="inv-msg" role="status"></p>
+    </main>
+    <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
+  </div>
+  <script src="/assets/common.js?v=2026112001"></script>
+  <script src="/assets/inventory.js?v=2"></script>
+</body>
+</html>

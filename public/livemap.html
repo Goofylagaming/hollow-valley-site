@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="assets/livemap-pins.css?v=1">
   <link rel="stylesheet" href="assets/livemap-wanted.css?v=1">
   <link rel="stylesheet" href="assets/livemap-loot.css?v=1">
+  <link rel="stylesheet" href="assets/livemap-zones.css?v=1">
   <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
 </head>
 <body>
@@ -74,6 +75,7 @@
                   <svg class="map-layer" id="tracker-trails" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
                   <div class="map-layer" id="tracker-markers"></div>
                   <div class="map-layer" id="tracker-wanted" aria-label="Wanted players, rough regions"></div>
+                  <div class="map-layer" id="tracker-zones" aria-label="Safe zones and sanctuaries"></div>
                   <div class="map-layer" id="tracker-loot" aria-label="Loot drops"></div>
                   <div class="map-layer" id="tracker-target-pins"></div>
                   <div class="map-layer" id="map-navigation-layer" aria-hidden="true"></div>
@@ -97,6 +99,7 @@
             <p class="overline green">MAP LAYERS</p>
             <label class="layer-toggle"><input type="checkbox" id="layer-players" checked><span class="layer-swatch player"></span>Player tracking</label>
             <label class="layer-toggle" id="wanted-layer-row" hidden><input type="checkbox" id="layer-wanted" checked><span class="layer-swatch wanted"></span>Wanted players (rough region)</label>
+            <label class="layer-toggle" id="zones-layer-row" hidden><input type="checkbox" id="layer-zones" checked><span class="layer-swatch zone"></span>Safe zones</label>
             <label class="layer-toggle" id="loot-layer-row" hidden><input type="checkbox" id="layer-loot" checked><span class="layer-swatch loot"></span>Loot drops</label>
             <label class="layer-toggle"><input type="checkbox" id="layer-trails" checked><span class="layer-swatch trail"></span>My dino trail</label>
             <div class="trail-tools" id="trail-tools">
@@ -172,6 +175,7 @@
   <link rel="stylesheet" href="/assets/livemap-discovery.css?v=1">
   <script src="assets/livemap-wanted.js?v=1"></script>
   <script src="assets/livemap-loot.js?v=1"></script>
+  <script src="assets/livemap-zones.js?v=1"></script>
   <script src="assets/prime-zone-reset.js?v=1"></script>
 </body>
 </html>

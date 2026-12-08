@@ -1,4 +1,4 @@
-# Hollow Valley owner management agent v0.8
+# Hollow Valley owner management agent v0.9
 # Outbound HTTPS only. No inbound RDP, RCON, WinRM or arbitrary shell endpoint.
 # v0.3 adds the owner console actions. Every action is a fixed, named operation
 # with re-validated parameters: local RCON on 127.0.0.1, four allowlisted
@@ -21,6 +21,15 @@
 # in 15 min"): it reads Mods\HerbiCare\Saved\outbox.ndjson and sends each line
 # with the game's own direct-message RCON command (0x11). Steam ID must be 17
 # digits, text is cleaned and capped, and at most 10 are sent per poll.
+# v0.9 adds the Roadmap 2 world rules and the full settings editor:
+#  - teleport_point: AdminActions v010 moves one player's live dinosaur to an
+#    exact spot staff saved in game (spawn choice #35, Arena Nights #46);
+#  - grant_prime: the DinoStorage mod's existing "prime" command (#45);
+#  - every Game.ini line is reported with the heartbeat (passwords, tokens and
+#    webhooks replaced by [hidden]), and set_game_ini / restore_game_ini change
+#    lines or put a backup back (#40). Edits only apply when Game.ini still
+#    matches the hash the website saw, Game.ini is backed up first, and secret
+#    keys can't be changed from the website.
 [CmdletBinding()]
 param(
     [ValidateSet('https://hollow-valley-management-staging.onrender.com', 'https://hollowvalleyisle.com')]
@@ -225,11 +234,13 @@ try {
         }
         return @{
             sampledAt = $sampledAt
-            agentVersion = 'v0.8-staff'
+            agentVersion = 'v0.9-world'
             allowTaskWrites = [bool]$AllowTaskWrites
             consoleActions = $true
             staffActions = $true
+            worldActions = $true
             settings = (Read-GameSettings)
+            gameIni = (Read-GameIniAll)
             eventAi = (Read-EventAiState)
             backups = (Read-BackupState)
             server = @{
@@ -417,6 +428,131 @@ try {
         return "Game.ini $Key=$Value (backup $(Split-Path -Leaf $backup))"
     }
 
+    # Full settings editor (#40, v0.9). Secret values never leave the VPS.
+    $IniSecretKey = '(?i)password|secret|token|webhook|apikey'
+    function Get-GameIniHash {
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try { return (($sha.ComputeHash([System.IO.File]::ReadAllBytes($GameIniPath)) | ForEach-Object { $_.ToString('x2') }) -join '') }
+        finally { $sha.Dispose() }
+    }
+    function Read-GameIniAll {
+        if (-not (Test-Path -LiteralPath $GameIniPath)) { return $null }
+        $section = ''
+        $out = [System.Collections.Generic.List[object]]::new()
+        foreach ($line in [System.IO.File]::ReadAllLines($GameIniPath)) {
+            if ($line -match '^\s*\[(.+?)\]\s*$') { $section = $Matches[1]; continue }
+            if ($line -match '^\s*([A-Za-z][A-Za-z0-9_.]{0,63})\s*=(.*)$') {
+                $key = $Matches[1]
+                $value = if ($key -match $IniSecretKey) { '[hidden]' } else { $Matches[2].Trim() }
+                if ($value.Length -gt 300) { $value = $value.Substring(0, 300) }
+                $out.Add(@{ section = $section; key = $key; value = $value })
+                if ($out.Count -ge 600) { break }
+            }
+        }
+        $backups = @()
+        if (Test-Path -LiteralPath $GameIniBackupDir) {
+            $backups = @(Get-ChildItem -LiteralPath $GameIniBackupDir -Filter 'Game.ini.*.bak' | Sort-Object LastWriteTime -Descending | Select-Object -First 30 | ForEach-Object { $_.Name })
+        }
+        return @{ hash = (Get-GameIniHash); lines = @($out); backups = $backups }
+    }
+    function Backup-GameIni {
+        New-Item -ItemType Directory -Path $GameIniBackupDir -Force | Out-Null
+        $backup = Join-Path $GameIniBackupDir ('Game.ini.' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.bak')
+        Copy-Item -LiteralPath $GameIniPath -Destination $backup -Force
+        Get-ChildItem -LiteralPath $GameIniBackupDir -Filter 'Game.ini.*.bak' |
+            Sort-Object LastWriteTime -Descending | Select-Object -Skip 30 | Remove-Item -Force
+        return (Split-Path -Leaf $backup)
+    }
+    function Set-GameIniLines {
+        param([string]$ExpectHash, [object[]]$Changes)
+        if (-not (Test-Path -LiteralPath $GameIniPath)) { throw 'Game.ini not found.' }
+        if ($ExpectHash -notmatch '^[0-9a-f]{64}$') { throw 'Rejected: invalid settings version.' }
+        if ((Get-GameIniHash) -ne $ExpectHash) { throw 'Game.ini changed since the console loaded it. Reload and try again; nothing was changed.' }
+        if ($Changes.Count -lt 1 -or $Changes.Count -gt 40) { throw 'Rejected: 1 to 40 changes at a time.' }
+        $lines = [System.Collections.Generic.List[string]]::new([string[]][System.IO.File]::ReadAllLines($GameIniPath))
+        foreach ($c in $Changes) {
+            $sectionName = [string]$c.section
+            $key = [string]$c.key
+            if ($sectionName -notmatch '^[A-Za-z0-9_./ -]{1,120}$') { throw 'Rejected: invalid section.' }
+            if ($key -notmatch '^[A-Za-z][A-Za-z0-9_.]{0,63}$') { throw 'Rejected: invalid setting name.' }
+            if ($key -match $IniSecretKey) { throw "Rejected: $key can only be changed on the VPS." }
+            $occurrence = [int]$c.occurrence
+            $remove = ($c.remove -eq $true)
+            $value = [string]$c.value
+            if (-not $remove -and ($value.Length -gt 300 -or $value -match '[\x00-\x1f\x7f]' -or $value -eq '[hidden]')) { throw "Rejected: invalid value for $key." }
+            # Find the section's header and its last line.
+            $start = -1; $end = $lines.Count
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+                if ($lines[$i] -match '^\s*\[(.+?)\]\s*$') {
+                    if ($start -ge 0) { $end = $i; break }
+                    if ($Matches[1] -eq $sectionName) { $start = $i }
+                }
+            }
+            if ($occurrence -eq -1) {
+                if ($remove) { throw 'Rejected: nothing to remove.' }
+                if ($start -lt 0) {
+                    $lines.Add('')
+                    $lines.Add("[$sectionName]")
+                    $lines.Add("$key=$value")
+                } else {
+                    $at = $end
+                    while ($at - 1 -gt $start -and [string]::IsNullOrWhiteSpace($lines[$at - 1])) { $at-- }
+                    $lines.Insert($at, "$key=$value")
+                }
+                continue
+            }
+            if ($start -lt 0) { throw "Section [$sectionName] not found; nothing was changed." }
+            $seen = 0; $hit = -1
+            $pattern = '^\s*' + [regex]::Escape($key) + '\s*='
+            for ($i = $start + 1; $i -lt $end; $i++) {
+                if ($lines[$i] -match $pattern) {
+                    if ($seen -eq $occurrence) { $hit = $i; break }
+                    $seen++
+                }
+            }
+            if ($hit -lt 0) { throw "$key (line $occurrence) not found; nothing was changed." }
+            if ($remove) { $lines.RemoveAt($hit) } else { $lines[$hit] = "$key=$value" }
+        }
+        $backup = Backup-GameIni
+        $tmp = $GameIniPath + '.console-tmp'
+        [System.IO.File]::WriteAllText($tmp, (($lines -join "`r`n") + "`r`n"), [Text.UTF8Encoding]::new($false))
+        Move-Item -LiteralPath $tmp -Destination $GameIniPath -Force
+        return "Game.ini: $($Changes.Count) change(s) saved (backup $backup). Most settings apply at the next restart."
+    }
+    function Restore-GameIni {
+        param([string]$Name)
+        if ($Name -notmatch '^Game\.ini\.\d{8}-\d{6}\.bak$') { throw 'Rejected: invalid backup name.' }
+        $source = Join-Path $GameIniBackupDir $Name
+        if (-not (Test-Path -LiteralPath $source)) { throw "Backup $Name not found on the VPS." }
+        $current = Backup-GameIni
+        Copy-Item -LiteralPath $source -Destination $GameIniPath -Force
+        return "Game.ini restored from $Name (the replaced file was saved as $current). Applies at the next restart."
+    }
+
+    # Prime goals (#45): the DinoStorage mod's existing "prime" verb via its cmd.flag file.
+    function Invoke-DinoStoragePrime {
+        param([string]$Steam, [string]$JobId)
+        $Steam = Assert-SteamId $Steam
+        $saved = Join-Path $ModsDir 'DinoStorage\Saved'
+        if (-not (Test-Path -LiteralPath $saved)) { throw 'The DinoStorage mod is not installed.' }
+        $id = 'prime-' + $JobId
+        [System.IO.File]::AppendAllText((Join-Path $saved 'cmd.flag'), "[$id] prime $Steam`n", [Text.UTF8Encoding]::new($false))
+        $results = Join-Path $ModsDir 'CommandBridge\Saved\results.ndjson'
+        $deadline = (Get-Date).AddSeconds(15)
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 700
+            if (-not (Test-Path -LiteralPath $results)) { continue }
+            $hit = Get-Content -LiteralPath $results -Tail 300 -ErrorAction SilentlyContinue |
+                Where-Object { $_ -like ('*"id":"' + $id + '"*') } | Select-Object -Last 1
+            if ($hit) {
+                $r = $hit | ConvertFrom-Json
+                if (-not $r.ok) { throw ('DinoStorage: ' + [string]$r.msg) }
+                return ('DinoStorage: ' + [string]$r.msg)
+            }
+        }
+        return 'Sent to DinoStorage; no reply within 15 seconds.'
+    }
+
     # Supporter queue skip (#52): VIPs= lines under [/Script/TheIsle.TIGameStateBase].
     function Sync-SupporterVips {
         param([string[]]$SteamIds)
@@ -590,8 +726,11 @@ try {
     function Invoke-AdminActions {
         param([string]$Steam, [string[]]$Arguments, [string]$JobId)
         $Steam = Assert-SteamId $Steam
-        if ($Arguments[0] -notin @('teleport_to', 'unstuck', 'slay')) { throw 'Rejected: AdminActions verb not in the allowlist.' }
-        if ($Arguments.Count -gt 1) { $null = Assert-SteamId $Arguments[1] }
+        if ($Arguments[0] -notin @('teleport_to', 'unstuck', 'slay', 'teleport_point')) { throw 'Rejected: AdminActions verb not in the allowlist.' }
+        if ($Arguments[0] -eq 'teleport_point') {
+            if ($Arguments.Count -ne 4) { throw 'Rejected: teleport_point needs X Y Z.' }
+            foreach ($a in $Arguments[1..3]) { if ($a -notmatch '^-?\d{1,8}$') { throw 'Rejected: invalid position.' } }
+        } elseif ($Arguments.Count -gt 1) { $null = Assert-SteamId $Arguments[1] }
         if (-not (Test-Path -LiteralPath $AdminActionsSaved)) { throw 'The AdminActions mod is not installed.' }
         $id = 'staff-' + $JobId
         $line = @{ id = $id; ts = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); steam = $Steam; args = @($Arguments) }
@@ -750,6 +889,15 @@ try {
             }
             'staff_unstuck' { return Invoke-AdminActions -Steam $p.steamId -Arguments @('unstuck') -JobId $Job.id }
             'staff_slay' { return Invoke-AdminActions -Steam $p.steamId -Arguments @('slay') -JobId $Job.id }
+            'teleport_point' {
+                $x = [string][int64](Assert-Number $p.x -10000000 10000000 -Integer)
+                $y = [string][int64](Assert-Number $p.y -10000000 10000000 -Integer)
+                $z = [string][int64](Assert-Number $p.z -1000000 1000000 -Integer)
+                return Invoke-AdminActions -Steam $p.steamId -Arguments @('teleport_point', $x, $y, $z) -JobId $Job.id
+            }
+            'grant_prime' { return Invoke-DinoStoragePrime -Steam $p.steamId -JobId $Job.id }
+            'set_game_ini' { return Set-GameIniLines -ExpectHash ([string]$p.expectHash) -Changes @($p.changes) }
+            'restore_game_ini' { return Restore-GameIni -Name ([string]$p.backup) }
             default { throw 'Action rejected: not in the local allowlist.' }
         }
     }

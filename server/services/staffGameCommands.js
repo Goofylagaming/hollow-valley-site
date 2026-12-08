@@ -281,6 +281,7 @@ function runCommand({ actor, actorName, cmd, access, online, now, queue, bans })
 
   if (cmd.name === "goto") {
     queue("staff_teleport", { steamId: actor, targetSteamId: target.steamId });
+    try { require("./worldWatch").noteTeleport(actor, "staff-goto"); } catch { /* best effort */ }
     log("goto", target.steamId, { name: target.name });
     return reply(`Teleporting you to ${target.name}...`);
   }

@@ -288,6 +288,11 @@ app.use('/api/website', (_req, res, next) => {
   next();
 }, require('./routes/websiteSupporterPerksRoutes'));
 
+app.use('/api/website', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, require('./routes/websiteRoadmap2bRoutes'));
+
 app.use('/api/website/territory-wars', (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
@@ -363,6 +368,7 @@ if (require.main === module) {
   backgroundTimers.push(serverHealthHistory.startServerHealthHistory());
   backgroundTimers.push(backupService.startBackups());
   backgroundTimers.push(require("./services/valleyLegacyService").start());
+  backgroundTimers.push(require('./services/skinRentalService').start());
   const server = app.listen(port, () => {
     console.log(`Hollow Valley automation platform listening on port ${port}`);
     console.log(`[storage] persistent=${storageHealth.databasePersistent} initializedAt=${storageHealth.initializedAt}`);

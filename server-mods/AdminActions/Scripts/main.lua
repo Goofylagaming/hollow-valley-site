@@ -1,4 +1,4 @@
--- AdminActions v009
+-- AdminActions v010
 -- Hollow Valley live player actions: admin slay, player self-slay (v006) and
 -- group teleport (v007).
 -- Slay remains the proven zero-health admin action.
@@ -12,12 +12,17 @@
 -- dinosaur to full health, and unstuck lifts it and nudges it to the nearest
 -- clear spot. Price, cooldown and the recent-combat lockout are decided by the
 -- automation service before the command is queued. Both need an in-game test.
+-- v010 adds teleport_point X Y Z (Roadmap 2 #35 spawn choice, #46 Arena
+-- Nights): move the player's own live dinosaur to an exact spot staff saved
+-- by standing on it, so the height is real. Each try is lifted a little and
+-- spread around the spot (a random start in the ring) so several players sent
+-- to the same spot don't land on each other. Needs an in-game test.
 -- v007 adds the teleport_to verb: move the player's live dinosaur next to
 -- another connected player's live dinosaur. Eligibility (same website group,
 -- Valley Coin cost) is decided by the automation service before queueing.
 
 local MOD_NAME    = "AdminActions"
-local MOD_VERSION = "v009"
+local MOD_VERSION = "v010"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -497,6 +502,56 @@ local function cmdTeleportTo(steam, targetSteam)
     return false, "Teleport failed: no clear spot near your group member. You were not moved."
 end
 
+-- ---------- teleport to a saved point (v010) ----------
+
+local POINT_OFFSETS = {
+    { 0, 0, 150 }, { 700, 0, 200 }, { 0, 700, 200 }, { -700, 0, 200 }, { 0, -700, 200 },
+    { 500, 500, 200 }, { -500, 500, 200 }, { 500, -500, 200 }, { -500, -500, 200 },
+    { 1400, 0, 300 }, { 0, 1400, 300 }, { -1400, 0, 300 }, { 0, -1400, 300 },
+}
+local POINT_ARRIVAL_TOLERANCE = 2500
+local POINT_LIMIT = 10000000
+pcall(function() math.randomseed(os.time()) end)
+
+local function cmdTeleportPoint(steam, xs, ys, zs)
+    if not validSteamId(steam) then return false, "invalid Steam ID" end
+    local x, y, z = tonumber(xs), tonumber(ys), tonumber(zs)
+    if x == nil or y == nil or z == nil or math.abs(x) > POINT_LIMIT or math.abs(y) > POINT_LIMIT or math.abs(z) > 1000000 then
+        return false, "invalid position"
+    end
+    local gm = findGameMode()
+    if gm == nil then return false, "Server not ready." end
+    local pawn, pawnErr = livePawnForSteam(gm, steam)
+    if pawn == nil then
+        return false, pawnErr == "offline" and "You are not connected to the server." or "You do not have a live dinosaur."
+    end
+    local from = actorLocation(pawn)
+    local anchor = { X = x, Y = y, Z = z }
+    local rotation
+    pcall(function() rotation = pawn:K2_GetActorRotation() end)
+    rotation = rotation or { Pitch = 0, Yaw = 0, Roll = 0 }
+    local species = describePawn(pawn)
+    local first = math.random(1, #POINT_OFFSETS)
+    for n = 0, #POINT_OFFSETS - 1 do
+        local index = ((first - 1 + n) % #POINT_OFFSETS) + 1
+        local offset = POINT_OFFSETS[index]
+        local dest = { X = x + offset[1], Y = y + offset[2], Z = z + offset[3] }
+        local callOk, callErr = pcall(function() pawn:K2_TeleportTo(dest, rotation) end)
+        if not callOk then
+            log(string.format("TeleportPoint K2_TeleportTo error steam=%s attempt=%d error=%s", steam, n + 1, tostring(callErr)))
+        end
+        pcall(function() pawn:ForceNetUpdate() end)
+        local arrived = actorLocation(pawn)
+        if arrived ~= nil and distance(arrived, anchor) <= POINT_ARRIVAL_TOLERANCE then
+            log(string.format("TeleportPoint applied steam=%s species=%s attempt=%d travelled=%.0f",
+                steam, species, n + 1, from and distance(from, arrived) or -1))
+            return true, string.format("Moved your %s.", species)
+        end
+    end
+    log(string.format("TeleportPoint failed steam=%s species=%s: no attempt arrived", steam, species))
+    return false, "Move failed: no clear spot at the destination. You were not moved."
+end
+
 -- ---------- Dino Care (v009) ----------
 
 local function maxHealthOf(pawn)
@@ -768,6 +823,8 @@ local function handleCommand(steam, tokens)
         return cmdSlay(steam, { playerInitiated = true })
     elseif verb == "teleport_to" then
         return cmdTeleportTo(steam, tokens[2])
+    elseif verb == "teleport_point" then
+        return cmdTeleportPoint(steam, tokens[2], tokens[3], tokens[4])
     elseif verb == "self_heal" then
         return cmdSelfHeal(steam)
     elseif verb == "unstuck" then

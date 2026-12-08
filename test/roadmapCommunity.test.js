@@ -317,9 +317,9 @@ test('spectator development preserves historical votes and frees all active ball
  const steam='76561198000000027';db.prepare('INSERT INTO roadmap_votes(steam_id,feature_id) VALUES(?,27)').run(steam);for(const id of [6,28])voting.setVote(steam,id,true);const result=voting.voteSummary(steam);assert.equal(result.counts[27],1);assert.deepEqual(result.myVotes,[6,28]);assert.equal(result.eligibleFeatureIds.includes(27),false);assert.throws(()=>voting.setVote(steam,27,true),{code:'FEATURE_NOT_VOTABLE'});assert.equal(db.prepare('SELECT COUNT(*) n FROM roadmap_votes WHERE steam_id=? AND feature_id=27').get(steam).n,1);db.prepare('DELETE FROM roadmap_votes WHERE steam_id=?').run(steam);
 });
 
-test("Roadmap 1 has left idea voting and only Roadmap 2 idea-stage items are votable", () => {
-  assert.deepEqual(voting.VOTABLE_FEATURE_IDS, [33, 35, 38, 39, 40, 42, 43, 44, 45, 46, 48, 49]);
-  for (const building of [32, 34, 36, 37, 41, 47]) assert.equal(voting.VOTABLE_FEATURE_IDS.includes(building), false);
+test("every Roadmap 1 and Roadmap 2 item has left idea voting (all are being built)", () => {
+  assert.deepEqual(voting.VOTABLE_FEATURE_IDS, []);
+  for (const building of [32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49]) assert.equal(voting.VOTABLE_FEATURE_IDS.includes(building), false);
   assert.equal(voting.VOTABLE_FEATURE_IDS.some((id) => id <= 31), false);
 });
 
@@ -333,7 +333,7 @@ test("an older vote table limited to features 1-30 is widened without losing vot
   old.exec("INSERT INTO roadmap_votes (steam_id, feature_id) VALUES ('76561198000000001', 6)");
   old.close();
   const script = "const v=require(" + JSON.stringify(path.join(__dirname, "..", "server", "services", "roadmapCommunity")) + ");" +
-    "v.setVote('76561198000000002', 49, true);" +
+    "v.setVotableForTest([49]);v.setVote('76561198000000002', 49, true);" +
     "const {db}=require(" + JSON.stringify(path.join(__dirname, "..", "server", "db")) + ");" +
     "process.stdout.write(JSON.stringify(db.prepare('SELECT feature_id FROM roadmap_votes ORDER BY feature_id').all().map(r=>r.feature_id)));";
   const out = execFileSync(process.execPath, ["-e", script], { env: { ...process.env, DB_PATH: file }, encoding: "utf8" });
