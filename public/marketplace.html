@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="assets/marketplace-storage-layout-fix.css?v=1">
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=4">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
 </head>
 <body class="has-my-stuff-rail">
   <div class="app-shell">
@@ -35,6 +36,18 @@
             <p class="section-intro">Browse dinos listed by other players, purchase through Valley Coin, and receive them through Dino Storage.</p>
             <div class="actions"><a class="small-button" href="/marketplace-players.html">Browse Player Listings</a></div>
           </article>
+          <article class="storage-card">
+            <small>PLAYER SKINS</small><h3>Skin Market</h3>
+            <p class="section-intro">Trade transferable permanent skin unlocks for Valley Coins. Review the exact price before confirming.</p>
+            <div class="actions"><a class="small-button" href="/skin-trading">Browse Skin Market</a></div>
+          </article>
+
+          <article class="storage-card" id="marketplace-auctions-card" hidden>
+            <small>VALLEY AUCTIONS</small>
+            <h3>Auctions</h3>
+            <p class="section-intro">Bid Valley Coin on parked dinosaurs and rare skins. Outbid coins come straight back.</p>
+            <div class="actions"><a class="small-button" href="/auctions.html">Browse Auctions</a></div>
+          </article>
         </div>
 
         <section class="bodydrop-panel" id="my-orders-section" style="margin-top:28px">
@@ -60,7 +73,14 @@
     </main>
     <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
   </div>
-  <script src="assets/common.js?v=2026111101"></script>
+  <script src="assets/common.js?v=2026112001"></script>
   <script src="assets/marketplace-mine.js?v=1"></script>
+  <script>
+    // Show the Auctions card only while auctions are open.
+    fetch("/api/auctions", { credentials: "same-origin" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => { if (data?.state?.enabled) document.getElementById("marketplace-auctions-card").hidden = false; })
+      .catch(() => {});
+  </script>
 </body>
 </html>

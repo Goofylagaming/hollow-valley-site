@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=5">
   <link rel="stylesheet" href="/assets/community-guides.css?v=1">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
 </head>
 <body>
   <div class="app-shell">
@@ -20,10 +21,17 @@
         <p>Review the species reference list and check group sizes against <strong>published</strong> Hollow Valley policies. Reference pack numbers are educational data, not official restrictions unless an admin explicitly publishes them.</p>
         <div class="hv-guide-hero-links">
           <a href="/rules">Read published rules →</a>
-          <a href="https://discord.gg/herbydeathsquadgames" target="_blank" rel="noopener noreferrer">Ask staff about grouping ↗</a>
+          <a href="https://discord.gg/hollowvalley" target="_blank" rel="noopener noreferrer">Ask staff about grouping ↗</a>
         </div>
       </section>
       <section class="hv-guide-status" id="hv-packs-status" role="status" aria-live="polite">Loading species information…</section>
+      <section class="hv-guide-panel" id="hv-live-pack" hidden>
+        <div class="hv-guide-section-header">
+          <div><p class="hv-guide-eyebrow">LIVE CHECK</p><h2>Your pack right now.</h2></div>
+        </div>
+        <p id="hv-live-pack-intro">Checking…</p>
+        <ul id="hv-live-pack-list"></ul>
+      </section>
       <section class="hv-guide-panel">
         <div class="hv-guide-section-header">
           <div><p class="hv-guide-eyebrow">INTERACTIVE GUIDE</p><h2>Check a group.</h2></div>
@@ -71,7 +79,8 @@
     </main>
     <footer><span>© 2026 Hollow Valley</span><span>HOME OF THE HERBY DEATH SQUAD</span><a href="/rules">Server rules ↗</a></footer>
   </div>
-  <script src="/assets/common.js?v=2026111101"></script>
+  <script src="/assets/common.js?v=2026112001"></script>
   <script src="/assets/community-packs.js?v=1"></script>
+  <script src="/assets/pack-check-live.js?v=1"></script>
 </body>
 </html>

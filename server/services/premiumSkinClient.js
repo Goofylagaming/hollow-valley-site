@@ -1,10 +1,10 @@
-async function call(path,{method='GET',body}={}) {
+async function call(path,{method='GET',body,timeoutMs=null}={}) {
   const base=String(process.env.AUTOMATION_SERVICE_URL || '').trim().replace(/\/$/,'');
   const token=String(process.env.HOLLOW_VALLEY_API_TOKEN || '').trim();
   if (!/^https?:\/\//i.test(base) || !token) {
     const error=new Error('Premium skin service is not configured.');error.status=503;throw error;
   }
-  const timeout=Math.max(1000,Math.min(30000,Number(process.env.AUTOMATION_SERVICE_TIMEOUT_MS || 8000)));
+  const timeout=timeoutMs || Math.max(1000,Math.min(30000,Number(process.env.AUTOMATION_SERVICE_TIMEOUT_MS || 8000)));
   let response;
   try {
     response=await fetch(`${base}/api/website/premium-skins${path}`,{
@@ -19,9 +19,13 @@ async function call(path,{method='GET',body}={}) {
 }
 function steamQuery(steamId) {return steamId ? `?steamId=${encodeURIComponent(String(steamId))}`:'';}
 module.exports={
-  listCatalog:(steamId)=>call(`/catalog${steamQuery(steamId)}`),
+  setRarity:({skinId,...body})=>call(`/admin/${encodeURIComponent(skinId)}/rarity`,{method:'POST',body}),
+  listCollections:steamId=>call(`/collections${steamQuery(steamId)}`),
+  listCatalog:(steamId,{supporterTier=null}={})=>call(`/catalog${steamQuery(steamId)}${supporterTier?`${steamQuery(steamId)?'&':'?'}supporterTier=${encodeURIComponent(supporterTier)}`:''}`),
   listAdmin:(steamId)=>call(`/admin${steamQuery(steamId)}`),
   fulfillClaim:({claimId,steamId,skinId})=>call('/fulfill',{method:'POST',body:{claimId,steamId,skinId}}),
+  setGlow:({skinId,...body})=>call(`/admin/${encodeURIComponent(skinId)}/glow`,{method:'POST',body}),
+  probeWear:({skinId,...body})=>call(`/admin/${encodeURIComponent(skinId)}/probe-wear`,{method:'POST',body,timeoutMs:28000}),
   seedDrafts:(actorSteamId)=>call('/admin/seed-drafts',{method:'POST',body:{actorSteamId}}),
   draftFromPreset:({actorSteamId,presetId,collection})=>call('/admin/drafts',{method:'POST',body:{actorSteamId,presetId,collection}}),
   updateDraft:({skinId,...body})=>call(`/admin/${encodeURIComponent(skinId)}`,{method:'PUT',body}),

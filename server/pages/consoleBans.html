@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Bans and strikes | Hollow Valley console</title>
+  <link rel="stylesheet" href="/assets/console-page.css?v=1">
+</head>
+<body>
+  <h1>Bans and strikes</h1>
+  <p class="intro">Banned players are kicked whenever they are seen online, until the ban ends or is lifted. Strikes expire on their own; enough active strikes add a ban automatically.</p>
+  <p id="off-note" class="panel hidden">Bans and strikes are switched off. Set <code>PLAYER_BANS_ENABLED=1</code> on the website to use this page.</p>
+
+  <section class="panel">
+    <h2>Look up a player</h2>
+    <form id="lookup" class="row">
+      <label>Steam ID <input name="steamId" required pattern="\d{17}" maxlength="17" placeholder="7656119…"></label>
+      <button type="submit">Show record</button>
+    </form>
+    <div id="record" class="hidden" style="margin-top:14px">
+      <p id="record-summary"></p>
+      <div class="row" id="actions">
+        <form id="strike-form" class="row" data-perm="strikes.manage">
+          <label>Strike reason <input name="reason" required maxlength="200" size="34"></label>
+          <button type="submit">Give strike</button>
+        </form>
+        <form id="ban-form" class="row" data-perm="bans.manage">
+          <label>Ban reason <input name="reason" required maxlength="200" size="30"></label>
+          <label>Length
+            <select name="minutes">
+              <option value="60">1 hour</option><option value="1440">1 day</option><option value="4320">3 days</option>
+              <option value="10080">7 days</option><option value="43200">30 days</option><option value="0">Permanent</option>
+            </select>
+          </label>
+          <button type="submit" class="danger">Ban</button>
+        </form>
+      </div>
+      <div class="msg" id="record-msg"></div>
+      <h2 style="margin-top:16px">Strikes</h2>
+      <table><thead><tr><th>Given</th><th>Reason</th><th>By</th><th>Expires</th><th></th></tr></thead><tbody id="strikes"></tbody></table>
+      <h2 style="margin-top:16px">Ban history</h2>
+      <table><thead><tr><th>From</th><th>Until</th><th>Reason</th><th>By</th><th>Status</th><th></th></tr></thead><tbody id="history"></tbody></table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Active bans</h2>
+    <p class="muted" id="ladder"></p>
+    <table><thead><tr><th>Player</th><th>Reason</th><th>Until</th><th>By</th><th></th></tr></thead><tbody id="active"></tbody></table>
+  </section>
+
+  <script src="/assets/console-page.js?v=1"></script>
+  <script src="/assets/console-bans.js?v=1"></script>
+</body>
+</html>

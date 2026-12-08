@@ -2,6 +2,7 @@ const express = require("express");
 const { randomUUID } = require("node:crypto");
 const { requireAuth, requireAdmin } = require("../middleware/requireAuth");
 const automation = require("../services/automationWebsiteClient");
+const { activeSupporterTier } = require("../services/supporterPerkTier");
 const externalSkinImport = require("../../public/assets/external-skin-import.js");
 const { getSkinStudioContext, skinMutationGuard } = require("../middleware/skinStudioSafety");
 
@@ -143,6 +144,7 @@ router.post("/from-stored", requireAuth, async (req, res) => {
       slot: req.body?.slot,
       name: req.body?.name,
       idempotencyKey: req.body?.idempotencyKey || `website-skin:${randomUUID()}`,
+      supporterTier: activeSupporterTier(req.user),
     });
     return res.status(result.duplicate ? 200 : 201).json(result);
   } catch (error) {
@@ -188,6 +190,7 @@ router.post("/:id/buy", requireAuth, async (req, res) => {
       steamId,
       presetId: req.params.id,
       idempotencyKey: req.body?.idempotencyKey || `website-skin-buy:${randomUUID()}`,
+      supporterTier: activeSupporterTier(req.user),
     });
     return res.status(result.duplicate ? 200 : 201).json(result);
   } catch (error) {
@@ -211,7 +214,7 @@ router.post("/wear-retry", requireAuth, async (req, res) => {
   const steamId = requireSteam(req, res);
   if (!steamId) return;
   try {
-    const result = await automation.retrySkinWear(steamId);
+    const result = await automation.retrySkinWear(steamId, { supporterTier: activeSupporterTier(req.user) });
     return res.status(result.confirmed ? 200 : 202).json(result);
   } catch (error) {
     const mapped = mapAutomationError(error, "Could not retry Wear Live.");
@@ -234,7 +237,7 @@ router.post("/:id/wear", requireAuth, async (req, res) => {
   const steamId = requireSteam(req, res);
   if (!steamId) return;
   try {
-    const result = await automation.wearSkin({ steamId, presetId: req.params.id });
+    const result = await automation.wearSkin({ steamId, presetId: req.params.id, supporterTier: activeSupporterTier(req.user) });
     return res.status(result.confirmed ? 200 : 202).json(result);
   } catch (error) {
     const mapped = mapAutomationError(error, "Could not apply this skin to your live dinosaur.");
@@ -251,6 +254,7 @@ router.post("/:id/apply", requireAuth, async (req, res) => {
       steamId,
       slot: req.body?.slot,
       presetId: req.params.id,
+      supporterTier: activeSupporterTier(req.user),
     }));
   } catch (error) {
     const mapped = mapAutomationError(error, "Could not apply skin preset.");

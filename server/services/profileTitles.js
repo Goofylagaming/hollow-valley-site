@@ -66,4 +66,4 @@ async function leaderboardTitles(boards,fetchEvidence) {
     return {...row,selectedTitle:title&&verified.get(id)?.has(title.achievement)?{id:title.id,name:title.name}:null};
   })]));
 }
-module.exports = { readTitles, chooseTitle, leaderboardTitles };
+module.exports = { TITLES, readTitles, chooseTitle, leaderboardTitles };

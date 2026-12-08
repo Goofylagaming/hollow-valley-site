@@ -1,12 +1,33 @@
-# Hollow Valley owner management agent v0.1
+# Hollow Valley owner management agent v0.8
 # Outbound HTTPS only. No inbound RDP, RCON, WinRM or arbitrary shell endpoint.
+# v0.3 adds the owner console actions. Every action is a fixed, named operation
+# with re-validated parameters: local RCON on 127.0.0.1, four allowlisted
+# Game.ini keys (backed up first), the existing restart and save scripts, and the
+# EventAI mod's file inboxes. Nothing received from the website is ever executed
+# as a script or command line.
+# v0.4 adds an instant restart that only runs when nobody is online.
+# v0.5 adds AI spawns at saved EventAI spawn points (EventAI pack 8 'anchorspawn').
+# v0.6 reports game save backups (HollowValley-SaveBackup.ps1) and can start the
+# "Hollow Valley Save Backup" task on demand. It never restores saves itself.
+# v0.7 keeps the supporter queue-skip list (VIPs= lines in Game.ini). It only
+# adds and removes the VIPs it manages itself (remembered in
+# C:\HollowValley\State\supporter-vips.json) and leaves hand-added VIPs alone.
+# v0.8 adds in-game staff commands (mentor/moderator roles). It reads only NEW
+# chat lines that start with "!" from the game log and posts them to the
+# website, which checks the sender's staff role. The website can then ask for
+# three fixed AdminActions mod calls: staff_teleport, staff_unstuck, staff_slay.
+# Up to 5 jobs are run per poll so staff replies are not held up.
+# v0.8.1 relays player messages from the HerbiCare mod (e.g. "next fruit drop
+# in 15 min"): it reads Mods\HerbiCare\Saved\outbox.ndjson and sends each line
+# with the game's own direct-message RCON command (0x11). Steam ID must be 17
+# digits, text is cleaned and capped, and at most 10 are sent per poll.
 [CmdletBinding()]
 param(
     [ValidateSet('https://hollow-valley-management-staging.onrender.com', 'https://hollowvalleyisle.com')]
     [string]$SiteUrl = 'https://hollow-valley-management-staging.onrender.com',
     [ValidateSet('C:\HollowValley\Secrets\management-agent-token.txt', 'C:\HollowValley\Secrets\management-agent-production-token.txt')]
     [string]$TokenFile = 'C:\HollowValley\Secrets\management-agent-token.txt',
-    [int]$PollSeconds = 20,
+    [int]$PollSeconds = 10,
     [switch]$StatusOnly,
     [switch]$AllowTaskWrites
 )
@@ -67,6 +88,37 @@ try {
         return [string]$task.State
     }
 
+    $GameIniPath = 'C:\HollowValley\TheIsleServer\TheIsle\Saved\Config\WindowsServer\Game.ini'
+    $GameIniBackupDir = 'C:\HollowValley\Backups\GameIni'
+    $RconPasswordFile = 'C:\HollowValley\Secrets\rcon-password.txt'
+    $SaveScript = 'C:\HollowValley\Scripts\AutoSave-HollowValley.ps1'
+    $InstantRestartTask = 'Hollow Valley Instant Restart'
+    $SaveBackupTask = 'Hollow Valley Save Backup'
+    $SaveBackupStatus = 'C:\HollowValley\Backups\Saves\latest.json'
+    $ModsDir = 'C:\HollowValley\TheIsleServer\TheIsle\Binaries\Win64\ue4ss\Mods'
+    $EventAiSaved = Join-Path $ModsDir 'EventAI\Saved'
+    $EventAiOwner = '76561198038977506'
+    $ChatLogPath = 'C:\HollowValley\TheIsleServer\TheIsle\Saved\Logs\TheIsle.log'
+    $AdminActionsSaved = Join-Path $ModsDir 'AdminActions\Saved'
+    $script:chatOffset = -1
+    $script:chatFileStamp = ''
+    $chatPattern = '^\[[^\]]+\]\[[^\]]+\]LogTheIsleChatData: \[[^\]]+\] \[(?<channel>Global|Spatial|Admin)\](?: \[GROUP-[^\]]+\])? (?<name>.{1,80}?) \[(?<steam>\d{17})\]: (?<message>!.{1,200})$'
+    $ConsoleLog = 'C:\HollowValley\Logs\owner-console-actions.log'
+    # Game.ini keys the console may change, and nothing else.
+    $IniKeys = @{
+        GrowthMultiplier = '^[0-9](\.[0-9]{1,2})?$'
+        AIDensity = '^[0-9](\.[0-9]{1,2})?$'
+        bSpawnAI = '^(true|false)$'
+        AISpawnInterval = '^[0-9]{2,3}$'
+    }
+
+    function Write-ConsoleLog {
+        param([string]$Text)
+        try {
+            Add-Content -LiteralPath $ConsoleLog -Value ('[{0}] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Text)
+        } catch {}
+    }
+
     function Get-SafeLogTail {
         param([string]$Path)
         if (-not (Test-Path -LiteralPath $Path)) { return @() }
@@ -84,7 +136,77 @@ try {
         } catch { return @() }
     }
 
+    function Read-GameSettings {
+        if (-not (Test-Path -LiteralPath $GameIniPath)) { return $null }
+        $values = @{}
+        $disabled = @()
+        foreach ($line in [System.IO.File]::ReadAllLines($GameIniPath)) {
+            if ($line -match '^\s*(GrowthMultiplier|AIDensity|bSpawnAI|AISpawnInterval|MaxPlayerCount|ServerName)\s*=\s*(.*)$') {
+                $values[$Matches[1]] = $Matches[2].Trim()
+            } elseif ($line -match '^\s*DisallowedAIClasses\s*=\s*([A-Za-z]+)\s*$') {
+                $disabled += $Matches[1]
+            }
+        }
+        $num = { param($v) $d = 0.0; if ([double]::TryParse([string]$v, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$d)) { $d } else { $null } }
+        return @{
+            growthMultiplier = & $num $values['GrowthMultiplier']
+            aiDensity = & $num $values['AIDensity']
+            aiSpawnInterval = & $num $values['AISpawnInterval']
+            spawnAi = if ($values.ContainsKey('bSpawnAI')) { $values['bSpawnAI'] -eq 'true' } else { $null }
+            maxPlayers = & $num $values['MaxPlayerCount']
+            serverName = [string]$values['ServerName']
+            disabledAiClasses = @($disabled)
+        }
+    }
+
+    function Read-EventAiState {
+        $state = @{ modEnabled = $false; lastAction = @() }
+        $modsTxt = Join-Path $ModsDir 'mods.txt'
+        if (Test-Path -LiteralPath $modsTxt) {
+            $state.modEnabled = [bool](Select-String -LiteralPath $modsTxt -Pattern '^\s*EventAI\s*:\s*1\s*$' -Quiet)
+        }
+        $wild = Join-Path $EventAiSaved 'wild_state.txt'
+        if (Test-Path -LiteralPath $wild) {
+            foreach ($line in Get-Content -LiteralPath $wild -TotalCount 10) {
+                if ($line -match '^enabled=(0|1)$') { $state.wildEnabled = ($Matches[1] -eq '1') }
+                elseif ($line -match '^budget=(\d{1,2})$') { $state.wildBudget = [int]$Matches[1] }
+                elseif ($line -match '^flank=(0|1)$') { $state.wildFlank = ($Matches[1] -eq '1') }
+            }
+        }
+        $state.lastAction = @(Get-SafeLogTail -Path (Join-Path $EventAiSaved 'last_aievent_action.txt') | Select-Object -Last 6)
+        # Saved spawn points (!aianchor add <name>). Only the names leave the VPS.
+        $anchors = New-Object System.Collections.Generic.List[string]
+        $anchorFile = Join-Path $EventAiSaved 'ai_anchors.txt'
+        if (Test-Path -LiteralPath $anchorFile) {
+            foreach ($line in Get-Content -LiteralPath $anchorFile -TotalCount 200) {
+                $name = ([string]$line).Trim() -split '[\s,;|=]+' | Select-Object -First 1
+                if ($name -match '^[A-Za-z0-9]{1,20}$' -and -not $anchors.Contains($name) -and $anchors.Count -lt 50) { $anchors.Add($name) }
+            }
+        }
+        $state.anchors = @($anchors)
+        return $state
+    }
+
+    # Latest result written by HollowValley-SaveBackup.ps1. Only these fields leave the VPS.
+    function Read-BackupState {
+        $state = @{ task = (Get-TaskState -Name $SaveBackupTask) }
+        if (Test-Path -LiteralPath $SaveBackupStatus) {
+            try {
+                $raw = Get-Content -LiteralPath $SaveBackupStatus -Raw | ConvertFrom-Json
+                $state.ok = [bool]$raw.ok
+                $state.at = [string]$raw.at
+                $state.latest = [string]$raw.latest
+                $state.files = [int64]$raw.files
+                $state.bytes = [int64]$raw.bytes
+                $state.count = [int]$raw.count
+                $state.message = [string]$raw.message
+            } catch {}
+        }
+        return $state
+    }
+
     function Get-Snapshot {
+        $sampledAt = (Get-Date).ToUniversalTime().ToString('o')
         $processes = @(Get-Process -Name 'TheIsleServer-Win64-Shipping' -ErrorAction SilentlyContinue)
         $gamePid = $null
         $started = $null
@@ -102,8 +224,14 @@ try {
             $states[$key] = Get-TaskState -Name $taskNames[$key]
         }
         return @{
-            agentVersion = 'v0.2-readwrite-gated'
+            sampledAt = $sampledAt
+            agentVersion = 'v0.8-staff'
             allowTaskWrites = [bool]$AllowTaskWrites
+            consoleActions = $true
+            staffActions = $true
+            settings = (Read-GameSettings)
+            eventAi = (Read-EventAiState)
+            backups = (Read-BackupState)
             server = @{
                 pid = $gamePid
                 processCount = $processes.Count
@@ -115,6 +243,7 @@ try {
                 restart = @(Get-SafeLogTail -Path 'C:\HollowValley\Logs\scheduled-restart.log')
                 forwarder = @(Get-SafeLogTail -Path 'C:\HollowValley\ChatFeed\game-chat-forwarder-task.log')
                 bridge = @(Get-SafeLogTail -Path 'C:\HollowValley\Logs\command-bridge-agent.log')
+                console = @(Get-SafeLogTail -Path $ConsoleLog)
             }
         }
     }
@@ -140,8 +269,502 @@ try {
         return ($processes.Count -gt 0)
     }
 
+    # ---------------------------------------------------------------- console
+    function Assert-Text {
+        param($Value, [int]$Max)
+        $text = [string]$Value
+        if ([string]::IsNullOrWhiteSpace($text) -or $text.Length -gt $Max -or $text -match '[\x00-\x1f\x7f]') {
+            throw 'Rejected: invalid text parameter.'
+        }
+        return $text.Trim()
+    }
+    function Assert-SteamId {
+        param($Value)
+        $id = [string]$Value
+        if ($id -notmatch '^\d{17}$') { throw 'Rejected: invalid Steam ID.' }
+        return $id
+    }
+    function Assert-Number {
+        param($Value, [double]$Min, [double]$Max, [switch]$Integer)
+        $n = 0.0
+        if (-not [double]::TryParse([string]$Value, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$n)) {
+            throw 'Rejected: invalid number.'
+        }
+        if ($n -lt $Min -or $n -gt $Max -or ($Integer -and $n -ne [math]::Floor($n))) {
+            throw 'Rejected: number out of range.'
+        }
+        return $n
+    }
+    function Format-Number {
+        param([double]$Value)
+        return $Value.ToString('0.##', [Globalization.CultureInfo]::InvariantCulture)
+    }
+
+    # Local Evrima RCON: 0x01 auth, then 0x02 + command byte + UTF-8 arguments.
+    function Invoke-HVRcon {
+        param([byte]$Code, [string]$Arguments = '')
+        $allowed = @(0x10, 0x11, 0x13, 0x22, 0x30, 0x91, 0x92)
+        if ($allowed -notcontains $Code) { throw 'Rejected: RCON command not in the allowlist.' }
+        $password = (Get-Content -LiteralPath $RconPasswordFile -Raw).Trim()
+        if (-not $password) { throw 'RCON password file is empty.' }
+        $client = [System.Net.Sockets.TcpClient]::new()
+        try {
+            $client.SendTimeout = 3000
+            $client.ReceiveTimeout = 3000
+            $client.Connect('127.0.0.1', 8888)
+            $stream = $client.GetStream()
+            $pw = [Text.Encoding]::UTF8.GetBytes($password)
+            $auth = [byte[]]::new($pw.Length + 1)
+            $auth[0] = 0x01
+            [Array]::Copy($pw, 0, $auth, 1, $pw.Length)
+            $stream.Write($auth, 0, $auth.Length)
+            $stream.Flush()
+            Start-Sleep -Milliseconds 150
+            $buffer = [byte[]]::new(4096)
+            $read = $stream.Read($buffer, 0, $buffer.Length)
+            if ($read -le 0 -or [Text.Encoding]::UTF8.GetString($buffer, 0, $read) -notmatch 'Password Accepted') {
+                throw 'RCON authentication was rejected.'
+            }
+            $argBytes = [Text.Encoding]::UTF8.GetBytes($Arguments)
+            $packet = [byte[]]::new($argBytes.Length + 2)
+            $packet[0] = 0x02
+            $packet[1] = $Code
+            [Array]::Copy($argBytes, 0, $packet, 2, $argBytes.Length)
+            $stream.Write($packet, 0, $packet.Length)
+            $stream.Flush()
+            Start-Sleep -Milliseconds 300
+            $reply = ''
+            try {
+                $stream.ReadTimeout = 1500
+                $read = $stream.Read($buffer, 0, $buffer.Length)
+                if ($read -gt 0) { $reply = [Text.Encoding]::UTF8.GetString($buffer, 0, $read).Trim([char]0, ' ', "`r", "`n") }
+            } catch {}
+            if ($reply.Length -gt 200) { $reply = $reply.Substring(0, 200) }
+            return $reply
+        } finally {
+            $client.Close()
+        }
+    }
+
+    # Read-only: how many players are on the server right now. Throws when the
+    # answer can't be confirmed, so callers treat "unknown" as "not empty".
+    function Get-HVOnlineCount {
+        $password = (Get-Content -LiteralPath $RconPasswordFile -Raw).Trim()
+        if (-not $password) { throw 'RCON password file is empty.' }
+        $client = [System.Net.Sockets.TcpClient]::new()
+        try {
+            $client.SendTimeout = 3000
+            $client.ReceiveTimeout = 3000
+            $client.Connect('127.0.0.1', 8888)
+            $stream = $client.GetStream()
+            $pw = [Text.Encoding]::UTF8.GetBytes($password)
+            $auth = [byte[]]::new($pw.Length + 1)
+            $auth[0] = 0x01
+            [Array]::Copy($pw, 0, $auth, 1, $pw.Length)
+            $stream.Write($auth, 0, $auth.Length)
+            $stream.Flush()
+            Start-Sleep -Milliseconds 150
+            $buffer = [byte[]]::new(65536)
+            $read = $stream.Read($buffer, 0, $buffer.Length)
+            if ($read -le 0 -or [Text.Encoding]::UTF8.GetString($buffer, 0, $read) -notmatch 'Password Accepted') {
+                throw 'RCON authentication was rejected.'
+            }
+            $packet = [byte[]]@(0x02, 0x77)
+            $stream.Write($packet, 0, $packet.Length)
+            $stream.Flush()
+            $text = [Text.StringBuilder]::new()
+            $deadline = (Get-Date).AddSeconds(4)
+            $stream.ReadTimeout = 1500
+            while ((Get-Date) -lt $deadline -and $text.ToString() -notmatch 'PlayerDataEnd') {
+                try { $read = $stream.Read($buffer, 0, $buffer.Length) } catch { break }
+                if ($read -le 0) { break }
+                $null = $text.Append([Text.Encoding]::GetEncoding(28591).GetString($buffer, 0, $read))
+            }
+            $all = $text.ToString()
+            $count = @($all -split "`n" | Where-Object { $_.Trim().StartsWith('Name:') }).Count
+            if ($count -eq 0 -and $all -notmatch 'PlayerDataEnd') { throw 'Could not confirm the player list.' }
+            return $count
+        } finally {
+            $client.Close()
+        }
+    }
+
+    # Change one allowlisted Game.ini key, after a timestamped backup.
+    function Set-GameIniValue {
+        param([string]$Key, [string]$Value)
+        if (-not $IniKeys.ContainsKey($Key)) { throw 'Rejected: Game.ini key not in the allowlist.' }
+        if ($Value -notmatch $IniKeys[$Key]) { throw 'Rejected: Game.ini value has an unexpected format.' }
+        if (-not (Test-Path -LiteralPath $GameIniPath)) { throw 'Game.ini not found.' }
+        New-Item -ItemType Directory -Path $GameIniBackupDir -Force | Out-Null
+        $backup = Join-Path $GameIniBackupDir ('Game.ini.' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.bak')
+        Copy-Item -LiteralPath $GameIniPath -Destination $backup -Force
+        Get-ChildItem -LiteralPath $GameIniBackupDir -Filter 'Game.ini.*.bak' |
+            Sort-Object LastWriteTime -Descending | Select-Object -Skip 30 | Remove-Item -Force
+        $lines = [System.Collections.Generic.List[string]]::new([string[]][System.IO.File]::ReadAllLines($GameIniPath))
+        $pattern = '^\s*' + [regex]::Escape($Key) + '\s*='
+        $found = $false
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match $pattern) { $lines[$i] = "$Key=$Value"; $found = $true }
+        }
+        if (-not $found) {
+            $section = $lines.IndexOf('[/Script/TheIsle.TIGameSession]')
+            if ($section -lt 0) { throw 'Game.ini session section not found; no change made.' }
+            $lines.Insert($section + 1, "$Key=$Value")
+        }
+        $tmp = $GameIniPath + '.console-tmp'
+        [System.IO.File]::WriteAllText($tmp, (($lines -join "`r`n") + "`r`n"), [Text.UTF8Encoding]::new($false))
+        Move-Item -LiteralPath $tmp -Destination $GameIniPath -Force
+        return "Game.ini $Key=$Value (backup $(Split-Path -Leaf $backup))"
+    }
+
+    # Supporter queue skip (#52): VIPs= lines under [/Script/TheIsle.TIGameStateBase].
+    function Sync-SupporterVips {
+        param([string[]]$SteamIds)
+        foreach ($id in $SteamIds) { if ($id -notmatch '^\d{17}$') { throw 'Rejected: invalid SteamID64 in queue skip list.' } }
+        if ($SteamIds.Count -gt 500) { throw 'Rejected: queue skip list too long.' }
+        if (-not (Test-Path -LiteralPath $GameIniPath)) { throw 'Game.ini not found.' }
+        $stateDir = 'C:\HollowValley\State'
+        $stateFile = Join-Path $stateDir 'supporter-vips.json'
+        $managed = @()
+        if (Test-Path -LiteralPath $stateFile) {
+            $managed = @((Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json).steamIds | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^\d{17}$' })
+        }
+        New-Item -ItemType Directory -Path $GameIniBackupDir -Force | Out-Null
+        $backup = Join-Path $GameIniBackupDir ('Game.ini.' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.bak')
+        Copy-Item -LiteralPath $GameIniPath -Destination $backup -Force
+        $lines = [System.Collections.Generic.List[string]]::new([string[]][System.IO.File]::ReadAllLines($GameIniPath))
+        $section = '[/Script/TheIsle.TIGameStateBase]'
+        $start = $lines.IndexOf($section)
+        if ($start -lt 0) { $lines.Add(''); $lines.Add($section); $start = $lines.Count - 1 }
+        $end = $lines.Count
+        for ($i = $start + 1; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*\[') { $end = $i; break } }
+        # VIPs already in the section that we didn't add are hand-added: keep them.
+        $existing = @()
+        for ($i = $start + 1; $i -lt $end; $i++) {
+            if ($lines[$i] -match '^\s*VIPs\s*=\s*(\d{17})\s*$') { $existing += $Matches[1] }
+        }
+        $manual = @($existing | Where-Object { $managed -notcontains $_ })
+        $want = @($SteamIds | Where-Object { $manual -notcontains $_ })
+        # Rewrite the section's VIPs= lines: hand-added first, then supporters.
+        for ($i = $end - 1; $i -gt $start; $i--) { if ($lines[$i] -match '^\s*VIPs\s*=') { $lines.RemoveAt($i) } }
+        $insert = $start + 1
+        foreach ($id in @($manual + $want)) { $lines.Insert($insert, "VIPs=$id"); $insert++ }
+        $tmp = $GameIniPath + '.console-tmp'
+        [System.IO.File]::WriteAllText($tmp, (($lines -join "`r`n") + "`r`n"), [Text.UTF8Encoding]::new($false))
+        Move-Item -LiteralPath $tmp -Destination $GameIniPath -Force
+        New-Item -ItemType Directory -Path $stateDir -Force | Out-Null
+        [System.IO.File]::WriteAllText($stateFile, (ConvertTo-Json -InputObject @{ steamIds = @($want); at = (Get-Date).ToString('o') } -Compress), [Text.UTF8Encoding]::new($false))
+        $queue = if ((Get-Content -LiteralPath $GameIniPath -Raw) -match '(?im)^\s*bQueueEnabled\s*=\s*true') { '' } else { ' Note: bQueueEnabled=true is not set, so the game has no queue to skip.' }
+        return "Queue skip list saved: $($want.Count) supporter(s), $($manual.Count) hand-added VIP(s) kept (backup $(Split-Path -Leaf $backup)). Applies at the next restart.$queue"
+    }
+
+    # EventAI reads one JSON line per command from its inbox and answers in a results file.
+    function Invoke-EventAi {
+        param([string[]]$Arguments, [switch]$Admin, [string]$JobId)
+        foreach ($a in $Arguments) {
+            if ($a -notmatch '^[A-Za-z0-9]{1,20}$') { throw 'Rejected: invalid EventAI argument.' }
+        }
+        $id = 'console-' + $JobId
+        $line = @{ id = $id; steam = $EventAiOwner; args = @($Arguments) }
+        if ($Admin) {
+            $dir = Join-Path $EventAiSaved 'SmartQueueAdmin'
+            $sessionFile = Join-Path $dir 'session.txt'
+            if (-not (Test-Path -LiteralPath $sessionFile)) { throw 'EventAI event control is not ready (no session). Is the EventAI mod loaded?' }
+            $line.session = (Get-Content -LiteralPath $sessionFile -Raw).Trim()
+            $inbox = Join-Path $dir 'inbox.ndjson'
+            $results = Join-Path $dir 'results.ndjson'
+        } else {
+            $inbox = Join-Path $EventAiSaved 'inbox.ndjson'
+            $results = Join-Path $ModsDir 'CommandBridge\Saved\results.ndjson'
+        }
+        $json = ConvertTo-Json -InputObject $line -Compress -Depth 3
+        [System.IO.File]::AppendAllText($inbox, $json + "`n", [Text.UTF8Encoding]::new($false))
+        $deadline = (Get-Date).AddSeconds(25)
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 1
+            if (-not (Test-Path -LiteralPath $results)) { continue }
+            $hit = Get-Content -LiteralPath $results -Tail 300 -ErrorAction SilentlyContinue |
+                Where-Object { $_ -like ('*"id":"' + $id + '"*') } | Select-Object -Last 1
+            if ($hit) {
+                $r = $hit | ConvertFrom-Json
+                if (-not $r.ok) { throw ('EventAI: ' + [string]$r.msg) }
+                return ('EventAI: ' + [string]$r.msg)
+            }
+        }
+        return 'Sent to EventAI; no reply within 25 seconds. Check the console again shortly.'
+    }
+
+    # New "!" chat lines since the last poll. Starts at the end of the log, so old
+    # commands are never replayed, and starts over when the log is rotated.
+    function Read-StaffChatLines {
+        if (-not (Test-Path -LiteralPath $ChatLogPath)) { return @() }
+        $item = Get-Item -LiteralPath $ChatLogPath
+        $stamp = [string]$item.CreationTimeUtc.Ticks
+        $fs = [System.IO.File]::Open($ChatLogPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read,
+            ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete))
+        try {
+            $len = $fs.Length
+            if ($script:chatOffset -lt 0) {
+                $script:chatOffset = $len
+                $script:chatFileStamp = $stamp
+                return @()
+            }
+            if ($stamp -ne $script:chatFileStamp -or $len -lt $script:chatOffset) {
+                $script:chatOffset = 0
+                $script:chatFileStamp = $stamp
+            }
+            $count = [int][Math]::Min($len - $script:chatOffset, 2MB)
+            if ($count -le 0) { return @() }
+            $null = $fs.Seek($script:chatOffset, [System.IO.SeekOrigin]::Begin)
+            $buf = New-Object byte[] $count
+            $read = $fs.Read($buf, 0, $count)
+            if ($read -le 0) { return @() }
+            $lastNl = [Array]::LastIndexOf($buf, [byte]10, $read - 1)
+            if ($lastNl -lt 0) {
+                if ($read -ge 2MB) { $script:chatOffset += $read }
+                return @()
+            }
+            $startOffset = $script:chatOffset
+            $script:chatOffset += ($lastNl + 1)
+            $text = [Text.Encoding]::UTF8.GetString($buf, 0, $lastNl + 1)
+        } finally {
+            $fs.Dispose()
+        }
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        $lines = @()
+        foreach ($raw in ($text -split "`n")) {
+            $line = $raw.TrimEnd("`r")
+            if ($line -notlike '*LogTheIsleChatData*') { continue }
+            $m = [regex]::Match($line, $chatPattern)
+            if (-not $m.Success) { continue }
+            $hash = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("$stamp|$startOffset|$line"))
+            $lines += @{
+                id = (($hash | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 40)
+                channel = $m.Groups['channel'].Value
+                name = $m.Groups['name'].Value
+                steamId = $m.Groups['steam'].Value
+                message = $m.Groups['message'].Value
+            }
+            if ($lines.Count -ge 30) { break }
+        }
+        $sha.Dispose()
+        return $lines
+    }
+
+    # AdminActions mod (v009+) reads one JSON line per call; fixed verbs only.
+    # HerbiCare player messages (v0.8.1). The mod can't reach the chat box
+    # itself, so it leaves {"steam":"...","text":"..."} lines for the agent.
+    function Send-HerbiCareMessages {
+        $outbox = Join-Path $ModsDir 'HerbiCare\Saved\outbox.ndjson'
+        $stash = $outbox + '.sending'
+        if (-not (Test-Path -LiteralPath $stash)) {
+            if (-not (Test-Path -LiteralPath $outbox)) { return 0 }
+            Move-Item -LiteralPath $outbox -Destination $stash -Force
+        }
+        $lines = @(Get-Content -LiteralPath $stash -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '\S' })
+        Remove-Item -LiteralPath $stash -Force -ErrorAction SilentlyContinue
+        $sent = 0
+        foreach ($line in ($lines | Select-Object -Last 10)) {
+            try {
+                $m = $line | ConvertFrom-Json
+                $steam = [string]$m.steam
+                if ($steam -notmatch '^\d{17}$') { continue }
+                # drop stale lines (e.g. left while the agent was stopped)
+                $ts = 0L
+                if ($null -ne $m.ts -and [long]::TryParse([string]$m.ts, [ref]$ts)) {
+                    if (([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - $ts) -gt 120) { continue }
+                }
+                $text = ([string]$m.text) -replace '[\x00-\x1f\x7f]', ' ' -replace ',', ' -' -replace '\s+', ' '
+                $text = $text.Trim()
+                if (-not $text) { continue }
+                if ($text.Length -gt 180) { $text = $text.Substring(0, 180) }
+                $null = Invoke-HVRcon -Code 0x11 -Arguments "$steam,$text"
+                $sent++
+            } catch {
+                Write-Warning ("HerbiCare message failed: " + $_.Exception.GetType().Name)
+            }
+        }
+        return $sent
+    }
+
+    function Invoke-AdminActions {
+        param([string]$Steam, [string[]]$Arguments, [string]$JobId)
+        $Steam = Assert-SteamId $Steam
+        if ($Arguments[0] -notin @('teleport_to', 'unstuck', 'slay')) { throw 'Rejected: AdminActions verb not in the allowlist.' }
+        if ($Arguments.Count -gt 1) { $null = Assert-SteamId $Arguments[1] }
+        if (-not (Test-Path -LiteralPath $AdminActionsSaved)) { throw 'The AdminActions mod is not installed.' }
+        $id = 'staff-' + $JobId
+        $line = @{ id = $id; ts = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); steam = $Steam; args = @($Arguments) }
+        $json = ConvertTo-Json -InputObject $line -Compress -Depth 3
+        [System.IO.File]::AppendAllText((Join-Path $AdminActionsSaved 'inbox.ndjson'), $json + "`n", [Text.UTF8Encoding]::new($false))
+        $results = Join-Path $ModsDir 'CommandBridge\Saved\results.ndjson'
+        $deadline = (Get-Date).AddSeconds(15)
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 700
+            if (-not (Test-Path -LiteralPath $results)) { continue }
+            $hit = Get-Content -LiteralPath $results -Tail 300 -ErrorAction SilentlyContinue |
+                Where-Object { $_ -like ('*"id":"' + $id + '"*') } | Select-Object -Last 1
+            if ($hit) {
+                $r = $hit | ConvertFrom-Json
+                if (-not $r.ok) { throw ('AdminActions: ' + [string]$r.msg) }
+                return ('AdminActions: ' + [string]$r.msg)
+            }
+        }
+        return 'Sent to AdminActions; no reply within 15 seconds.'
+    }
+
+    function Invoke-ConsoleAction {
+        param([psobject]$Job)
+        $p = $Job.params
+        if ($null -eq $p) { $p = [pscustomobject]@{} }
+        switch ([string]$Job.action) {
+            'restart' {
+                $name = [string]$taskNames['scheduled_restart']
+                $state = Get-TaskState -Name $name
+                if ($state -eq 'Missing' -or $state -eq 'Disabled') { throw "Restart task is $state; no change made." }
+                if ($state -eq 'Running') { throw 'A restart is already counting down.' }
+                Start-ScheduledTask -TaskName $name
+                return 'Restart started: 10, 5 and 1 minute warnings, two verified saves, then the watchdog restarts the server (about 10 minutes).'
+            }
+            'restart_now' {
+                # Instant restart: only when nobody is on. Starts the on-demand
+                # "Hollow Valley Instant Restart" task (HollowValley-InstantRestart.ps1:
+                # no warnings or 10-minute wait). That script checks the server is
+                # empty again, runs the verified save, stops the game and waits for
+                # the watchdog to relaunch it.
+                $name = [string]$taskNames['scheduled_restart']
+                if ((Get-TaskState -Name $name) -eq 'Running') { throw 'A restart is already counting down.' }
+                $state = Get-TaskState -Name $InstantRestartTask
+                if ($state -eq 'Missing' -or $state -eq 'Disabled') { throw "The instant restart task is $state on the VPS; no change made." }
+                if ($state -eq 'Running') { throw 'An instant restart is already running.' }
+                try { $online = Get-HVOnlineCount } catch { throw ('Not restarted: ' + $_.Exception.Message + ' Use Restart with warnings instead.') }
+                if ($online -gt 0) { throw "Not restarted: $online player(s) online. Use Restart with warnings instead." }
+                Start-ScheduledTask -TaskName $InstantRestartTask
+                return 'Nobody online: instant restart started. Save, stop, then the watchdog brings the server back (about 2 minutes).'
+            }
+            'backup_saves' {
+                $state = Get-TaskState -Name $SaveBackupTask
+                if ($state -eq 'Missing' -or $state -eq 'Disabled') { throw "The save backup task is $state on the VPS; run Install-HollowValley-SaveBackup.ps1 first." }
+                if ($state -eq 'Running') { throw 'A save backup is already running.' }
+                Start-ScheduledTask -TaskName $SaveBackupTask
+                return 'Save backup started. It saves the world, then copies player data (about a minute).'
+            }
+            'sync_vips' {
+                return (Sync-SupporterVips -SteamIds @($p.steamIds | ForEach-Object { [string]$_ }))
+            }
+            'save' {
+                & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $SaveScript
+                if ($LASTEXITCODE -ne 0) { throw 'Save could not be confirmed by The Isle.' }
+                return 'World save confirmed by The Isle.'
+            }
+            'announce' {
+                $message = Assert-Text $p.message 200
+                $null = Invoke-HVRcon -Code 0x10 -Arguments $message
+                return 'Message sent to everyone.'
+            }
+            'wipe_corpses' {
+                $null = Invoke-HVRcon -Code 0x13
+                return 'Corpse wipe sent.'
+            }
+            'direct_message' {
+                $steam = Assert-SteamId $p.steamId
+                $message = Assert-Text $p.message 200
+                $null = Invoke-HVRcon -Code 0x11 -Arguments "$steam,$message"
+                return "Private message sent to $steam."
+            }
+            'kick' {
+                $steam = Assert-SteamId $p.steamId
+                $reason = (Assert-Text $p.reason 100) -replace ',', ' '
+                $null = Invoke-HVRcon -Code 0x30 -Arguments "$steam,$reason"
+                return "Kick sent for $steam."
+            }
+            'set_growth' {
+                $v = Format-Number (Assert-Number $p.value 1 5)
+                $saved = Set-GameIniValue -Key 'GrowthMultiplier' -Value $v
+                $live = 'live change sent'
+                try { $null = Invoke-HVRcon -Code 0x22 -Arguments $v } catch { $live = 'live change failed, applies after restart' }
+                return "Growth set to ${v}x: $saved; $live."
+            }
+            'set_ai_density' {
+                $v = Format-Number (Assert-Number $p.value 0 2)
+                $saved = Set-GameIniValue -Key 'AIDensity' -Value $v
+                $live = 'live change sent'
+                try { $null = Invoke-HVRcon -Code 0x92 -Arguments $v } catch { $live = 'live change failed, applies after restart' }
+                return "AI density set to ${v}: $saved; $live."
+            }
+            'set_ai_spawning' {
+                if ($p.enabled -isnot [bool]) { throw 'Rejected: invalid AI setting.' }
+                $v = if ($p.enabled) { 'true' } else { 'false' }
+                return ((Set-GameIniValue -Key 'bSpawnAI' -Value $v) + '; applies after the next restart.')
+            }
+            'set_ai_spawn_interval' {
+                $v = [string][int](Assert-Number $p.seconds 10 600 -Integer)
+                return ((Set-GameIniValue -Key 'AISpawnInterval' -Value $v) + '; applies after the next restart.')
+            }
+            'disable_ai_classes' {
+                $classes = @(@($p.classes) | Where-Object { $_ })
+                if ($classes.Count -gt 20) { throw 'Rejected: too many AI species.' }
+                foreach ($c in $classes) { if ([string]$c -notmatch '^[A-Za-z]{2,32}$') { throw 'Rejected: invalid AI species.' } }
+                $null = Invoke-HVRcon -Code 0x91 -Arguments (($classes | ForEach-Object { [string]$_ }) -join ',')
+                if ($classes.Count -eq 0) { return 'All AI species allowed again (until the next restart).' }
+                return ('Blocked AI species: ' + ($classes -join ', ') + ' (until the next restart).')
+            }
+            'wild_ai' {
+                switch ([string]$p.mode) {
+                    'on' { return Invoke-EventAi -Arguments @('wild', 'on') -JobId $Job.id }
+                    'off' { return Invoke-EventAi -Arguments @('wild', 'off') -JobId $Job.id }
+                    'status' { return Invoke-EventAi -Arguments @('wild', 'status') -JobId $Job.id }
+                    'budget' {
+                        $n = [string][int](Assert-Number $p.value 1 12 -Integer)
+                        return Invoke-EventAi -Arguments @('wild', 'budget', $n) -JobId $Job.id
+                    }
+                    'flank' {
+                        if ($p.enabled -isnot [bool]) { throw 'Rejected: invalid flank setting.' }
+                        return Invoke-EventAi -Arguments @('wild', 'flank', $(if ($p.enabled) { 'on' } else { 'off' })) -JobId $Job.id
+                    }
+                    default { throw 'Rejected: unsupported wild AI setting.' }
+                }
+            }
+            'aievent_start' {
+                $seconds = [string]([int](Assert-Number $p.minutes 5 10 -Integer) * 60)
+                $interval = [string][int](Assert-Number $p.interval 10 60 -Integer)
+                $count = [string][int](Assert-Number $p.perWave 1 4 -Integer)
+                $cap = [string][int](Assert-Number $p.cap 8 16 -Integer)
+                $anchor = Assert-SteamId $p.anchorSteamId
+                return Invoke-EventAi -Admin -Arguments @('eventstart', $seconds, $interval, $count, $cap, $anchor) -JobId $Job.id
+            }
+            'ai_spawn' {
+                $species = [string]$p.species
+                if ($species -notin @('rex', 'deino', 'omni', 'rexpack', 'raptors', 'carnopack', 'mix')) { throw 'Rejected: species not in the allowlist.' }
+                $anchorName = [string]$p.anchor
+                if ($anchorName -notmatch '^[A-Za-z0-9]{1,20}$') { throw 'Rejected: invalid spawn point name.' }
+                $count = [string][int](Assert-Number $p.count 1 6 -Integer)
+                $growth = [string][int](Assert-Number $p.growth 25 100 -Integer)
+                return Invoke-EventAi -Arguments @('anchorspawn', $species, $anchorName, $count, $growth) -JobId $Job.id
+            }
+            'aievent_status' { return Invoke-EventAi -Admin -Arguments @('eventstatus') -JobId $Job.id }
+            'aievent_stop' { return Invoke-EventAi -Admin -Arguments @('eventstop') -JobId $Job.id }
+            'aievent_killall' { return Invoke-EventAi -Arguments @('killall') -JobId $Job.id }
+            'staff_teleport' {
+                return Invoke-AdminActions -Steam $p.steamId -Arguments @('teleport_to', (Assert-SteamId $p.targetSteamId)) -JobId $Job.id
+            }
+            'staff_unstuck' { return Invoke-AdminActions -Steam $p.steamId -Arguments @('unstuck') -JobId $Job.id }
+            'staff_slay' { return Invoke-AdminActions -Steam $p.steamId -Arguments @('slay') -JobId $Job.id }
+            default { throw 'Action rejected: not in the local allowlist.' }
+        }
+    }
+
     function Invoke-ApprovedTaskAction {
         param([psobject]$Job)
+        if ([string]$Job.target -eq 'console') {
+            if (@(Get-Process 'TheIsleServer-Win64-Shipping' -ErrorAction SilentlyContinue).Count -ne 1) {
+                throw 'Expected exactly one running game server; no changes made.'
+            }
+            if ([string]$Job.id -notmatch '^[0-9a-fA-F-]{36}$') { throw 'Rejected: invalid job id.' }
+            $result = Invoke-ConsoleAction -Job $Job
+            Write-ConsoleLog ("{0} ok: {1}" -f $Job.action, $result)
+            return $result
+        }
         if ([string]$Job.action -ne 'enable_start') {
             throw 'Action rejected: not in the local allowlist.'
         }
@@ -189,8 +812,22 @@ try {
                 Start-Sleep -Seconds $PollSeconds
                 continue
             }
-            $next = Invoke-RestMethod -Uri ($apiBase + '/next') -Method Get -Headers $headers -TimeoutSec 15
-            if ($null -ne $next.job) {
+            try {
+                $chat = @(Read-StaffChatLines)
+                if ($chat.Count -gt 0) {
+                    $null = Send-Json -Path '/staff-chat' -Body @{ lines = $chat }
+                }
+            } catch {
+                Write-Warning ("Staff chat read failed: " + $_.Exception.GetType().Name)
+            }
+            try {
+                $null = Send-HerbiCareMessages
+            } catch {
+                Write-Warning ("HerbiCare outbox failed: " + $_.Exception.GetType().Name)
+            }
+            for ($jobRound = 0; $jobRound -lt 5; $jobRound++) {
+                $next = Invoke-RestMethod -Uri ($apiBase + '/next') -Method Get -Headers $headers -TimeoutSec 15
+                if ($null -eq $next.job) { break }
                 $job = $next.job
                 $resultState = 'failed'
                 $resultMessage = 'Action not executed.'
@@ -199,6 +836,7 @@ try {
                     $resultState = 'succeeded'
                 } catch {
                     $resultMessage = $_.Exception.Message
+                    Write-ConsoleLog ("{0} failed: {1}" -f $job.action, $resultMessage)
                 }
 
                 # Lost results become UNKNOWN, never automatically retried.

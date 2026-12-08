@@ -1,0 +1,90 @@
+/* Loaded only into admin pages shown inside the owner console (/console).
+   Gives the older pages the console's look: near-black, neutral cards,
+   thin grey lines, Inter, pill buttons and one green accent.
+   console.js also recolours any green-tinted surfaces these rules miss. */
+html.hv-console{
+  --c-bg:#0a0b0d;--c-bg2:#0e1013;--c-card:#121418;--c-card2:#171a1f;--c-line:#1f2228;--c-line2:#2a2e36;
+  --c-text:#e9ebef;--c-muted:#8b919c;--c-dim:#5f6570;--c-accent:#3ddc84;--c-red:#ef5350;--c-amber:#f0b44c;
+  --bg:var(--c-bg)!important;--panel:var(--c-card)!important;--panel2:var(--c-card2)!important;--line:var(--c-line2)!important;
+  --text:var(--c-text)!important;--muted:var(--c-muted)!important;--gold:var(--c-accent)!important;--green:var(--c-accent)!important;
+  --snap-bg:var(--c-bg)!important;--snap-bg-2:var(--c-bg2)!important;--snap-panel:var(--c-card)!important;--snap-panel-2:var(--c-card2)!important;--snap-panel-3:#1c1f25!important;
+  --snap-line:var(--c-line2)!important;--snap-line-soft:var(--c-line)!important;--snap-green:var(--c-accent)!important;--snap-green-2:#2fbf70!important;--snap-green-dark:#1f6b43!important;
+  --snap-text:var(--c-text)!important;--snap-muted:var(--c-muted)!important;--snap-muted-2:var(--c-dim)!important;--snap-red:var(--c-red)!important;--snap-amber:var(--c-amber)!important;
+  --snap-radius:10px!important;--snap-radius-lg:12px!important;--snap-shadow:none!important;
+  --hv-bg:var(--c-bg)!important;--hv-bg-soft:var(--c-bg2)!important;--hv-panel:var(--c-card)!important;--hv-panel-strong:var(--c-card2)!important;--hv-panel-soft:var(--c-card2)!important;
+  --hv-line:var(--c-line)!important;--hv-line-strong:var(--c-line2)!important;--hv-green:var(--c-accent)!important;--hv-green-strong:#6ee7a6!important;--hv-green-deep:#1f6b43!important;
+  --hv-text:var(--c-text)!important;--hv-muted:var(--c-muted)!important;--hv-muted-2:var(--c-dim)!important;--hv-danger:#f39a98!important;--hv-warning:var(--c-amber)!important;
+  --hv-shadow:none!important;--hv-shadow-soft:none!important;--hv-radius-xl:12px!important;--hv-radius-lg:12px!important;--hv-radius-md:10px!important;
+  background:var(--c-bg)!important;color-scheme:dark;
+}
+html.hv-console body{background:var(--c-bg)!important;color:var(--c-text)!important;font-size:14px!important;padding-top:0!important}
+html.hv-console body,html.hv-console body :where(h1,h2,h3,h4,h5,h6,p,span,a,label,button,input,select,textarea,td,th,li,div,strong,b,small,em,legend,summary,dt,dd){
+  font-family:Inter,"Segoe UI",system-ui,-apple-system,Arial,sans-serif!important}
+html.hv-console :where(code,pre,kbd,samp,.mono,.mono *){font-family:ui-monospace,"Cascadia Mono",Consolas,monospace!important}
+
+/* site chrome is replaced by the console's own */
+html.hv-console :is(#nav-slot,.topbar,footer,.site-footer,.site-header,.my-stuff-rail,.hv-my-stuff-rail){display:none!important}
+html.hv-console body.has-my-stuff-rail :is(main,footer){margin-left:0!important}
+html.hv-console :is(.app-shell,main){max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;box-shadow:none!important;border:0!important;background:transparent!important}
+html.hv-console main{padding:22px 26px 48px!important}
+
+/* page headers: plain title like the console's own pages */
+html.hv-console :is(.page-header,.skin-page-header,.profile-page-header,.hv-page-hero,.page-hero){
+  min-height:0!important;margin:0 0 18px!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;overflow:visible!important}
+html.hv-console :is(.page-header,.page-hero) h1,html.hv-console main > h1,html.hv-console main > section:first-child h1{
+  margin:2px 0 6px!important;color:var(--c-text)!important;font-size:22px!important;font-weight:700!important;line-height:1.2!important;letter-spacing:-.01em!important;text-transform:none!important;font-variant:normal!important}
+html.hv-console .page-header h1::before{display:none!important;content:none!important}
+html.hv-console :is(.overline,.eyebrow,.hv-guide-eyebrow,.tw-kicker,.kicker){color:var(--c-dim)!important;font-size:13px!important;font-weight:600!important;letter-spacing:.06em!important}
+html.hv-console :is(.page-header,.page-hero) :is(.section-intro,p){max-width:760px!important;color:var(--c-muted)!important;font-size:14px!important;line-height:1.5!important}
+html.hv-console :is(h2,h3){color:var(--c-text)!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;font-variant:normal!important}
+html.hv-console h2{font-size:16px!important}
+html.hv-console h3{font-size:15px!important}
+html.hv-console :is(.section-intro,.finance-muted,.hv-muted,.muted,.help,.hint){color:var(--c-muted)!important}
+
+/* surfaces */
+html.hv-console main :is(section,article,aside,fieldset,details,.card,.panel,.summary-tile,.admin-hub-card,.ops-panel,.roster-section,.tw-card,.finance-panel,.comms-panel,.arcade-panel,.hv-support-panel,.hv-reports-panel,.hv-incidents-panel,.hv-activity-panel,.hv-management-panel,.hv-update-editor-panel,.hv-admin-rules-panel,.admin-restore-panel,.event-admin-box,.event-card):not(.page-header):not(.page-hero){
+  border-color:var(--c-line)!important;box-shadow:none!important;backdrop-filter:none!important}
+html.hv-console main :is(.summary-tile,.admin-hub-card,.ops-panel,.roster-section,.tw-card,.finance-panel,.comms-panel,.arcade-panel,.hv-support-panel,.hv-reports-panel,.hv-incidents-panel,.hv-activity-panel,.hv-management-panel,.hv-update-editor-panel,.hv-admin-rules-panel,.admin-restore-panel,.event-admin-box,.event-card){
+  background:var(--c-card)!important;border:1px solid var(--c-line)!important;border-radius:12px!important}
+html.hv-console .summary-tile :is(strong,b,.value){color:var(--c-text)!important;font-weight:650!important}
+
+/* buttons */
+html.hv-console main :is(button,.button,.small-button,.primary-button,.tw-button,a.btn,.btn,input[type=submit],input[type=button]){
+  min-height:32px;padding:0 14px!important;border:1px solid var(--c-line2)!important;border-radius:999px!important;background:var(--c-card2)!important;
+  color:var(--c-text)!important;font-size:14px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;box-shadow:none!important;background-image:none!important}
+html.hv-console main :is(button,.button,.small-button,.btn):hover:not(:disabled){border-color:#3a3f49!important;background:#1d2026!important}
+html.hv-console main :is(.primary-button,button.primary,.small-button.green,button.green,.button.primary,button[type=submit]):not(.danger):not(.secondary){
+  border-color:transparent!important;background:var(--c-accent)!important;color:#04140a!important}
+html.hv-console main :is(.danger,button.danger,.small-button.danger,.button.danger){border-color:transparent!important;background:var(--c-red)!important;color:#fff!important}
+html.hv-console main :is(button,.button,.small-button):disabled{opacity:.42!important;cursor:not-allowed!important}
+
+/* fields */
+html.hv-console main :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=submit]):not([type=button]):not([type=color]),select,textarea){
+  min-height:36px;padding:7px 12px!important;border:1px solid var(--c-line2)!important;border-radius:10px!important;background:var(--c-bg2)!important;color:var(--c-text)!important;
+  font-size:14px!important;box-shadow:none!important;background-image:none!important}
+html.hv-console main select{padding-right:28px!important;background-image:linear-gradient(45deg,transparent 50%,#8b919c 50%),linear-gradient(135deg,#8b919c 50%,transparent 50%)!important;
+  background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%!important;background-size:5px 5px!important;background-repeat:no-repeat!important;appearance:none!important}
+html.hv-console main :is(input,select,textarea):focus{border-color:#1f6b43!important;outline:0!important;box-shadow:0 0 0 3px rgba(61,220,132,.12)!important}
+html.hv-console main :is(input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--c-accent)}
+html.hv-console main label{color:var(--c-muted)!important}
+
+/* tables */
+html.hv-console main :is(.ops-table-wrap,.finance-table-wrap,.hv-management-table-wrap,.table-wrap){border:1px solid var(--c-line)!important;border-radius:10px!important;background:transparent!important}
+html.hv-console main table{border-collapse:collapse!important}
+html.hv-console main th{background:var(--c-bg2)!important;color:var(--c-dim)!important;font-size:13px!important;font-weight:600!important;letter-spacing:.04em!important;border-color:var(--c-line)!important}
+html.hv-console main td{border-color:var(--c-line)!important;color:var(--c-text)}
+html.hv-console main tbody tr:hover td{background:#15181c!important}
+
+/* links, scrollbars */
+html.hv-console main a:not(.button):not(.small-button):not(.btn){color:var(--c-accent)}
+html.hv-console ::-webkit-scrollbar{width:10px;height:10px}
+html.hv-console ::-webkit-scrollbar-thumb{background:#24272e;border-radius:10px;border:2px solid var(--c-bg)}
+html.hv-console ::-webkit-scrollbar-track{background:transparent}
+
+/* every page's own hero block becomes a plain title */
+html.hv-console main [class*="-hero"]:not([class*="-hero-"]),html.hv-console main [class*="-intro"]:has(> h1),html.hv-console main header:has(> h1){
+  min-height:0!important;margin:0 0 18px!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+html.hv-console main [class*="-hero"]:not([class*="-hero-"])::before,html.hv-console main [class*="-hero"]:not([class*="-hero-"])::after{display:none!important}
+html.hv-console main h1{margin:2px 0 6px!important;color:var(--c-text)!important;font-size:22px!important;font-weight:700!important;line-height:1.2!important;letter-spacing:-.01em!important;text-transform:none!important;font-variant:normal!important;text-shadow:none!important}
+html.hv-console main :is([class*="eyebrow"],[class*="kicker"]){color:var(--c-dim)!important;font-size:13px!important;font-weight:600!important;letter-spacing:.06em!important}
+html.hv-console main [class*="-hero"]:not([class*="-hero-"]) p{max-width:760px;color:var(--c-muted)!important;font-size:14px!important}

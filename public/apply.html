@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Apply to join the Hollow Valley staff team.">
+  <title>Join the Staff Team | Hollow Valley</title>
+  <link rel="stylesheet" href="/assets/styles.css?v=38">
+  <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="nav-slot"></div>
+    <main>
+      <section class="page-header">
+        <p class="overline green">STAFF APPLICATIONS</p>
+        <h1>Help run the Valley.</h1>
+        <p class="section-intro" id="apply-intro">Loading…</p>
+      </section>
+      <section class="roster-section" id="apply-status-section" hidden>
+        <div class="panel"><p id="apply-status"></p><button type="button" class="small-button" id="apply-withdraw" hidden>Withdraw my application</button></div>
+      </section>
+      <section class="roster-section" id="apply-form-section" hidden>
+        <div class="panel">
+          <form id="apply-form">
+            <label>Name you go by <input name="name" maxlength="40" required></label>
+            <label>Discord username <input name="discord" maxlength="40" required></label>
+            <label>Time zone <input name="timezone" maxlength="40" required placeholder="e.g. Brisbane (AEST)"></label>
+            <label>Hours you can help each week <input name="hoursPerWeek" type="number" min="1" max="80" required></label>
+            <label>Moderation or Isle experience <textarea name="experience" minlength="20" maxlength="1500" rows="5" required></textarea></label>
+            <label>Why you want to join <textarea name="why" minlength="20" maxlength="1500" rows="5" required></textarea></label>
+            <label><input type="checkbox" name="adult" required> I am 18 or older</label>
+            <button type="submit" class="small-button">Send application</button>
+          </form>
+          <p id="apply-msg" aria-live="polite"></p>
+        </div>
+      </section>
+    </main>
+    <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
+  </div>
+  <script src="/assets/common.js?v=2026112001"></script>
+  <script src="/assets/staff-apply.js?v=1"></script>
+</body>
+</html>

@@ -14,7 +14,7 @@ test("Hollow Valley primary navigation exposes the Primalbound browser game for 
   assert.match(anchor, /target="_blank"/);
   assert.match(anchor, /rel="[^"]*noopener[^"]*"/);
   assert.match(anchor, /rel="[^"]*noreferrer[^"]*"/);
-  assert.match(anchor, /PRIMALBOUND/);
+  assert.match(anchor, /Primalbound/i);
   assert.doesNotMatch(anchor, /hidden|admin-only|onclick/i);
   assert.ok(nav.indexOf('id="primalbound-nav-link"') < nav.indexOf('id="admin-nav-group"'), "Game link should be outside admin-only controls");
 });
@@ -33,7 +33,7 @@ test("shared navigation always loads fresh Primalbound URL even if old partial i
   const common = fs.readFileSync(path.join(publicRoot, "assets/common.js"), "utf8");
   const home = fs.readFileSync(path.join(publicRoot, "index.html"), "utf8");
   const server = fs.readFileSync(path.resolve(__dirname, "../server/index.js"), "utf8");
-  assert.match(common, /\/partials\/nav\.html\?v=primalbound6/);
+  assert.match(common, /\/partials\/nav\.html\?v=liveplayers1/);
   assert.match(common, /primalboundLink\.setAttribute\("href", "\/primalbound\/"\)/);
   const commonVersion = home.match(/\/assets\/common\.js\?v=(\d+)/);
   assert.ok(commonVersion && Number(commonVersion[1]) >= 22, "Shared navigation must retain the cache invalidation introduced in version 22");

@@ -141,12 +141,22 @@
     </section>`;
   }
 
+  const SAFE_COLOR = /^#[0-9a-f]{6}$/i;
+  function renderNameColors(appearance) {
+    const colors = Array.isArray(appearance.nameColors) ? appearance.nameColors : [];
+    if (appearance.nameColorsEnabled !== true || colors.length < 2) return "";
+    return `<fieldset><legend>Name colour</legend><p class="membership-note">Shown on leaderboards while your membership is active and your badge is on.</p><div class="membership-frame-options">${colors.map((entry) => {
+      const color = SAFE_COLOR.test(String(entry.color || "")) ? entry.color : null;
+      return `<label class="membership-frame-choice${entry.available !== true ? " is-unavailable" : ""}"><input type="radio" name="nameColorId" value="${escape(entry.id)}"${entry.id === appearance.nameColorId ? " checked" : ""}${entry.available !== true ? " disabled" : ""}><span class="membership-frame-swatch" aria-hidden="true"${color ? ` style="background:${color}"` : ""}></span><span><b${color ? ` style="color:${color}"` : ""}>${escape(entry.label || "Colour")}</b><small>${entry.available !== true ? "Locked" : entry.id === "default" ? "No colour" : "Active membership"}</small></span></label>`;
+    }).join("")}</div></fieldset>`;
+  }
+
   function renderAppearance(rewards, username = "Valley member") {
     const appearance = appearanceFor(rewards);
     const hasBadge = rewards.entitled === true && appearance.badge?.label;
     const label = hasBadge && appearance.badgeVisible ? appearance.badge.label : "Hollow Valley player";
     const frames = appearance.frames;
-    return `<section class="membership-appearance" aria-labelledby="membership-appearance-title"><div class="membership-section-title"><div><span class="membership-kicker">YOUR LOOK</span><h3 id="membership-appearance-title">Make the Valley yours.</h3></div><a href="/profile">View profile <span aria-hidden="true">→</span></a></div><div class="membership-appearance-layout"><div class="membership-profile-preview"><span class="membership-avatar-preview" data-membership-frame="${appearance.selectedFrameId}" aria-hidden="true">${escape(String(username || "HV").trim().slice(0, 2).toUpperCase())}</span><strong>${escape(username)}</strong><span class="membership-badge${hasBadge && appearance.badgeVisible ? " is-active" : ""}">${escape(label)}</span><small>Profile preview</small></div><form id="membership-appearance-form"><fieldset><legend>Profile frame</legend><div class="membership-frame-options">${frames.length ? frames.map((frame) => `<label class="membership-frame-choice${frame.available !== true ? " is-unavailable" : ""}"><input type="radio" name="frameId" value="${frame.id}"${frame.id === appearance.selectedFrameId ? " checked" : ""}${frame.available !== true ? " disabled" : ""}><span class="membership-frame-swatch" data-membership-frame="${frame.id}" aria-hidden="true"></span><span><b>${escape(frame.label || "Profile frame")}</b><small>${frame.available !== true ? "Locked" : frame.permanent === true ? "Yours to keep" : frame.id === "none" ? "Classic profile" : "Active membership"}</small></span></label>`).join("") : '<p class="membership-note">No frames are available yet.</p>'}</div></fieldset><label class="membership-badge-toggle"><input type="checkbox" name="badgeVisible"${appearance.badgeVisible ? " checked" : ""}> Show my membership badge</label><div class="membership-form-actions"><button type="submit" class="small-button"${!frames.some((frame) => frame.available === true) ? " disabled" : ""}>Save appearance</button><p id="membership-appearance-message" role="status" aria-live="polite"></p></div></form></div></section>`;
+    return `<section class="membership-appearance" aria-labelledby="membership-appearance-title"><div class="membership-section-title"><div><span class="membership-kicker">YOUR LOOK</span><h3 id="membership-appearance-title">Make the Valley yours.</h3></div><a href="/profile">View profile <span aria-hidden="true">→</span></a></div><div class="membership-appearance-layout"><div class="membership-profile-preview"><span class="membership-avatar-preview" data-membership-frame="${appearance.selectedFrameId}" aria-hidden="true">${escape(String(username || "HV").trim().slice(0, 2).toUpperCase())}</span><strong>${escape(username)}</strong><span class="membership-badge${hasBadge && appearance.badgeVisible ? " is-active" : ""}">${escape(label)}</span><small>Profile preview</small></div><form id="membership-appearance-form"><fieldset><legend>Profile frame</legend><div class="membership-frame-options">${frames.length ? frames.map((frame) => `<label class="membership-frame-choice${frame.available !== true ? " is-unavailable" : ""}"><input type="radio" name="frameId" value="${frame.id}"${frame.id === appearance.selectedFrameId ? " checked" : ""}${frame.available !== true ? " disabled" : ""}><span class="membership-frame-swatch" data-membership-frame="${frame.id}" aria-hidden="true"></span><span><b>${escape(frame.label || "Profile frame")}</b><small>${frame.available !== true ? "Locked" : frame.permanent === true ? "Yours to keep" : frame.id === "none" ? "Classic profile" : "Active membership"}</small></span></label>`).join("") : '<p class="membership-note">No frames are available yet.</p>'}</div></fieldset>${renderNameColors(appearance)}<label class="membership-badge-toggle"><input type="checkbox" name="badgeVisible"${appearance.badgeVisible ? " checked" : ""}> Show my membership badge</label><div class="membership-form-actions"><button type="submit" class="small-button"${!frames.some((frame) => frame.available === true) ? " disabled" : ""}>Save appearance</button><p id="membership-appearance-message" role="status" aria-live="polite"></p></div></form></div></section>`;
   }
 
   function renderRewards(rewards, username) {
@@ -259,11 +269,12 @@
         if (!selectedFrame || selectedFrame.disabled || submit.disabled) return;
         const selected = frameId(selectedFrame.value);
         const badgeVisible = form.querySelector('input[name="badgeVisible"]')?.checked === true;
+        const nameColor = form.querySelector('input[name="nameColorId"]:checked');
         submit.disabled = true;
         message.textContent = "Saving…";
         try {
           await api("/api/supporter/appearance", {
-            method: "POST", body: JSON.stringify({ frameId: selected, badgeVisible }),
+            method: "POST", body: JSON.stringify(nameColor && !nameColor.disabled ? { frameId: selected, badgeVisible, nameColorId: nameColor.value } : { frameId: selected, badgeVisible }),
           });
           await loadRewards({ host, me, api, document, onUpdated });
           const refreshedMessage = host.querySelector("#membership-appearance-message");

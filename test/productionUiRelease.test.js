@@ -68,6 +68,13 @@ test("all production wallet, marketplace, storage, admin and other page scripts 
       for (const src of additions) assert.equal(actual.filter(value => value === src).length, 1);
       assert.deepEqual(actual.filter(src => src !== membership && !additions.includes(src)), baseline,
         page + ": existing feature scripts must be preserved");
+    } else if (page === "quests.html") {
+      const dynamic="assets/dynamic-challenges.js",season="assets/season-track.js";
+      assert.equal(actual.filter(src=>src===dynamic).length,1,"Dynamic challenge controls must load once");
+      assert.equal(actual.indexOf(dynamic),actual.indexOf("assets/quests.js")+1,"Dynamic challenges follow the original quest controller");
+      assert.equal(actual.filter(src=>src===season).length,1,"Season controls must load once");
+      assert.equal(actual.indexOf(season),actual.indexOf(dynamic)+1,"Season controls follow existing quest modules");
+      assert.deepEqual(actual.filter(src=>src!==dynamic&&src!==season),baseline,"Original quest scripts retain their order");
     } else if (page === "skins.html") {
       // v015 intentionally inserts the auto-map and batch-mask helpers before
       // the original viewer. The entire pre-existing script order is preserved.
@@ -122,13 +129,63 @@ test("all production wallet, marketplace, storage, admin and other page scripts 
         "Read-only Omniraptor validation loads after the existing species event controls");
       assert.deepEqual(actual.filter(src => src !== speciesAdmin && src !== growthProbe && src !== achievementReview), baseline,
         "Existing Admin Operations scripts must retain their original order");
+    } else if (page === "wallet.html") {
+      // Valley Points adds its panel after the existing wallet controller.
+      const points = "assets/valley-points.js";
+      assert.equal(actual.filter(src => src === points).length, 1, "Valley Points loads exactly once");
+      assert.ok(actual.indexOf(points) > actual.indexOf("assets/wallet.js"), "Valley Points loads after the wallet controller");
+      assert.deepEqual(actual.filter(src => src !== points), baseline, "Existing Wallet scripts must retain their original order");
+    } else if (page === "mydinos.html") {
+      // PR #404 adds the player self-slay panel after the existing dinosaur history.
+      const selfSlay = "assets/self-slay.js";
+      assert.equal(actual.filter(src => src === selfSlay).length, 1,
+        "Self-slay controls must load exactly once");
+      assert.ok(actual.indexOf(selfSlay) > actual.indexOf("assets/dinohistory.js"),
+        "Self-slay controls load after the existing dinosaur history");
+      // Roadmap 2 #32 adds the Dino Care panel after the existing dinosaur history.
+      const dinoCare = "assets/dino-care.js";
+      assert.equal(actual.filter(src => src === dinoCare).length, 1,
+        "Dino Care controls must load exactly once");
+      assert.ok(actual.indexOf(dinoCare) > actual.indexOf("assets/dinohistory.js"),
+        "Dino Care controls load after the existing dinosaur history");
+      assert.deepEqual(actual.filter(src => src !== selfSlay && src !== dinoCare), baseline,
+        "Existing My Dinosaurs scripts must retain their original order");
+    } else if (page === "adminrestore.html") {
+      // Roadmap #28 adds the Automatic Compensation panel after the restore builder.
+      const compensation = "assets/admin-compensation.js";
+      assert.equal(actual.filter(src => src === compensation).length, 1, "Compensation panel loads exactly once");
+      assert.ok(actual.indexOf(compensation) > actual.indexOf("assets/adminrestore.js"), "Compensation loads after the restore builder");
+      assert.deepEqual(actual.filter(src => src !== compensation), baseline, "Existing Dino restore scripts must retain their original order");
     } else if (page === "events.html") {
       const randomEvents = "assets/events-species-bonuses.js";
+      const groupRoster = "assets/events-group-roster.js";
+      const attendanceEvidence="assets/challenge-attendance-admin.js";
+      const templates="assets/event-templates.js";
+      const schedules="assets/event-schedules.js";
+      const registrations="assets/event-registrations.js";
+      const teams="assets/event-teams.js";
+      const results="assets/event-results.js";
       assert.equal(actual.filter(src => src === randomEvents).length, 1,
         "Random event display script must be loaded exactly once");
       assert.ok(actual.indexOf(randomEvents) > actual.indexOf("assets/events.js"),
         "Public event bonuses load after the existing Events script");
-      assert.deepEqual(actual.filter(src => src !== randomEvents), baseline,
+      assert.equal(actual.filter(src => src === groupRoster).length, 1,
+        "Staff group event roster must load exactly once");
+      assert.ok(actual.indexOf(groupRoster) > actual.indexOf("assets/events-admin-delete.js"),
+        "Staff group roster loads after the existing Events controls");
+      assert.equal(actual.filter(src=>src===attendanceEvidence).length,1,"Staff attendance evidence controls must load exactly once");
+      assert.equal(actual.indexOf(attendanceEvidence),actual.indexOf(groupRoster)+1,"Attendance evidence controls follow the existing roster");
+      assert.equal(actual.filter(src=>src===templates).length,1,"Event template controls must load exactly once");
+      assert.equal(actual.indexOf(templates),actual.indexOf(attendanceEvidence)+1,"Event templates follow existing attendance controls");
+      assert.equal(actual.filter(src=>src===schedules).length,1,"Website schedule controls must load exactly once");
+      assert.equal(actual.indexOf(schedules),actual.indexOf(templates)+1,"Website schedules follow the template controls");
+      assert.equal(actual.filter(src=>src===registrations).length,1,"Private registration controls must load exactly once");
+      assert.equal(actual.indexOf(registrations),actual.indexOf(schedules)+1,"Registration follows the public schedule controls");
+      assert.equal(actual.filter(src=>src===teams).length,1,"Staff team controls must load exactly once");
+      assert.equal(actual.indexOf(teams),actual.indexOf(registrations)+1,"Staff teams follow the private registration controls");
+      assert.equal(actual.filter(src=>src===results).length,1,"Event report controls must load exactly once");
+      assert.equal(actual.indexOf(results),actual.indexOf(teams)+1,"Event reports follow existing team controls");
+      assert.deepEqual(actual.filter(src => src !== randomEvents && src !== groupRoster && src !== attendanceEvidence && src !== templates && src !== schedules && src !== registrations && src !== teams && src !== results), baseline,
         "All existing Events page scripts must retain their original order");
     } else {
       assert.deepEqual(actual, baseline, page + ": feature scripts were dropped or reordered");
@@ -142,7 +199,7 @@ test("every public page preloads the upgraded UI without losing its base CSS", (
     const modern = html.indexOf("/assets/ui-v2.css?v=3");
     const theme = html.search(/\/assets\/snapshot-ui\.css\?v=\d+/);
     assert.ok(base >= 0 && modern > base && theme > modern, page);
-    if (page === "index.html" || railPages.has(page)) {
+    if (railPages.has(page)) {
       assert.match(html, /<body class="has-my-stuff-rail">/, page);
     }
   }
@@ -154,7 +211,7 @@ test("homepage removes species UI only and preserves existing summary scripts", 
   assert.doesNotMatch(html, /class="dino-dialog"/);
   assert.match(html, /home-roadmap\.js/);
   assert.match(html, /assets\/site\.js\?v=8/);
-  assert.match(html, /assets\/home-v2\.js\?v=3/);
+  assert.match(html, /assets\/home-v2\.js\?v=4/);
   assert.ok(fs.statSync(path.join(root, "public/assets/images/hollow-valley-banner.png")).size > 10000);
 });
 test("shared navigation retains production owner login and admin permission hiding", () => {

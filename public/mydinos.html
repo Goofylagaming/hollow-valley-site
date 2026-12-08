@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/assets/styles.css?v=22">
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=4">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
 </head>
 <body class="has-my-stuff-rail">
   <div class="app-shell">
@@ -28,10 +29,41 @@
           </div>
         </div>
       </section>
+      <section id="dino-care-panel" class="roster-section" hidden>
+        <div class="panel">
+          <p class="overline green">DINO CARE</p>
+          <h3>Heal or free my dinosaur</h3>
+          <p class="section-intro">Paid in Valley Coin. You must be online with a live dinosaur, and neither works for a few minutes after a recorded fight.</p>
+          <p data-dino-care-status aria-live="polite">Checking…</p>
+          <div data-dino-care-buttons></div>
+          <div data-dino-care-confirm hidden>
+            <p data-dino-care-question></p>
+            <button type="button" class="small-button" data-dino-care-yes>Yes, pay and go</button>
+            <button type="button" class="small-button" data-dino-care-no>Cancel</button>
+          </div>
+        </div>
+      </section>
+      <section id="self-slay-panel" class="roster-section" hidden>
+        <div class="panel">
+          <p class="overline green">PLAYER TOOLS</p>
+          <h3>Slay my dinosaur</h3>
+          <p class="section-intro">Ends your current dinosaur's life straight away. This cannot be undone. It is blocked for a short time after a recorded fight.</p>
+          <p data-self-slay-status aria-live="polite">Checking…</p>
+          <button type="button" class="small-button danger-button" data-self-slay-button disabled>Slay my dinosaur</button>
+          <div data-self-slay-confirm hidden>
+            <p><strong>Are you sure?</strong> Your current dinosaur will die and cannot be brought back.</p>
+            <button type="button" class="small-button danger-button" data-self-slay-yes>Yes, slay it</button>
+            <button type="button" class="small-button" data-self-slay-no>Cancel</button>
+          </div>
+          <p class="section-intro" data-self-slay-cooldown></p>
+        </div>
+      </section>
     </main>
     <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
   </div>
-  <script src="/assets/common.js?v=2026111101"></script>
+  <script src="/assets/common.js?v=2026112001"></script>
   <script src="/assets/dinohistory.js?v=2"></script>
+  <script src="/assets/self-slay.js?v=1"></script>
+  <script src="/assets/dino-care.js?v=1"></script>
 </body>
 </html>

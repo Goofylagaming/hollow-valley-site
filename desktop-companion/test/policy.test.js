@@ -1,0 +1,92 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const p = require("../src/policy");
+
+test("only the site and Steam sign-in open inside the app", () => {
+  assert.equal(p.isAppUrl("https://hollowvalleyisle.com/companion"), true);
+  assert.equal(p.isAppUrl("https://steamcommunity.com/openid/login"), true);
+  assert.equal(p.isAppUrl("https://hollowvalleyisle.com.evil.example/"), false);
+  assert.equal(p.isAppUrl("https://discord.gg/hollowvalley"), false);
+});
+
+test("only the voice page on the site may use the microphone", () => {
+  assert.equal(p.allowPermission("media", "https://hollowvalleyisle.com/voice"), true);
+  assert.equal(p.allowPermission("media", "https://hollowvalleyisle.com/companion"), false);
+  assert.equal(p.allowPermission("geolocation", "https://hollowvalleyisle.com/voice"), false);
+  assert.equal(p.allowPermission("media", "https://evil.example/voice"), false);
+});
+
+test("alerts fire on changes, events once, and never on the first reading", () => {
+  const now = Date.parse("2026-12-07T09:00:00Z");
+  const a = { server: { known: true, online: true, playerCount: 5 }, events: [], friends: { online: ["Ann"], total: 3, incomingRequests: 0 } };
+  const notified = new Set();
+  assert.deepEqual(p.alerts(null, { ...a, events: [] }, now, notified), []);
+  const b = { server: { known: true, online: false }, events: [{ id: "e1", title: "Rex hunt", startTime: "2026-12-07T09:10:00Z" }], friends: { online: ["Ann", "Bo"], total: 3, incomingRequests: 1 } };
+  assert.deepEqual(p.alerts(a, b, now, notified).map((x) => x.title), ["Hollow Valley went offline", "Event starting soon", "Bo is online", "New friend request"]);
+  assert.deepEqual(p.alerts(b, b, now, notified), [], "nothing repeats");
+  const far = { ...b, events: [{ id: "e2", title: "Later", startTime: "2026-12-07T12:00:00Z" }] };
+  assert.deepEqual(p.alerts(b, far, now, notified), []);
+});
+
+test("tray text summarises status", () => {
+  assert.equal(p.trayText(null), "Hollow Valley Companion");
+  assert.equal(p.trayText({ server: { known: true, online: true, playerCount: 12 }, friends: { online: ["A", "B"] } }), "Hollow Valley: online, 12 players, 2 friend(s) online");
+});
+
+test("global hotkeys need a modifier unless they are F-keys or numpad keys", () => {
+  assert.equal(p.validAccelerator("F8"), true);
+  assert.equal(p.validAccelerator("Num5"), true);
+  assert.equal(p.validAccelerator("CommandOrControl+Shift+V"), true);
+  assert.equal(p.validAccelerator("Alt+M"), true);
+  assert.equal(p.validAccelerator("V"), false, "a bare letter would steal typing from the game");
+  assert.equal(p.validAccelerator("Shift+Shift+V"), false);
+  assert.equal(p.validAccelerator("Hyper+V"), false);
+  assert.equal(p.validAccelerator(""), false);
+  assert.equal(p.validAccelerator(42), false);
+});
+
+test("settings are cleaned up and fall back to defaults", () => {
+  assert.deepEqual(p.sanitizeSettings(null), JSON.parse(JSON.stringify(p.DEFAULT_SETTINGS)));
+  const s = p.sanitizeSettings({ hotkeys: { talk: "V", overlay: "F9", voiceWindow: "F9" }, voice: { mode: "shout" }, overlay: { opacity: 5, size: 10, corner: "middle", enabled: "yes" }, app: { alerts: false } });
+  assert.equal(s.hotkeys.talk, "F8", "invalid key falls back to the default");
+  assert.equal(s.hotkeys.voiceWindow, "F9");
+  assert.equal(s.hotkeys.overlay, "", "a key already used by another action is cleared");
+  assert.equal(s.voice.mode, "open");
+  assert.equal(s.overlay.opacity, 1);
+  assert.equal(s.overlay.size, 220);
+  assert.equal(s.overlay.corner, "top-right");
+  assert.equal(s.overlay.enabled, false);
+  assert.equal(s.app.alerts, false);
+  assert.equal(p.sanitizeSettings({ hotkeys: { talk: "" } }).hotkeys.talk, "", "a key can be cleared");
+});
+
+test("overlay sits in the chosen corner of the work area", () => {
+  const area = { x: 0, y: 0, width: 1920, height: 1040 };
+  assert.deepEqual(p.overlayBounds(area, "top-right", 300), { x: 1604, y: 16, width: 300, height: 390 });
+  assert.deepEqual(p.overlayBounds(area, "bottom-left", 300), { x: 16, y: 634, width: 300, height: 390 });
+});
+
+test("each window only shows its own page; the rest of the site opens in the browser", () => {
+  const S = "https://hollowvalleyisle.com";
+  assert.equal(p.allowedInWindow(S + "/companion", "main"), true);
+  assert.equal(p.allowedInWindow(S + "/companion#friends", "main"), true);
+  assert.equal(p.allowedInWindow(S + "/auth/steam?returnTo=/companion", "main"), true);
+  assert.equal(p.allowedInWindow("https://steamcommunity.com/openid/login?x=1", "main"), true);
+  assert.equal(p.allowedInWindow(S + "/", "main"), false);
+  assert.equal(p.allowedInWindow(S + "/quests", "main"), false);
+  assert.equal(p.allowedInWindow(S + "/companion-old", "main"), false);
+  assert.equal(p.allowedInWindow(S + "/voice", "main"), false);
+  assert.equal(p.allowedInWindow(S + "/voice", "voice"), true);
+  assert.equal(p.allowedInWindow(S + "/overlay?clear=1", "overlay"), true);
+  assert.equal(p.allowedInWindow(S + "/livemap", "overlay"), false);
+  assert.equal(p.allowedInWindow("https://evil.example/companion", "main"), false);
+});
+
+test("voice device ids and volume are kept within safe limits", () => {
+  const s = p.sanitizeSettings({ voice: { micId: "abc123==", speakerId: "<script>", volume: 3 } });
+  assert.equal(s.voice.micId, "abc123==");
+  assert.equal(s.voice.speakerId, "");
+  assert.equal(s.voice.volume, 1);
+  assert.equal(p.sanitizeSettings({ app: { startInTray: true } }).app.startInTray, true);
+});

@@ -29,6 +29,8 @@ db.exec(`
     ON combat_events(victim_steam_id, occurred_at DESC);
   CREATE INDEX IF NOT EXISTS idx_combat_events_semantic
     ON combat_events(occurred_at, victim_steam_id, killer_steam_id, source);
+  CREATE INDEX IF NOT EXISTS idx_combat_events_spectator_window
+    ON combat_events(source, julianday(occurred_at), killer_steam_id, victim_steam_id);
 
   CREATE TABLE IF NOT EXISTS combat_players (
     steam_id TEXT PRIMARY KEY,
@@ -62,14 +64,15 @@ for (const [column, type] of [
     db.exec(`ALTER TABLE combat_events ADD COLUMN ${column} ${type}`);
   }
 }
-// Logged coordinates are stored only for the staff kill card. This branch does
-// not expose the territory-war combat read API.
 for (const column of ['killer_x', 'killer_y', 'killer_z', 'victim_x', 'victim_y', 'victim_z']) {
   if (!db.prepare('PRAGMA table_info(combat_events)').all().some(c => c.name === column)) {
     db.exec(`ALTER TABLE combat_events ADD COLUMN ${column} REAL`);
   }
 }
 const DAY_MS = 24 * HOUR_MS;
+for (const [name, type] of [['killer_species', 'TEXT'], ['victim_growth', 'REAL'], ['event_location', 'TEXT']]) {
+  if (!db.prepare('PRAGMA table_info(combat_events)').all().some(column => column.name === name)) db.exec(`ALTER TABLE combat_events ADD COLUMN ${name} ${type}`);
+}
 const BRISBANE_OFFSET_MS = 10 * HOUR_MS;
 
 function enabled(env = process.env) {
@@ -156,6 +159,15 @@ function readLocation(value) {
 }
 
 function normalizeEvent(input = {}, env = process.env) {
+  let eventLocation = null;
+  if (input.eventLocation != null) {
+    const { x, y } = input.eventLocation;
+    if (![x, y].every(value => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1e7)) throw feedError('COMBAT_EVENT_INVALID', 'Combat event location requires finite world coordinates.');
+    eventLocation = JSON.stringify({ x, y });
+  }
+  if (input.victimGrowth != null && (typeof input.victimGrowth !== 'number' || !Number.isFinite(input.victimGrowth) || input.victimGrowth < 0 || input.victimGrowth > 1)) {
+    throw feedError('COMBAT_EVENT_INVALID', 'Victim growth must be a number from zero to one.');
+  }
   const victimSteamId = validateSteamId(input.victimSteamId);
   const killerSteamId = validateSteamId(input.killerSteamId, { optional: true });
   const killerLocation = readLocation(input.killerLocation);
@@ -168,6 +180,8 @@ function normalizeEvent(input = {}, env = process.env) {
     victimSteamId,
     victimName: cleanName(input.victimName),
     victimSpecies: canonicalCombatSpecies(input.victimSpecies),
+    killerSpecies: killerSteamId ? canonicalCombatSpecies(input.killerSpecies) : null,
+    eventLocation,
     victimSpeciesLabel: cleanSpeciesLabel(input.victimSpecies),
     victimGrowth: cleanGrowth(input.victimGrowth),
     victimGender: cleanGender(input.victimGender),
@@ -220,7 +234,47 @@ function sameEvent(row, event) {
 function compatibleSpecies(row, event) {
   // Mixed-version replay stays idempotent without enriching or erasing the
   // original evidence. Two contradictory known species still fail closed.
-  return !row.victim_species || !event.victimSpecies || row.victim_species === event.victimSpecies;
+  return (!row.victim_species || !event.victimSpecies || row.victim_species === event.victimSpecies) &&
+    (!row.killer_species || !event.killerSpecies || row.killer_species === event.killerSpecies) &&
+    (!row.event_location || !event.eventLocation || row.event_location === event.eventLocation);
+}
+
+function blankDetail(value) {
+  return value === null || value === undefined || value === '';
+}
+
+function compatibleDetail(stored, incoming) {
+  if (blankDetail(stored) || blankDetail(incoming)) return true;
+  return stored === incoming;
+}
+
+function compatibleGrowth(stored, incoming) {
+  if (blankDetail(stored) || blankDetail(incoming)) return true;
+  const left = Number(stored);
+  const right = Number(incoming);
+  return Number.isFinite(left) && Number.isFinite(right) && Math.abs(left - right) < 0.00001;
+}
+
+function speciesKey(value) {
+  if (blankDetail(value)) return null;
+  return canonicalCombatSpecies(value) || value;
+}
+
+function compatibleSpeciesLabel(stored, incoming) {
+  if (blankDetail(stored) || blankDetail(incoming)) return true;
+  return speciesKey(stored) === speciesKey(incoming);
+}
+
+function compatibleDetails(row, event) {
+  // A later replay may omit growth or species. That does not fill the gap
+  // and does not count as a different kill. Two known values that disagree do.
+  // Labels that canonicalize to the same species are the same evidence.
+  return compatibleSpeciesLabel(row.killer_species_label, event.killerSpeciesLabel)
+    && compatibleSpeciesLabel(row.victim_species_label, event.victimSpeciesLabel)
+    && compatibleDetail(row.killer_gender, event.killerGender)
+    && compatibleDetail(row.victim_gender, event.victimGender)
+    && compatibleGrowth(row.killer_growth, event.killerGrowth)
+    && compatibleGrowth(row.victim_growth, event.victimGrowth);
 }
 
 function blankDetail(value) {
@@ -338,10 +392,10 @@ function ingestEvent(input, { env = process.env } = {}) {
 
     db.prepare(`
       INSERT INTO combat_events
-        (id, occurred_at, killer_steam_id, killer_name, victim_steam_id, victim_name, source, victim_species,
+        (id, occurred_at, killer_steam_id, killer_name, victim_steam_id, victim_name, source, victim_species, killer_species, event_location,
          killer_x, killer_y, killer_z, victim_x, victim_y, victim_z,
          killer_species_label, killer_growth, killer_gender, victim_species_label, victim_growth, victim_gender)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       event.id,
       event.occurredAt,
@@ -351,6 +405,8 @@ function ingestEvent(input, { env = process.env } = {}) {
       event.victimName,
       event.source,
       event.victimSpecies,
+      event.killerSpecies,
+      event.eventLocation,
       event.killerLocation?.x ?? null,
       event.killerLocation?.y ?? null,
       event.killerLocation?.z ?? null,
@@ -574,6 +630,46 @@ function leaderboard({ hours = 24 * 31, period = null, limit = 100, nowMs = Date
   };
 }
 
+function locationFrom(row, prefix) {
+  const x = row[`${prefix}_x`];
+  const y = row[`${prefix}_y`];
+  const z = row[`${prefix}_z`];
+  if (![x, y].every((value) => value === null || value === undefined || Number.isFinite(Number(value)))) return null;
+  if (x === null || x === undefined || y === null || y === undefined) return null;
+  return { x: Number(x), y: Number(y), z: z === null || z === undefined ? null : Number(z) };
+}
+
+function listForTerritory({ since, limit = 100 } = {}) {
+  const safeLimit = Math.max(1, Math.min(250, Number(limit) || 100));
+  const after = since ? validateOccurredAt(since) : null;
+  const rows = after
+    ? db.prepare(`
+        SELECT * FROM combat_events
+        WHERE datetime(occurred_at) > datetime(?)
+        ORDER BY occurred_at ASC, id ASC
+        LIMIT ?
+      `).all(after, safeLimit)
+    : db.prepare(`
+        SELECT * FROM combat_events
+        ORDER BY occurred_at ASC, id ASC
+        LIMIT ?
+      `).all(safeLimit);
+  return {
+    events: rows.map((row) => ({
+      id: row.id,
+      eventId: row.id,
+      occurredAt: row.occurred_at,
+      killerSteamId: row.killer_steam_id,
+      killerName: row.killer_name,
+      victimSteamId: row.victim_steam_id,
+      victimName: row.victim_name,
+      victimSpecies: row.victim_species,
+      killerLocation: locationFrom(row, 'killer'),
+      victimLocation: locationFrom(row, 'victim'),
+    })),
+  };
+}
+
 // Most recent recorded kill the player took part in, as killer or victim.
 // The game log records deaths, not hits, so this cannot see a fight that has
 // not produced a kill yet.
@@ -589,7 +685,12 @@ function lastInvolvementAt(steamId) {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
+function reportContext(input){
+  return require('./reportContextService').createReportContextSource({combatDb:db,readChat:()=>require('./chatFeedService').list({limit:500})}).read(input);
+}
+
 module.exports = {
+  reportContext,
   enabled,
   lastInvolvementAt,
   configured,
@@ -597,6 +698,7 @@ module.exports = {
   state,
   normalizeEvent,
   ingestEvent,
+  listForTerritory,
   getPlayerReset,
   resetPlayerStats,
   brisbaneCalendarWindow,

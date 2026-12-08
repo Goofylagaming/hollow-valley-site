@@ -98,7 +98,7 @@ body::before {
   color: var(--hv-green-strong);
   background: linear-gradient(145deg, rgba(67,108,76,.5), rgba(19,39,28,.85));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 8px 22px rgba(0,0,0,.22);
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 900;
   letter-spacing: .12em;
 }
@@ -109,14 +109,14 @@ body::before {
 }
 
 .brand b {
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: .14em;
   line-height: 1.1;
 }
 
 .brand small {
   color: var(--hv-muted-2);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: .12em;
   white-space: nowrap;
@@ -132,7 +132,7 @@ body::before {
   border-radius: 999px;
   color: var(--hv-green);
   background: rgba(150,200,154,.06);
-  font-size: 7px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .14em;
 }
@@ -158,7 +158,7 @@ body::before {
   color: #aab7ad;
   background: transparent;
   font: inherit;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .075em;
   text-decoration: none;
@@ -204,7 +204,7 @@ body::before {
 .nav-group > button > span {
   margin-left: 5px;
   color: var(--hv-muted-2);
-  font-size: 9px;
+  font-size: 12px;
   transition: transform .18s ease;
 }
 
@@ -265,13 +265,13 @@ body::before {
 .mega-menu a > span {
   display: grid;
   gap: 2px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
 }
 
 .mega-menu a small {
   color: var(--hv-muted-2);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -292,7 +292,7 @@ body::before {
   border-radius: 10px;
   color: #c8d5cb;
   background: rgba(255,255,255,.025);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .035em;
   text-decoration: none;
@@ -369,7 +369,7 @@ main {
   color: #f4f8f4;
   font-size: clamp(34px, 4.5vw, 64px);
   line-height: .98;
-  letter-spacing: -.045em;
+  letter-spacing: -.01em;
 }
 
 .page-header .section-intro {
@@ -542,7 +542,7 @@ main {
 
 .wallet-balance-v2 b {
   font-size: clamp(42px, 6vw, 76px) !important;
-  letter-spacing: -.05em;
+  letter-spacing: -.01em;
 }
 
 .wallet-progress-track,
@@ -655,7 +655,7 @@ thead th {
   border-bottom: 1px solid var(--hv-line) !important;
   color: var(--hv-muted-2) !important;
   background: rgba(21,42,31,.62) !important;
-  font-size: 9px !important;
+  font-size: 12px !important;
   letter-spacing: .08em;
 }
 
@@ -685,7 +685,7 @@ tbody tr:hover td {
   margin: 8px 0;
   color: #f1f7f2;
   font-size: clamp(22px, 2.4vw, 31px);
-  letter-spacing: -.03em;
+  letter-spacing: -.01em;
 }
 
 .bodydrop-panel {

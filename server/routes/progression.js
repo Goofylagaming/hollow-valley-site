@@ -24,7 +24,9 @@ router.post('/titles', requireAuth, async (req, res) => {
   if (!/^\d{17}$/.test(String(req.user?.steam_id || ''))) return res.status(400).json({ error: 'Link your Steam account first.' });
   try {
     const result = await automation.getProgression(req.user.steam_id);
-    return res.json(titles.chooseTitle(req.user.steam_id, req.body?.titleId, result));
+    const chosen = titles.chooseTitle(req.user.steam_id, req.body?.titleId, result);
+    require('../services/discordTitleRoles').queueTitleSync(req.user.steam_id);
+    return res.json(chosen);
   } catch (error) {
     return res.status(error.status === 400 ? 400 : 503).json({ error: error.status === 400 ? error.message : 'Your title was not changed. Verified progression is temporarily unavailable.' });
   }
@@ -51,6 +53,7 @@ router.get("/", requireAuth, async (req, res) => {
         await automation.linkProgressionIdentity({
           steamId: String(req.user.steam_id),
           discordId: String(req.user.discord_id),
+          discordName: req.user.discord_username,
         });
       } catch (error) {
         console.warn("[progression] Discord identity sync failed:", error.message);

@@ -77,6 +77,42 @@
       host.append(card);
     }
   }
+  function fighterText(fighter){
+    const parts=[];
+    if(fighter?.name)parts.push(fighter.name);
+    if(fighter?.species)parts.push(fighter.species);
+    if(Number.isInteger(fighter?.growthPercent))parts.push(fighter.growthPercent+"% growth");
+    if(fighter?.discordName)parts.push("Discord "+fighter.discordName);
+    return parts.join(" · ")||"Name not recorded";
+  }
+  function showKills(feed){
+    const host=$("hv-activity-kills");
+    const status=$("hv-activity-kills-status");
+    if(!host||!status)return;
+    host.replaceChildren();
+    if(feed?.unavailable===true){
+      status.textContent="Kill feed unavailable.";
+      return;
+    }
+    if(!feed || feed.enabled!==true){
+      status.textContent="The public kill feed is turned off.";
+      return;
+    }
+    const cards=Array.isArray(feed.cards)?feed.cards:[];
+    status.textContent=cards.length
+      ? "Recent recorded player kills. Missing details are left blank."
+      : "No recorded player kills in this feed yet.";
+    for(const card of cards){
+      const article=node("article",undefined,"hv-activity-result");
+      article.append(
+        node("small",stamp(card.occurredAt)),
+        node("strong",card.summary||"A player was killed."),
+        node("p","Killer: "+fighterText(card.killer)),
+        node("p","Victim: "+fighterText(card.victim))
+      );
+      host.append(article);
+    }
+  }
   function showResults(entries){
     const host=$("hv-activity-results");host.replaceChildren();
     const rows=Array.isArray(entries)?entries:[];
@@ -126,13 +162,14 @@
       const params=new URLSearchParams({hours:$("hv-activity-hours").value});
       const data=await api("/api/community-activity?"+params);
       showServer(data.server);showActivity(data.activity);
-      showEvents(data.events);showResults(data.eventResults);
+      showEvents(data.events);showKills(data.killFeed);showResults(data.eventResults);
     }catch{
       $("hv-activity-state").textContent="Unavailable";
       $("hv-activity-online").textContent="—";
       $("hv-activity-checked").textContent="Unable to retrieve a verified source snapshot.";
       $("hv-activity-metrics-status").textContent="Activity history unavailable.";
       $("hv-activity-events-status").textContent="Event schedule unavailable.";
+      $("hv-activity-kills-status").textContent="Kill feed unavailable.";
       $("hv-activity-results").textContent="Event history unavailable.";
     }finally{button.disabled=false;}
   }

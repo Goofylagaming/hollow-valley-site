@@ -3,6 +3,7 @@ const { requireAdmin } = require("../middleware/requireAuth");
 const automation = require("../services/automationWebsiteClient");
 const dinoRequestAdmin = require("../services/dinoStorageRequestAdminClient");
 const { db } = require("../db");
+const { buildLivePlayersView, loadWebsiteAccounts } = require("../services/livePlayersView");
 const playableSpecies = require("../data/species.json").filter((item) => item.releasedInEvrima !== false);
 const speciesIndex = new Map(playableSpecies.map((item) => [String(item.id), item]));
 
@@ -135,6 +136,61 @@ router.get("/players", async (_req, res) => {
     const mapped = mapAutomationError(error, "Could not load connected players.");
     return res.status(mapped.status).json(mapped.body);
   }
+});
+
+router.get("/live-players", async (_req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  let snapshot;
+  try {
+    snapshot = await automation.getServerSnapshot();
+  } catch (error) {
+    const mapped = mapAutomationError(error, "Could not load live players.");
+    return res.status(mapped.status).json(mapped.body);
+  }
+
+  let sessions = [];
+  let presenceAvailable = true;
+  let presenceEnabled = true;
+  try {
+    const presence = await automation.getAdminPresence({ limit: 200, activeOnly: true });
+    if (presence?.summary && presence.summary.enabled === false) {
+      presenceEnabled = false;
+    } else {
+      sessions = Array.isArray(presence?.sessions) ? presence.sessions : [];
+    }
+  } catch {
+    presenceAvailable = false;
+    presenceEnabled = false;
+  }
+
+  const steamIds = [];
+  const seen = new Set();
+  for (const entry of [
+    ...(Array.isArray(snapshot?.players) ? snapshot.players : []),
+    ...(Array.isArray(snapshot?.characters) ? snapshot.characters : []),
+  ]) {
+    const steamId = snapshotSteamId(entry);
+    if (!/^\d{17}$/.test(steamId) || seen.has(steamId)) continue;
+    seen.add(steamId);
+    steamIds.push(steamId);
+  }
+
+  let accounts = [];
+  let accountsAvailable = true;
+  try {
+    accounts = loadWebsiteAccounts(db, steamIds);
+  } catch {
+    accountsAvailable = false;
+  }
+
+  return res.json(buildLivePlayersView({
+    snapshot,
+    sessions,
+    accounts,
+    presenceAvailable,
+    presenceEnabled,
+    accountsAvailable,
+  }));
 });
 
 router.get("/player-records/:steamId", async (req, res) => {

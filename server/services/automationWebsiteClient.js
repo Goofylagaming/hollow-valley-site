@@ -67,10 +67,11 @@ async function callAdmin(path, { method = 'GET', body } = {}) {
   }
 }
 
-async function call(path, { method = 'GET', body, timeoutMs: requestTimeoutMs } = {}) {
+async function call(path, { method = 'GET', body, timeoutMs: requestTimeoutMs, signal: requestSignal } = {}) {
   if (typeof globalThis.fetch !== 'function') throw new Error('A fetch implementation is required');
   const { baseUrl, token, timeoutMs } = requireConfig();
   const controller = new AbortController();
+  const signal = requestSignal ? AbortSignal.any([controller.signal, requestSignal]) : controller.signal;
   const effectiveTimeoutMs = requestTimeoutMs == null ? timeoutMs :
     Math.max(1000, Math.min(30000, Number(requestTimeoutMs) || timeoutMs));
   const timer = setTimeout(() => controller.abort(), effectiveTimeoutMs);
@@ -85,7 +86,7 @@ async function call(path, { method = 'GET', body, timeoutMs: requestTimeoutMs } 
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: controller.signal,
+      signal,
     });
     let payload = null;
     try { payload = await response.json(); } catch {}
@@ -177,6 +178,169 @@ function requestBodyDrop({ steamId, dropType }) {
   });
 }
 
+function getSelfSlayState(steamId, { supporter = false } = {}) {
+  const query = supporter ? '?supporter=1' : '';
+  return call(`/self-slay/${encodeURIComponent(validateSteamId(steamId))}${query}`);
+}
+
+function requestSelfSlay({ steamId, supporter = false }) {
+  return call('/self-slay', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), supporter: supporter === true },
+    timeoutMs: 15000,
+  });
+}
+
+// Dino Care (#32): heal or unstuck the player's own dinosaur for Valley Coin.
+function getDinoCareState(steamId) {
+  return call(`/dino-care/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+function requestDinoCare({ steamId, service }) {
+  if (!['heal', 'unstuck'].includes(service)) throw new Error('Choose heal or unstuck.');
+  return call('/dino-care', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), service },
+    timeoutMs: 15000,
+  });
+}
+
+// Supporter tiers are only ever read from the signed-in account by the
+// website routes; anything else is dropped here.
+function tierQuery(supporterTier, joiner = '?') {
+  return SUPPORTER_TIERS.has(supporterTier) ? `${joiner}supporterTier=${supporterTier}` : '';
+}
+function tierValue(supporterTier) {
+  return SUPPORTER_TIERS.has(supporterTier) ? supporterTier : null;
+}
+
+function getTeleportState(steamId, { supporterTier = null } = {}) {
+  return call(`/teleport/${encodeURIComponent(validateSteamId(steamId))}${tierQuery(supporterTier)}`);
+}
+
+function requestTeleport({ steamId, targetSteamId, groupId = null, payWith = 'coins', supporterTier = null }) {
+  return call('/teleport', {
+    method: 'POST',
+    body: {
+      supporterTier: tierValue(supporterTier),
+      steamId: validateSteamId(steamId),
+      targetSteamId: validateSteamId(targetSteamId),
+      groupId: groupId == null ? null : String(groupId),
+      payWith: payWith === 'points' ? 'points' : 'coins',
+    },
+    timeoutMs: 15000,
+  });
+}
+
+function auctionPath(id) {
+  const value = String(id || '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(value)) {
+    const error = new Error('Auction not found.');
+    error.status = 404;
+    throw error;
+  }
+  return encodeURIComponent(value);
+}
+
+function listAuctions(viewerSteamId = null, { supporterTier = null } = {}) {
+  const query = viewerSteamId ? `?viewer=${encodeURIComponent(validateSteamId(viewerSteamId))}${tierQuery(supporterTier, '&')}` : '';
+  return call(`/auctions${query}`);
+}
+
+function listMyAuctions(steamId) {
+  return call(`/auctions/mine/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+function listAuctionableSkins(steamId) {
+  return call(`/auctions/skins/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+function listStaffAuctions() {
+  return call('/auctions/staff');
+}
+
+function getAuction(id, viewerSteamId = null) {
+  const query = viewerSteamId ? `?viewer=${encodeURIComponent(validateSteamId(viewerSteamId))}` : '';
+  return call(`/auctions/${auctionPath(id)}${query}`);
+}
+
+function createAuction(body) {
+  return call('/auctions', {
+    method: 'POST',
+    body: { ...body, supporterTier: tierValue(body.supporterTier), steamId: validateSteamId(body.steamId) },
+    timeoutMs: 20000,
+  });
+}
+
+function bidOnAuction(id, { steamId, amount }) {
+  return call(`/auctions/${auctionPath(id)}/bid`, {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), amount },
+  });
+}
+
+function cancelAuction(id, { steamId, staffOverride = false }) {
+  return call(`/auctions/${auctionPath(id)}/cancel`, {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), staffOverride: staffOverride === true },
+    timeoutMs: 20000,
+  });
+}
+
+function listBounties(viewerSteamId = null) {
+  const query = viewerSteamId ? `?viewer=${encodeURIComponent(validateSteamId(viewerSteamId))}` : '';
+  return call(`/bounties${query}`);
+}
+
+function getHeatBoard(viewerSteamId = null) {
+  const query = viewerSteamId ? `?viewer=${encodeURIComponent(validateSteamId(viewerSteamId))}` : '';
+  return call(`/heat${query}`);
+}
+
+function searchBountyTargets(query) {
+  return call(`/bounties/targets?q=${encodeURIComponent(String(query || '').slice(0, 64))}`);
+}
+
+function listStaffBounties() {
+  return call('/bounties/staff');
+}
+
+function placeBounty({ steamId, targetSteamId, amount, idempotencyKey }) {
+  return call('/bounties', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), targetSteamId: validateSteamId(targetSteamId), amount, idempotencyKey },
+  });
+}
+
+function placeStaffBounty({ steamId, targetSteamId, amount, note = '', idempotencyKey }) {
+  return call('/bounties/staff', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), targetSteamId: validateSteamId(targetSteamId), amount, note, idempotencyKey },
+  });
+}
+
+function cancelBounty(id, { steamId }) {
+  const bountyId = String(id || '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(bountyId)) {
+    const error = new Error('Bounty not found.');
+    error.status = 404;
+    throw error;
+  }
+  return call(`/bounties/${encodeURIComponent(bountyId)}/cancel`, {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId) },
+  });
+}
+
+function getPoints(steamId) {
+  return call(`/points/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+function pointsAction(action, { steamId, ...body }) {
+  if (!['convert', 'crate', 'skin'].includes(action)) throw new Error('Unknown Valley Points action');
+  return call(`/points/${action}`, { method: 'POST', body: { ...body, steamId: validateSteamId(steamId) } });
+}
+
 function getWallet(steamId) {
   return call(`/wallet/${encodeURIComponent(validateSteamId(steamId))}`);
 }
@@ -189,12 +353,14 @@ function getProgression(steamId) {
   return call(`/progression/${encodeURIComponent(validateSteamId(steamId))}`);
 }
 
-function linkProgressionIdentity({ steamId, discordId }) {
+function linkProgressionIdentity({ steamId, discordId, discordName = null }) {
   const discord = String(discordId || '').trim();
   if (!/^\d{15,22}$/.test(discord)) throw new Error('A valid Discord user ID is required');
+  const name = String(discordName || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/\s+/g, ' ');
+  const safeName = name && name.length <= 32 && !/\d{15,}/.test(name) && !/[<>@#]/.test(name) ? name : null;
   return call('/progression/link', {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId), discordId: discord },
+    body: { steamId: validateSteamId(steamId), discordId: discord, discordName: safeName },
   });
 }
 
@@ -260,13 +426,64 @@ function getPlaytimeLeaderboard({ hours = 24 * 31 } = {}) {
   return call(`/leaderboards/playtime?hours=${safeHours}`);
 }
 
+function getPublicKillFeed({ limit = 12 } = {}) {
+  const safeLimit = Math.max(1, Math.min(20, Number(limit) || 12));
+  return call(`/kill-feed?limit=${safeLimit}`);
+}
+
+function getNestingLeaderboard({ from, to, limit = 20 }) {
+  return call(`/legacy/nesting?from=${Number(from)}&to=${Number(to)}&limit=${Number(limit) || 20}`);
+}
+
+function getGlobalChat({ limit = 50 } = {}) {
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
+  return call(`/chat/global?limit=${safeLimit}`);
+}
+
+function getStaffKillFeed({ limit = 20 } = {}) {
+  const safeLimit = Math.max(1, Math.min(20, Number(limit) || 20));
+  return callAdmin(`/combat/kills?limit=${safeLimit}`);
+}
+
 function getCombatLeaderboard({ hours = 24 * 31 } = {}) {
   const safeHours = Math.max(1, Math.min(24 * 31, Number(hours) || 24 * 31));
   return call(`/leaderboards/combat?hours=${safeHours}`);
 }
 
-function listMarketplaceCatalog() {
-  return call('/marketplace/catalog');
+function getDiscordBridgeHealth({signal}={}) {
+  return call('/discord/health',{signal,timeoutMs:5000});
+}
+
+function getRconHealth({signal}={}) {
+  return call('/rcon/health',{signal,timeoutMs:5000});
+}
+
+function getMarketplaceHealth({signal}={}) {
+  return call('/marketplace/health',{signal,timeoutMs:5000});
+}
+
+const SUPPORTER_TIERS = new Set(['supporter', 'guardian', 'legend']);
+
+function listMarketplaceCatalog({ supporterTier = null } = {}) {
+  const tier = SUPPORTER_TIERS.has(supporterTier) ? supporterTier : null;
+  return call(`/marketplace/catalog${tier ? `?supporterTier=${tier}` : ''}`);
+}
+
+function supporterPerks() {
+  return call('/supporter-perks');
+}
+
+// Staff tools for private in-game messages (sent by the game mod, not RCON).
+function privateMessages(action, body = {}) {
+  if (action === 'state') return call('/private-messages');
+  if (!['test', 'probe'].includes(action)) throw new Error('Unknown private message action');
+  return call(`/private-messages/${action}`, { method: 'POST', body, timeoutMs: 15000 });
+}
+
+function dinoShopDeals(action, body = {}) {
+  if (action === 'state') return call('/marketplace/deals');
+  if (!['sale', 'end-sale', 'stock'].includes(action)) throw new Error('Unknown Dino Shop deals action');
+  return call(`/marketplace/deals/${action}`, { method: 'POST', body });
 }
 
 function updateMarketplaceCatalogItem({ catalogId, price, active }) {
@@ -282,14 +499,18 @@ function listMarketplaceOrders(steamId) {
   return call(`/marketplace/orders/${encodeURIComponent(validateSteamId(steamId))}`);
 }
 
-function purchaseMarketplaceItem({ steamId, catalogId, idempotencyKey }) {
+function purchaseMarketplaceItem({ steamId, catalogId, idempotencyKey, supporterTier = null }) {
   const itemId = String(catalogId || '').trim();
   const key = String(idempotencyKey || '').trim();
   if (!/^[A-Za-z0-9:_-]{2,80}$/.test(itemId)) throw new Error('Invalid marketplace catalog ID');
   if (!/^[A-Za-z0-9:_-]{8,160}$/.test(key)) throw new Error('Invalid marketplace idempotency key');
   return call(`/marketplace/catalog/${encodeURIComponent(itemId)}/buy`, {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId), idempotencyKey: key },
+    body: {
+      steamId: validateSteamId(steamId),
+      idempotencyKey: key,
+      supporterTier: SUPPORTER_TIERS.has(supporterTier) ? supporterTier : null,
+    },
   });
 }
 
@@ -301,6 +522,19 @@ function adminCreditWallet({ steamId, amount }) {
   return call('/admin-wallet/credit', {
     method: 'POST',
     body: { steamId: validateSteamId(steamId), amount: credit },
+  });
+}
+
+// Streamer rewards (#47): a credit with a stable key, paid at most once per key.
+// One-time website rewards. The key prefix names the reward type, and the
+// wallet pays each key once, so retries are safe.
+function creditReward({ steamId, amount, rewardKey }) {
+  const credit = Number(amount);
+  if (!Number.isSafeInteger(credit) || credit <= 0 || credit > 100000) throw new Error('Reward must be 1 to 100,000 coins');
+  if (!/^(streamer|viewer|nesting|loot):[\w:-]{8,100}$/.test(String(rewardKey || ''))) throw new Error('Invalid reward key');
+  return call('/admin-wallet/credit', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), amount: credit, rewardKey },
   });
 }
 
@@ -386,7 +620,7 @@ function listSkinPresets(steamId, species = null) {
   return call(`/skins/${encodeURIComponent(id)}${query}`);
 }
 
-function createSkinPresetFromStored({ steamId, slot, name, idempotencyKey }) {
+function createSkinPresetFromStored({ steamId, slot, name, idempotencyKey, supporterTier = null }) {
   const selectedSlot = String(slot || '').trim();
   const presetName = String(name || '').trim();
   const key = String(idempotencyKey || '').trim();
@@ -395,18 +629,18 @@ function createSkinPresetFromStored({ steamId, slot, name, idempotencyKey }) {
   if (!/^[A-Za-z0-9:_-]{8,160}$/.test(key)) throw new Error('Invalid idempotency key');
   return call('/skins/from-stored', {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId), slot: selectedSlot, name: presetName, idempotencyKey: key },
+    body: { steamId: validateSteamId(steamId), slot: selectedSlot, name: presetName, idempotencyKey: key, supporterTier: tierValue(supporterTier) },
   });
 }
 
-function applySkinPreset({ steamId, slot, presetId }) {
+function applySkinPreset({ steamId, slot, presetId, supporterTier = null }) {
   const selectedSlot = String(slot || '').trim();
   const id = String(presetId || '').trim();
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(selectedSlot)) throw new Error('Invalid DinoStorage slot');
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) throw new Error('Invalid skin preset ID');
   return call(`/skins/${encodeURIComponent(id)}/apply`, {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId), slot: selectedSlot },
+    body: { steamId: validateSteamId(steamId), slot: selectedSlot, supporterTier: tierValue(supporterTier) },
   });
 }
 
@@ -451,14 +685,14 @@ function getSharedSkin(shareCode) {
   return call(`/skins/share/${encodeURIComponent(code)}`);
 }
 
-function buySkin({ steamId, presetId, idempotencyKey }) {
+function buySkin({ steamId, presetId, idempotencyKey, supporterTier = null }) {
   const id = String(presetId || '').trim();
   const key = String(idempotencyKey || '').trim();
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) throw new Error('Invalid skin preset ID');
   if (!/^[A-Za-z0-9:_-]{8,160}$/.test(key)) throw new Error('Invalid idempotency key');
   return call(`/skins/${encodeURIComponent(id)}/buy`, {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId), idempotencyKey: key },
+    body: { steamId: validateSteamId(steamId), idempotencyKey: key, supporterTier: tierValue(supporterTier) },
   });
 }
 
@@ -480,12 +714,12 @@ function deleteSkin({ steamId, presetId }) {
   });
 }
 
-function wearSkin({ steamId, presetId }) {
+function wearSkin({ steamId, presetId, supporterTier = null }) {
   const id = String(presetId || '').trim();
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) throw new Error('Invalid skin preset ID');
   return call(`/skins/${encodeURIComponent(id)}/wear`, {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId) },
+    body: { steamId: validateSteamId(steamId), supporterTier: tierValue(supporterTier) },
   });
 }
 
@@ -493,10 +727,10 @@ function getSkinWearState(steamId) {
   return call(`/skins/wear-state/${encodeURIComponent(validateSteamId(steamId))}`);
 }
 
-function retrySkinWear(steamId) {
+function retrySkinWear(steamId, { supporterTier = null } = {}) {
   return call('/skins/wear-retry', {
     method: 'POST',
-    body: { steamId: validateSteamId(steamId) },
+    body: { steamId: validateSteamId(steamId), supporterTier: tierValue(supporterTier) },
     timeoutMs: 25000,
   });
 }
@@ -643,6 +877,22 @@ function awardAdminEventBonus({
     },
   });
 }
+
+function getAdminReportContext({reporterSteamId,reportedSteamId,occurredAt}) {
+  const params=new URLSearchParams({reporterSteamId:String(reporterSteamId||''),occurredAt:String(occurredAt||'')});
+  if(reportedSteamId)params.set('reportedSteamId',String(reportedSteamId));
+  return callAdmin('/combat/report-context?'+params.toString());
+}
+function getAdminIncidentMarketplaceContext({steamId,occurredAt}) {
+  return callAdmin('/incident-marketplace/context?'+new URLSearchParams({steamId:validateSteamId(steamId),occurredAt:String(occurredAt||'')}));
+}
+function getAdminIncidentPeerMarketplaceContext({steamId,occurredAt}) {
+  return callAdmin('/incident-marketplace/peer-context?'+new URLSearchParams({steamId:validateSteamId(steamId),occurredAt:String(occurredAt||'')}));
+}
+function getAdminIncidentOperationsContext({steamId,occurredAt}) {
+  return callAdmin('/incident-operations/context?'+new URLSearchParams({steamId:validateSteamId(steamId),occurredAt:String(occurredAt||'')}));
+}
+function getAdminSpectatorSummary() {return callAdmin('/spectator/summary');}
 
 function getAdminOperationsStatus({ force = false } = {}) {
   return callAdmin(`/status${force ? '?force=1' : ''}`);
@@ -834,6 +1084,7 @@ module.exports = {
   arcadeRequest: (action, body) => call("/admin-wallet/arcade/" + action, {method:"POST",body}),
   getTitleEvidence: steamIds => call('/title-evidence',{method:'POST',body:{steamIds}}),
   getAchievementReviews: () => callAdmin('/achievement-reviews'),
+  challengeAttendanceRequest: (action,body) => callAdmin('/challenge-attendance/'+action,{method:'POST',body}),
   decideAchievementReview: body => callAdmin('/achievement-reviews',{method:'POST',body}),
   publishTerritoryWarFeedEvent,
   getAdminChat: () => callAdmin('/chat'),
@@ -863,6 +1114,11 @@ module.exports = {
   getMapActivity,
   getPlaytimeLeaderboard,
   getCombatLeaderboard,
+  getDiscordBridgeHealth,
+  getRconHealth,
+  getMarketplaceHealth,
+  getPublicKillFeed,
+  getStaffKillFeed,
   listMarketplaceCatalog,
   updateMarketplaceCatalogItem,
   listMarketplaceOrders,
@@ -903,6 +1159,11 @@ module.exports = {
   confirmAdminEventAttendance,
   confirmAllAdminEventAttendance,
   awardAdminEventBonus,
+  getAdminReportContext,
+  getAdminIncidentMarketplaceContext,
+  getAdminIncidentPeerMarketplaceContext,
+  getAdminIncidentOperationsContext,
+  getAdminSpectatorSummary,
   getAdminOperationsStatus,
   getAdminAudit,
   getAdminRequests,
@@ -929,11 +1190,62 @@ module.exports = {
   cancelAdminJob,
   grantAdminPrime,
   slayAdminPlayer,
+  getSelfSlayState,
+  requestSelfSlay,
+  getDinoCareState,
+  creditStreamerReward: creditReward,
+  creditReward,
+  getGlobalChat,
+  getNestingLeaderboard,
+  requestDinoCare,
+  getTeleportState,
+  requestTeleport,
+  listAuctions,
+  listMyAuctions,
+  listStaffAuctions,
+  listAuctionableSkins,
+  getAuction,
+  createAuction,
+  bidOnAuction,
+  cancelAuction,
+  listBounties,
+  searchBountyTargets,
+  listStaffBounties,
+  placeBounty,
+  placeStaffBounty,
+  cancelBounty,
+  getPoints,
+  dinoShopDeals,
+  supporterPerks,
+  privateMessages,
+  pointsAction,
   getAdminRestoreState,
   buildAdminRestoreJson,
   uploadAdminRestore,
 };
 
 module.exports.legacyRequest = (path, options) => call(`/legacy${path}`, options);
+module.exports.seasonTrackRequest = (action, body) => {
+  if (!['catalog','status','participation','sync'].includes(action)) throw new Error('Unsupported season request');
+  return call(`/season-track/${action}`, { method: 'POST', body });
+};
 module.exports.postTerritoryVictory = payload => call('/territory-results', {method:'POST',body:payload});
+module.exports.groupTreasuryRequest=(action,body)=>{
+  if(!['read','outcome','donate','cancel','closure-begin','closure-abort','closure-complete','spending-read','spend-status','spend-reserve','spend-commit','spend-release','spend-dispatch-territory','spend-settle-territory','group-event-preview','group-event-registrations','group-event-index','group-event-roster'].includes(action))throw new Error('Unsupported Group Treasury action');
+  return call(`/group-treasury/${action}`,{method:'POST',body}).catch(error=>{
+    if(typeof error.payload?.code==='string'&&/^[A-Z_]{1,80}$/.test(error.payload.code))error.code=error.payload.code;
+    throw error;
+  });
+};
+module.exports.postTerritoryHolderRewards = payload => call('/territory-holder-rewards', { method: 'POST', body: payload });
+module.exports.postTerritorySeasonArchive = payload => call('/territory-season-archives', { method: 'POST', body: payload });
 module.exports.dailyLogin = (action, body) => call('/admin-wallet/daily-login/' + action, { method:'POST', body });
+module.exports.getHeatBoard = getHeatBoard;
+module.exports.getCompensation = ({ steamId, before } = {}) => callAdmin(steamId
+  ? `/compensation?steamId=${encodeURIComponent(validateSteamId(steamId))}&before=${encodeURIComponent(String(before || ''))}`
+  : '/compensation');
+module.exports.grantCompensation = ({ steamId, snapshotId, incidentAt, reason, staffSteamId }) => callAdmin('/compensation', {
+  method: 'POST',
+  body: { steamId: validateSteamId(steamId), snapshotId: Number(snapshotId), incidentAt, reason, staffSteamId: validateSteamId(staffSteamId) },
+});
+module.exports.syncBountyGroups = (members) => call('/bounties/groups', { method: 'POST', body: { members } });

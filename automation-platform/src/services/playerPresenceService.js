@@ -10,6 +10,7 @@ const supporterBonuses = require('./supporterBonusService');
 const rconControl = require('./rconControlService');
 const externalServerSnapshot = require('./externalServerSnapshotService');
 const primeTracker = require('./primeTrackerService');
+const { parseSourceTimestamp } = require('./progressionSourceTime');
 
 const dbPath = process.env.AUTOMATION_DB_PATH || path.join(__dirname, '..', '..', 'data', 'automation.sqlite');
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -91,7 +92,7 @@ function buildJoinMessage(player = {}) {
     .slice(0, 48) || 'survivor';
   const template = String(
     process.env.JOIN_MESSAGE_TEMPLATE ||
-    'Welcome to Hollow Valley, {player}! Join us at discord.gg/herbydeathsquadgames'
+    'Welcome to Hollow Valley, {player}! Join us at https://discord.gg/hollowvalley'
   ).replace(/[\x00\r\n]/g, ' ').trim();
 
   const message = template.replaceAll('{player}', safeName).replace(/\s+/g, ' ').trim();
@@ -249,7 +250,9 @@ function presenceFeedError(code, message) {
 }
 
 function finiteOrNull(value) {
-  if (value === null || value === undefined || typeof value === 'boolean' || (typeof value === 'string' && !value.trim())) return null;
+  // Unknown telemetry must not become a measured zero (or Boolean one).
+  if (!['number', 'string'].includes(typeof value) ||
+      (typeof value === 'string' && value.trim() === '')) return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }
@@ -351,8 +354,8 @@ async function ingestExternalPresenceSnapshot(input = {}) {
     throw presenceFeedError('PRESENCE_SAMPLE_INVALID', 'sampleId must be 8-180 safe characters');
   }
 
-  const sampledAtMs = Date.parse(String(input.sampledAt || ''));
-  if (!Number.isFinite(sampledAtMs)) {
+  const sampledAtMs = parseSourceTimestamp(input.sampledAt);
+  if (sampledAtMs === null) {
     throw presenceFeedError('PRESENCE_SAMPLE_INVALID', 'sampledAt must be a valid ISO-8601 timestamp');
   }
   if (sampledAtMs > Date.now() + 120000) {
@@ -515,17 +518,22 @@ async function samplePresence({ force = false } = {}) {
     const nowIso = new Date().toISOString();
     const newPlayers = findNewPlayers(players);
     const reconciliation = reconcilePresence(players, nowIso);
+    const observedAt = snapshot.checkedAt || nowIso;
+    const observedMs = parseSourceTimestamp(observedAt);
+    const freshEvidence = snapshot.source !== 'external-presence' && !snapshot.cached && !snapshot.stale && observedMs !== null && observedMs <= Date.now()+120000;
     // The external feed is recorded at ingestion, not again when polled from
     // cache. RCON must be a fresh observation, timestamped by its actual check.
-    if (snapshot.source !== 'external-presence' && !snapshot.cached) {
+    let primeTracking = { skipped: true, reason: 'cached-or-external-source' };
+    if (freshEvidence) {
       const characters = new Map((snapshot.characters || []).map(p => [String(p.steamId), p]));
-      require('./playerMilestoneService').recordSnapshot(players.map(p => ({ ...characters.get(p.steamId), ...p })), snapshot.checkedAt || nowIso);
+      require('./playerMilestoneService').recordSnapshot(players.map(p => ({ ...characters.get(p.steamId), ...p })), observedAt);
       require('./privateMessageService').onPresence(players);
-      require("./valleyLegacyService").recordSnapshot(players.map(p => ({
+      const observations = players.map(p => ({
         ...characters.get(p.steamId), ...p,
-      })), snapshot.checkedAt || nowIso);
+      }));
+      require("./valleyLegacyService").recordSnapshot(observations, observedAt);
+      primeTracking = recordPrimeSnapshot(observations, observedAt);
     }
-    const primeTracking = recordPrimeSnapshot(players, nowIso);
     const sample = recordPresenceSample(players, nowIso);
     prunePresenceSamples({ retentionHours: Number(process.env.PLAYER_PRESENCE_RETENTION_HOURS || 24 * 31) });
 
@@ -570,7 +578,7 @@ async function samplePresence({ force = false } = {}) {
 
     let progressionRewards;
     try {
-      progressionRewards = progression.trackOnlinePlayers(players, { nowMs: Date.parse(nowIso) });
+      progressionRewards = freshEvidence ? progression.trackOnlinePlayers(players, { nowMs: observedMs }) : { skipped: true, reason: 'not-fresh-authoritative-snapshot' };
     } catch (error) {
       console.warn('[progression]', error.message);
       progressionRewards = { skipped: true, reason: 'progression-error', error: error.message };

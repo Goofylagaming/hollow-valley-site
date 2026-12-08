@@ -1,0 +1,101 @@
+name: Desktop companion app
+
+on:
+  pull_request:
+    paths:
+      - 'desktop-companion/**'
+      - '.github/workflows/desktop-companion.yml'
+  push:
+    # Every change to the app on master builds it; a new version number is
+    # published as an auto-update (see the publish job).
+    branches: [master]
+    paths:
+      - 'desktop-companion/**'
+      - '.github/workflows/desktop-companion.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test desktop-companion/test/*.test.js
+
+  windows-installer:
+    # No installer for pull requests, to save Actions storage.
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: desktop-companion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop-companion/package-lock.json
+      - run: npm ci
+      - name: Build Windows installer (unsigned)
+        run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hollow-Valley-Companion-Windows
+          path: desktop-companion/dist/*.exe
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: companion-update-files
+          path: |
+            desktop-companion/dist/*.exe
+            desktop-companion/dist/*.blockmap
+            desktop-companion/dist/latest.yml
+          retention-days: 7
+
+  publish:
+    # Installed apps check the companion-latest release for latest.yml. A version
+    # is published once: bump "version" in desktop-companion/package.json to ship.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: windows-installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: companion-update-files
+          path: out
+      - name: Publish release and update the auto-update feed
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./desktop-companion/package.json').version")
+          TAG="companion-v$VERSION"
+          ls -la out
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Version $VERSION is already published; bump the version to ship an update."
+            exit 0
+          fi
+          EXE=$(ls out/*.exe | head -1)
+          cp "$EXE" out/Hollow-Valley-Companion-Setup.exe
+          gh release create "$TAG" out/Hollow-Valley-Companion-Setup-*.exe out/*.blockmap out/latest.yml \
+            --title "Hollow Valley Companion $VERSION" --notes "Windows companion app $VERSION. Installed apps update themselves." --latest=false
+          if ! gh release view companion-latest >/dev/null 2>&1; then
+            gh release create companion-latest --title "Hollow Valley Companion (latest)" \
+              --notes "Always the newest Windows companion. Download Hollow-Valley-Companion-Setup.exe." --latest=false
+          fi
+          for a in $(gh release view companion-latest --json assets --jq '.assets[].name'); do gh release delete-asset companion-latest "$a" -y; done
+          gh release upload companion-latest out/Hollow-Valley-Companion-Setup-*.exe out/*.blockmap out/latest.yml out/Hollow-Valley-Companion-Setup.exe --clobber

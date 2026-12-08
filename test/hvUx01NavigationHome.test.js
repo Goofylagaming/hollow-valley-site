@@ -15,10 +15,10 @@ test('HV-UX01 groups the navigation without losing wallet, quests and Live Map',
   assert.match(nav, /id="marketplace-nav-group"/);
   assert.match(nav, /id="community-nav-group"/);
   assert.match(nav, /id="help-nav-group"/);
-  assert.match(nav, /href="\/wallet">WALLET<\/a>/);
-  assert.match(nav, /href="\/quests">QUESTS<\/a>/);
-  assert.match(nav, /href="\/livemap">LIVE MAP<\/a>/);
-  assert.match(nav, /href="\/supporter">SUPPORTER<\/a>/);
+  assert.match(nav, /href="\/wallet">Wallet /);
+  assert.match(nav, /href="\/quests">Quests /);
+  assert.match(nav, /href="\/livemap">Live Map<\/a>/);
+  assert.match(nav, /href="\/supporter"[^>]*>Supporter<\/a>/);
   for (const route of ['/profile','/mydinos','/dinostorage/','/skins','/friends','/bodydrop',
     '/marketplace','/marketplace-official.html','/marketplace-players.html',
     '/groups','/events','/leaderboard?tab=levels','/help']) {
@@ -57,10 +57,10 @@ test('menu behaviour supports mobile collapse, outside click, active groups and 
 });
 
 test('homepage shows the server, player tools and community before the full 31-feature roadmap', () => {
-  const hero = home.indexOf('class="snapshot-home-hero"');
-  const player = home.indexOf('class="home-hub-player"');
-  const quick = home.indexOf('class="snapshot-quick-grid"');
-  const community = home.indexOf('class="home-hub-community"');
+  const hero = home.indexOf('class="hv-hero"');
+  const player = home.indexOf('class="home-hub-player');
+  const quick = home.indexOf('class="hv-tools"');
+  const community = home.indexOf('class="home-hub-community');
   const roadmap = home.indexOf('class="home-roadmap"');
   assert.ok(hero > 0 && player > hero && quick > player && community > quick && roadmap > community);
   assert.match(home, /id="roadmap" aria-labelledby="roadmap-heading"/);
@@ -72,10 +72,10 @@ test('homepage shows the server, player tools and community before the full 31-f
   assert.match(home, /id="home-wallet-balance"/);
   assert.match(home, /id="home-server-state"/);
   assert.match(home, /id="home-profile-progress"/);
-  assert.match(home, /\/assets\/home-hub\.css\?v=1/);
-  assert.match(home, /\/assets\/home-v2\.js\?v=3/);
-  assert.match(home, /\/assets\/home-roadmap\.js\?v=20261111-zone-notifications/);
-  assert.match(home, /\/assets\/roadmap-voting\.js\?v=2/);
+  assert.match(home, /\/assets\/home-hub\.css\?v=\d+"/);
+  assert.match(home, /\/assets\/home-v2\.js\?v=4/);
+  assert.match(home, /\/assets\/home-roadmap\.js\?v=20261207-companion2/);
+  assert.match(home, /\/assets\/roadmap-voting\.js\?v=3/);
   for (const id of ['home-dino-count','home-player-label','home-wallet-balance','home-roadmap-stages']) {
     assert.equal((home.match(new RegExp('id="' + id + '"','g')) || []).length,1, 'duplicate or missing #' + id);
   }
@@ -96,7 +96,7 @@ test('Help page is a real page and links only to available tools or verified Dis
   const server = read('server/index.js');
   assert.match(server, /"supporter", "events", "help"/);
   assert.match(html, /Help Centre/);
-  assert.match(html, /https:\/\/discord\.gg\/herbydeathsquadgames/);
+  assert.match(html, /https:\/\/discord\.gg\/hollowvalley/);
   assert.match(html, /href="\/profile"/);
   assert.match(html, /href="\/dinostorage\/"/);
   assert.match(html, /href="\/wallet"/);

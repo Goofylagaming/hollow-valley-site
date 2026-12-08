@@ -36,8 +36,8 @@ test("shared navigation exposes Wallet and Quests as separate tabs", () => {
   const nav = read("public/partials/nav.html");
   assert.equal(nav.includes('href="/">Command</a>'), false);
   assert.equal(nav.includes('href="/#join">How to join</a>'), false);
-  assert.equal(nav.includes('href="/wallet">WALLET</a>'), true);
-  assert.equal(nav.includes('href="/quests">QUESTS</a>'), true);
+  assert.equal(nav.includes('href="/wallet">Wallet '), true);
+  assert.equal(nav.includes('href="/quests">Quests '), true);
   assert.equal(nav.includes('href="/profile"'), true);
   assert.equal(nav.includes('href="/leaderboard?tab=levels"'), true);
   assert.equal(nav.includes('href="/#wallet"'), false);
@@ -81,10 +81,16 @@ test("Wallet is restored as a dedicated Steam-linked page", () => {
 
 test("daily bonus route uses the Steam-linked automation wallet only", () => {
   const route = read("server/routes/dailybonus.js");
-  assert.match(route, /getDailyLoginBonus/);
-  assert.match(route, /claimDailyLoginBonus/);
+  const gateway = read("server/services/dailyLoginGateway.js");
+  assert.match(route, /dailyLoginGateway/);
+  assert.match(route, /explicit:\s*true/);
+  assert.match(gateway, /getDailyLoginBonus/);
+  assert.match(gateway, /claimDailyLoginBonus/);
+  assert.match(gateway, /dailyLogin\(/);
   assert.equal(route.includes("creditWallet"), false);
+  assert.equal(gateway.includes("creditWallet"), false);
   assert.equal(route.includes("Math.random"), false);
+  assert.equal(gateway.includes("Math.random"), false);
 });
 
 test("marketplace exposes order history and richer P2P listing details without changing write gates", () => {
@@ -154,7 +160,8 @@ test("permanent progression profile uses the shared Steam-keyed automation sourc
   assert.match(client, /function getProgressionLeaderboard/);
   assert.match(websiteRoutes, /leaderboards\/progression/);
   assert.match(service, /LEVEL_REWARD_VC = 100/);
-  assert.match(service, /PLAYTIME_XP_PER_5_MINUTES = 10/);
+  assert.match(service, /require\('\.\/progressionRules'\)/);
+  assert.equal(require('../automation-platform/src/services/progressionRules').PLAYTIME_XP_PER_5_MINUTES, 10);
   assert.match(service, /progression_level_reward/);
   const nav = read("public/partials/nav.html");
   assert.match(nav, /My profile/);
@@ -396,7 +403,7 @@ test("Prime Tracker backend remains wired to verified presence samples", () => {
   assert.match(websiteRoutes, /primeTrackerService/);
   assert.match(websiteRoutes, /router\.get\('\/prime\/:steamId'/);
   assert.match(presence, /recordPrimeSnapshot\(players, sampledAt\)/);
-  assert.match(presence, /recordPrimeSnapshot\(players, nowIso\)/);
+  assert.match(presence, /recordPrimeSnapshot\(observations, observedAt\)/);
   assert.match(prime, /function enabled/);
   assert.match(prime, /PRIME_TRACKER_ENABLED/);
   assert.match(prime, /function trackerState/);

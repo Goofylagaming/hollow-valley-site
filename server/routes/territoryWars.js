@@ -2,6 +2,7 @@ const express = require("express");
 const { db } = require("../db");
 const { requireAuth, requireAdmin } = require("../middleware/requireAuth");
 const serverStatus = require("../services/serverStatus");
+const {observation}=require('../services/liveSnapshotFreshness');
 const battleProvenance = require('../services/territoryBattleProvenance').createBattleProvenance(db);
 const { isRemovedTerritory } = require("../services/territoryAreas");
 const { fromRconLocation } = require("../evrimaMap");
@@ -561,9 +562,11 @@ function territoryPresence(event, includePlayers = false) {
     };
   }
 
-  if (!state?.configured || !state?.online || !geometry) {
+  const observed=observation(state,Date.now());
+  if (!state?.configured || !state?.online || !observed.fresh || !geometry) {
     return {
-      serverOnline: Boolean(state?.online),
+      serverOnline: Boolean(state?.online&&observed.fresh),
+      stale:!observed.fresh,
       simulated: false,
       tracking: Boolean(geometry),
       region: geometry?.territoryName || null,
@@ -623,6 +626,7 @@ function territoryPresence(event, includePlayers = false) {
 
   return {
     serverOnline: true,
+    stale:false,
     tracking: true,
     region: geometry.territoryName,
     geometry,
@@ -775,7 +779,8 @@ function contestPresence(event, attack, nowMs) {
     };
   }
 
-  if (!state?.configured || !state?.online || !geometry) {
+  const observed=observation(state,nowMs);
+  if (!state?.configured || !state?.online || !observed.fresh || !geometry) {
     return { usable: false, simulated: false, attackers: 0, defenders: 0 };
   }
 
@@ -805,7 +810,7 @@ function contestPresence(event, attack, nowMs) {
     ...attackerLineup.filter(m=>insideClaimSteamIds.has(String(m.steam_id))).map(m=>({steamId:String(m.steam_id),side:'attacker'})),
     ...defenderLineup.filter(m=>insideClaimSteamIds.has(String(m.steam_id))).map(m=>({steamId:String(m.steam_id),side:'defender'})),
   ];
-  return { usable: true, attackers, defenders, participants };
+  return { usable: true, attackers, defenders, participants, sampledAt:observed.sampledAt };
 }
 
 function captureTerritory(event, attack, atMs, actorUserId = null) {
@@ -852,6 +857,10 @@ function captureTerritory(event, attack, atMs, actorUserId = null) {
 }
 
 function processEventRuntime(eventInput) {
+  if (process.env.TERRITORY_WARS_REDESIGN_ENABLED === "1") {
+    require("../services/territoryRedesign").tick(Date.now());
+    return null;
+  }
   let event = eventInput ? eventById(eventInput.id) : latestEventRaw();
   if (!event) return null;
   const nowMs = Date.now();
@@ -1055,6 +1064,9 @@ function ensurePreviewSouthPlainsEvent() {
 }
 
 router.get("/state", (_req, res) => {
+  if (process.env.TERRITORY_WARS_REDESIGN_ENABLED === "1") {
+    return res.json(require("../services/territoryRedesign").publicState());
+  }
   ensurePreviewSouthPlainsEvent();
   res.json({ ok: true, ...publicState() });
 });
@@ -1074,6 +1086,9 @@ router.get("/invites", requireAuth, (req, res) => {
 });
 
 router.get("/me", requireAuth, (req, res) => {
+  if (process.env.TERRITORY_WARS_REDESIGN_ENABLED === "1") {
+    return res.json(require("../services/territoryRedesign").playerState(req.user));
+  }
   const group = groupForUser(req.user.id);
   const eventRaw = processEventRuntime(latestEventRaw());
   res.json({
@@ -1195,6 +1210,13 @@ router.post("/event-register", requireAuth, (req, res) => {
 });
 
 router.post("/lineup", requireAuth, (req, res) => {
+  if (process.env.TERRITORY_WARS_REDESIGN_ENABLED === "1") {
+    try {
+      return res.json(require("../services/territoryRedesign").setLineup(req.user.steam_id, req.body?.territoryKey, req.body?.steamIds || req.body?.userIds));
+    } catch (error) {
+      return res.status(error.status || 400).json({ error: error.message });
+    }
+  }
   const access = requireGroupRole(req, ["leader", "officer"]);
   if (access.error) return res.status(403).json({ error: access.error });
   const event = eventById(req.body?.eventId) || processEventRuntime(latestEventRaw());
@@ -1246,6 +1268,13 @@ router.post("/lineup", requireAuth, (req, res) => {
 });
 
 router.post("/attack-declare", requireAuth, (req, res) => {
+  if (process.env.TERRITORY_WARS_REDESIGN_ENABLED === "1") {
+    try {
+      return res.json(require("../services/territoryRedesign").declareAttack(req.user.steam_id, req.body?.territoryKey || req.body?.territory));
+    } catch (error) {
+      return res.status(error.status || 400).json({ error: error.message });
+    }
+  }
   const access = requireGroupRole(req, ["leader", "officer"]);
   if (access.error) return res.status(403).json({ error: access.error });
   const event = processEventRuntime(eventById(req.body?.eventId) || latestEventRaw());
@@ -1284,6 +1313,8 @@ router.post("/attack-declare", requireAuth, (req, res) => {
     battleProvenance.begin(attackId,event.id,Date.parse(declaredAt),{
       initialScore:-100,
       testing:Boolean(event.live_test_mode) || previewSimulationEnabled(),
+      attackerGroupId:access.group.id,
+      defenderGroupId:defender?.id||null,
     });
     return attackId;
   });
@@ -1522,6 +1553,42 @@ router.post("/admin/force-capture", requireAdmin, (req, res) => {
     addLog(event.id, "defence", `${event.owner_name} retained ${event.territory_name}`, req.user.id);
   }
   res.json({ ok: true, event: decorateEvent(eventById(event.id)), log: eventLog(event.id) });
+});
+
+function requireTerritoryInternal(req, res, next) {
+  const crypto = require("node:crypto");
+  const expected = String(process.env.TERRITORY_WARS_INTERNAL_TOKEN || "").trim();
+  if (!expected) return res.status(503).json({ error: "Territory Wars internal authentication is not configured." });
+  const bearer = String(req.get("authorization") || "").match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || "";
+  const left = Buffer.from(bearer);
+  const right = Buffer.from(expected);
+  if (!left.length || left.length !== right.length || !crypto.timingSafeEqual(left, right)) {
+    return res.status(401).json({ error: "Unauthorized Territory Wars request." });
+  }
+  if (process.env.TERRITORY_WARS_REDESIGN_ENABLED !== "1") {
+    return res.status(404).json({ error: "Territory Wars redesign is not enabled." });
+  }
+  return next();
+}
+
+router.get("/internal/state", requireTerritoryInternal, (_req, res) => {
+  res.json(require("../services/territoryRedesign").publicState());
+});
+
+router.post("/internal/attack", requireTerritoryInternal, (req, res) => {
+  try {
+    const territoryKey = req.body?.territoryKey || req.body?.territory || null;
+    res.json(require("../services/territoryRedesign").declareForDiscord(req.body?.discordId, territoryKey));
+  } catch (error) {
+    res.status(error.status || 400).json({ error: error.message });
+  }
+});
+
+router.post("/admin/holdings/reset", requireAdmin, (req, res) => {
+  if (process.env.TERRITORY_WARS_REDESIGN_ENABLED !== "1") {
+    return res.status(404).json({ error: "Territory Wars redesign is not enabled." });
+  }
+  res.json(require("../services/territoryRedesign").resetHoldings());
 });
 
 // The authenticated app drives ticks in-process; no unauthenticated HTTP loopback route.

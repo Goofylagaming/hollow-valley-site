@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="assets/marketplace-storage-layout-fix.css?v=1">
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=4">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
 </head>
 <body class="has-my-stuff-rail">
   <div class="app-shell">
@@ -18,6 +19,7 @@
         <p class="overline green">MARKETPLACE · HV OFFICIAL</p>
         <h1>HV Official Listings.</h1>
         <p class="section-intro">Dinos sold directly by Hollow Valley. Official dinos are sold at 49% growth or 75% growth; every 75% official dino includes Prime and costs at least 50,000 Valley Coin.</p>
+        <p class="section-intro" id="shop-extra-note" hidden></p>
         <div class="actions" style="margin-top:18px"><a class="small-button" href="/marketplace">← Marketplace</a><a class="small-button" href="/marketplace-players.html">Player Listings →</a></div>
       </section>
       <section class="roster-section">
@@ -28,13 +30,19 @@
           <button class="filter" data-filter="carnivore">Carnivores</button>
           <button class="filter" data-filter="omnivore">Omnivores</button>
           <button class="filter" data-filter="flying">Flying</button>
+          <input id="shop-search" type="search" placeholder="Search species" aria-label="Search species" style="padding:9px;border:1px solid var(--line);background:transparent;color:inherit;max-width:160px">
+          <select id="tier-select" aria-label="Growth tier" style="padding:9px;border:1px solid var(--line);background:transparent;color:#9c8a72">
+            <option value="all">All growth tiers</option>
+          </select>
+          <label style="display:flex;align-items:center;gap:6px;font-size:.9rem"><input type="checkbox" id="sale-only"> On sale</label>
           <select id="sort-select" style="margin-left:auto;padding:9px;border:1px solid var(--line);background:transparent;color:#9c8a72">
             <option value="price-asc">Price: low to high</option>
             <option value="price-desc">Price: high to low</option>
             <option value="size-desc">Size: biggest first</option>
           </select>
         </div>
-        <div class="list-heading"><span>HV OFFICIAL LISTINGS</span></div>
+        <div class="list-heading"><span>HV OFFICIAL LISTINGS</span><small id="shop-sales-note"></small></div>
+        <section id="shop-deals-admin" class="bodydrop-panel" hidden></section>
         <div class="dino-grid" id="catalog-grid"><p class="section-intro">Loading official listings…</p></div>
 
         <section id="my-orders-section" hidden>
@@ -48,8 +56,8 @@
     </main>
     <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
   </div>
-  <script src="assets/common.js?v=2026111101"></script>
-  <script src="assets/marketplace.js?v=14"></script>
+  <script src="assets/common.js?v=2026112001"></script>
+  <script src="assets/marketplace.js?v=16"></script>
   <script src="assets/marketplace-49-fix.js?v=1"></script>
 </body>
 </html>

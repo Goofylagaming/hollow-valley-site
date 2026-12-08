@@ -1,0 +1,518 @@
+/* Hollow Valley Companion (#30). One page with a sidebar, used inside the Windows app
+   and at /companion in a browser. The app adds window.hvCompanion (voice, overlay,
+   hotkeys, window buttons); without it those panels say they need the app. */
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const app = window.hvCompanion && window.hvCompanion.app === true && window.hvCompanion.role === "main" ? window.hvCompanion : null;
+  const api = (path) => window.HDS.api(path, { cache: "no-store" });
+  const SECTIONS = ["dashboard", "news", "quests", "friends", "voice", "overlay", "hotkeys", "supporter", "settings"];
+  const tz = { timeZone: "Australia/Brisbane" };
+  let me = null, settings = null, hotkeyErrors = {}, voice = { state: "off" }, overlayOpen = false, overlayData = null;
+
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  const pct = (a, b) => `${Math.max(0, Math.min(100, b > 0 ? (a / b) * 100 : 0))}%`;
+  const keyLabel = (accel) => (accel ? accel.replace(/CommandOrControl|Control/g, "Ctrl").replace(/\+/g, " + ") : "Not set");
+  const when = (iso) => new Date(iso).toLocaleString("en-AU", { ...tz, weekday: "short", hour: "numeric", minute: "2-digit" });
+  const growthPct = (g) => Math.round((Number(g) || 0) * ((Number(g) || 0) <= 1.5 ? 100 : 1));
+
+  // ---- App shell ------------------------------------------------------------
+  if (!app) $("hvc-voice-key").textContent = "Runs on the voice page in a browser";
+  if (app) {
+    document.body.classList.add("in-app");
+    $("hvc-window").hidden = false;
+    $("hvc-version").textContent = app.version ? "v" + app.version : "";
+    $("hvc-window").addEventListener("click", (e) => {
+      const action = e.target.closest("button")?.dataset.window;
+      if (action) app.window[action]();
+    });
+  }
+
+  function showSection() {
+    const name = SECTIONS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "dashboard";
+    for (const s of SECTIONS) $("section-" + s).hidden = s !== name;
+    for (const a of document.querySelectorAll(".hvc-nav a")) a.classList.toggle("active", a.dataset.section === name);
+    document.querySelector(".hvc-main").scrollTop = 0;
+    if (name === "news") loadNews();
+    if (name === "quests") loadQuests();
+    if (name === "friends") loadFriends();
+  }
+  window.addEventListener("hashchange", showSection);
+
+  // ---- Profile --------------------------------------------------------------
+  async function loadProfile() {
+    me = await window.HDS.loadMe(true).catch(() => ({ loggedIn: false }));
+    const user = me && me.user;
+    $("hvc-signin").hidden = Boolean(me?.loggedIn);
+    $("hvc-signout").hidden = !me?.loggedIn;
+    if (!user) {
+      $("hvc-name").textContent = "Guest";
+      $("hvc-presence-text").textContent = "Sign in to see friends and voice";
+      $("hvc-account-line").textContent = "Not signed in.";
+      return;
+    }
+    const name = user.username || "Survivor";
+    $("hvc-name").textContent = name;
+    $("hvc-avatar-initial").textContent = name.slice(0, 1).toUpperCase();
+    if (typeof user.avatar === "string" && /^https:\/\//.test(user.avatar)) {
+      $("hvc-avatar").style.backgroundImage = `url("${user.avatar.replace(/["\\]/g, "")}")`;
+      $("hvc-avatar").classList.add("has-image");
+    }
+    $("hvc-account-line").textContent = user.steam_id ? `Signed in as ${name} with Steam.` : `Signed in as ${name}. Link Steam to use voice and the overlay.`;
+  }
+  $("hvc-signout").addEventListener("click", async () => {
+    if (app) { await app.signOut(); return; }
+    try { await window.HDS.api("/auth/logout", { method: "POST" }); } finally { location.reload(); }
+  });
+
+  // ---- Dashboard: summary (server, events, friends) --------------------------
+  async function loadSummary() {
+    let s;
+    try { s = await api("/api/companion/summary"); } catch { $("hvc-server-state").textContent = "Unavailable"; return; }
+    const server = s.server || {};
+    const state = !server.known ? "unknown" : server.online ? "online" : "offline";
+    $("hvc-server-state").dataset.state = state;
+    $("hvc-server-state").textContent = { unknown: "Unknown", online: "Online", offline: "Offline" }[state];
+    $("hvc-server-detail").textContent = server.known && server.online && server.playerCount !== null
+      ? `${server.playerCount}${server.maxPlayers ? " / " + server.maxPlayers : ""} players on Hollow Valley` : "";
+    const next = (s.events || [])[0];
+    $("hvc-next-event").textContent = next ? next.title : "Nothing in the next 24 hours";
+    $("hvc-next-event-when").textContent = next ? (next.live ? "Live now" : when(next.startTime)) : "";
+    if (s.friends) {
+      const badge = $("hvc-friend-badge");
+      badge.hidden = !s.friends.incomingRequests;
+      badge.textContent = String(s.friends.incomingRequests || "");
+    }
+    $("hvc-updated").textContent = "Updated " + new Date(s.generatedAt).toLocaleTimeString("en-AU", tz);
+  }
+
+  // ---- Dashboard: in-game card and minimap (/api/overlay/state, #34) ---------
+  async function loadGame() {
+    let s = null;
+    try { s = await api("/api/overlay/state"); } catch (e) { s = { error: e.status || true }; }
+    overlayData = s;
+    const map = $("hvc-map"), img = map.querySelector("img");
+    map.querySelectorAll(".dot").forEach((d) => d.remove());
+    const title = $("hvc-game-title"), detail = $("hvc-game-detail");
+    $("hvc-share").disabled = true;
+    if (!s || s.error === 401 || !me?.loggedIn) {
+      title.textContent = "Not signed in";
+      detail.textContent = "Sign in with Steam and your dinosaur shows up here while you play.";
+      setPresence("offline", "Online, not signed in");
+    } else if (s.error || s.enabled === false) {
+      title.textContent = "Not in game";
+      detail.textContent = "Join Hollow Valley and your dinosaur appears here.";
+      setPresence("online", "Online, not in game");
+    } else if (!s.me) {
+      title.textContent = "Not in game";
+      detail.textContent = s.serverOnline ? `Join Hollow Valley and your dinosaur appears here. ${s.playerCount} playing now.` : "The server is offline right now.";
+      setPresence("online", "Online, not in game");
+    } else {
+      const m = s.me;
+      title.textContent = `${m.species || "Dinosaur"}${m.isPrime ? " · Prime" : ""}`;
+      detail.textContent = [`${growthPct(m.growth)}% grown`, m.region, m.grid ? "grid " + m.grid : ""].filter(Boolean).join(" · ");
+      setPresence("ingame", `In game as ${m.species || "a dinosaur"}`);
+    }
+    document.querySelector(".hvc-game .hvc-icon").classList.toggle("live", Boolean(s?.me));
+    // Minimap: zoom in around your dinosaur, like a game minimap.
+    const pos = s?.me?.position;
+    if (pos && Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
+      const zoom = 2.6;
+      img.style.transition = map.classList.contains("zoomed") ? "transform 1.8s linear" : "";
+      img.style.transformOrigin = "0 0";
+      img.style.transform = `translate(${(0.5 - pos.left * zoom) * 100}%, ${(0.5 - pos.top * zoom) * 100}%) scale(${zoom})`;
+      map.classList.add("zoomed");
+      const dot = el("div", "dot me"); dot.style.left = "50%"; dot.style.top = "50%"; map.append(dot);
+      for (const mate of s.groupMembers || []) {
+        if (!mate.position) continue;
+        const dx = (mate.position.left - pos.left) * zoom, dy = (mate.position.top - pos.top) * zoom;
+        if (Math.hypot(dx, dy) > 0.48) continue;
+        const d = el("div", "dot"); d.title = mate.name || "Group member";
+        d.style.left = `${50 + dx * 100}%`; d.style.top = `${50 + dy * 100}%`; map.append(d);
+      }
+      $("hvc-map-label").hidden = true;
+      $("hvc-map-meta").textContent = [s.me.region, s.me.grid, s.positionSource === "snapshot" ? "updates every ~15 s" : ""].filter(Boolean).join(" · ");
+    } else {
+      img.style.transform = ""; map.classList.remove("zoomed");
+      $("hvc-map-label").hidden = false;
+      $("hvc-map-meta").textContent = "";
+    }
+    if (s && !s.error && s.enabled !== false) {
+      $("hvc-share").disabled = !s.group;
+      $("hvc-share").checked = Boolean(s.shareWithGroup);
+      $("hvc-share-note").textContent = s.group
+        ? `Your group: ${s.group.name}. Members show on your minimap only when you both switch this on.`
+        : "Join a website group to share positions with it.";
+    } else if (s && s.enabled === false) {
+      $("hvc-share-note").textContent = "The minimap isn't switched on for the server yet.";
+    }
+    renderOverlay();
+  }
+  function setPresence(state, text) {
+    $("hvc-presence").dataset.state = state;
+    if (me?.loggedIn) $("hvc-presence-text").textContent = text;
+  }
+  $("hvc-share").addEventListener("change", async (e) => {
+    try { await window.HDS.api("/api/overlay/share", { method: "POST", body: JSON.stringify({ share: e.target.checked }) }); } catch { /* reload shows the real value */ }
+    loadGame();
+  });
+
+  // ---- Voice ------------------------------------------------------------------
+  const VOICE_LABEL = { off: "Off", checking: "Checking", connecting: "Connecting", on: "On", muted: "Muted", offline: "Waiting", "not-on-server": "Waiting", blocked: "Mic blocked", mic: "Mic unavailable", livekit: "Unreachable", "signed-out": "Sign in", steam: "Steam needed", disabled: "Not enabled" };
+  function renderVoice() {
+    const st = voice.state || "off";
+    const connected = st !== "off";
+    $("hvc-voice-state").textContent = VOICE_LABEL[st] || "Off";
+    $("hvc-voice-state").dataset.state = st === "not-on-server" ? "offline" : st;
+    $("hvc-voice-dot").hidden = st !== "on" && st !== "muted";
+    const detail = connected ? (voice.detail || "") : "Voice is off. Connect while you're on the server and nearby players can hear you.";
+    const nearby = st === "on" || st === "muted"
+      ? (voice.nearby ? `${voice.nearby} nearby can hear you${voice.someoneTalking ? " · someone is talking" : ""}` : "Nobody close enough to hear you") : "";
+    $("hvc-voice-detail").textContent = nearby ? `${nearby}. ${voice.muted ? "You're muted." : ""}` : detail;
+    $("hvc-voice-label").textContent = connected ? (voice.label || VOICE_LABEL[st]) : "Voice is off";
+    $("hvc-voice-detail2").textContent = connected ? detail : "Connect while you're on the server. People near your dinosaur hear you, and voice fades out by 100 metres.";
+    $("hvc-voice-nearby").textContent = nearby;
+    for (const id of ["hvc-voice-connect", "hvc-voice-connect2"]) {
+      $(id).textContent = connected ? "Disconnect" : "Connect";
+      $(id).classList.toggle("danger", connected);
+    }
+    const mute = $("hvc-voice-mute");
+    mute.disabled = !(st === "on" || st === "muted");
+    mute.setAttribute("aria-pressed", voice.muted ? "true" : "false");
+    mute.classList.toggle("on", st === "on" && !voice.muted);
+    $("hvc-voice-popout").classList.toggle("on", Boolean(voice.poppedOut));
+    $("hvc-voice-icon").classList.toggle("live", st === "on");
+    if (!connected) { $("hvc-mic-level").style.width = "0"; $("hvc-in-level").style.width = "0"; }
+  }
+  async function voiceConnectClick() {
+    if (!app) { location.href = "/voice"; return; }
+    if ((voice.state || "off") === "off") { voice = { state: "checking" }; renderVoice(); await app.voice.connect(); }
+    else await app.voice.disconnect();
+  }
+  $("hvc-voice-connect").addEventListener("click", voiceConnectClick);
+  $("hvc-voice-connect2").addEventListener("click", voiceConnectClick);
+  $("hvc-voice-mute").addEventListener("click", () => app && app.voice.toggleMute());
+  $("hvc-voice-popout").addEventListener("click", () => { if (app) app.voice.popOut(); else location.href = "/voice"; });
+  if (app) {
+    app.voice.onState((s) => { voice = s || { state: "off" }; renderVoice(); });
+    app.voice.onLevels((l) => {
+      $("hvc-mic-level").style.width = `${Math.round((l.mic || 0) * 100)}%`;
+      $("hvc-in-level").style.width = `${Math.round((l.incoming || 0) * 100)}%`;
+    });
+    app.overlay.onState((s) => { overlayOpen = Boolean(s && s.open); renderOverlay(); });
+  }
+
+  // ---- Settings, hotkeys, overlay (app only) -----------------------------------
+  function renderSettings() {
+    if (!settings) return;
+    const talk = keyLabel(settings.hotkeys.talk);
+    const modeText = settings.voice.mode === "toggle" ? "press to talk, press again to stop" : "mutes and unmutes";
+    $("hvc-voice-key").textContent = settings.hotkeys.talk ? `${settings.voice.mode === "toggle" ? "Press to talk" : "Open mic"} (${talk})` : "No talk key set";
+    $("hvc-voice-key").title = settings.hotkeys.talk ? `${talk} ${modeText}` : "";
+    $("hvc-voice-key2").textContent = talk;
+    $("hvc-overlay-key").textContent = keyLabel(settings.hotkeys.overlay);
+    for (const r of document.querySelectorAll('input[name="voice-mode"]')) r.checked = r.value === settings.voice.mode;
+    $("hvc-voice-auto").checked = settings.voice.autoConnect;
+    $("hvc-overlay-click").checked = settings.overlay.clickThrough;
+    $("hvc-overlay-corner").value = settings.overlay.corner;
+    $("hvc-overlay-size").value = settings.overlay.size;
+    $("hvc-overlay-opacity").value = settings.overlay.opacity;
+    $("hvc-set-tray").checked = settings.app.closeToTray;
+    $("hvc-set-login").checked = settings.app.launchAtLogin;
+    $("hvc-set-alerts").checked = settings.app.alerts;
+    $("hvc-set-hidden").checked = settings.app.startInTray;
+    $("hvc-voice-volume").value = settings.voice.volume;
+    renderDevices();
+    for (const row of document.querySelectorAll(".hvc-key-row")) {
+      const name = row.dataset.hotkey;
+      const cap = row.querySelector(".hvc-keycap");
+      if (!cap.classList.contains("recording")) cap.textContent = keyLabel(settings.hotkeys[name]);
+      row.querySelector("em").textContent = hotkeyErrors[name] || "";
+    }
+    overlayOpen = overlayOpen || settings.overlay.enabled;
+    renderOverlay();
+  }
+  let devices = [];
+  function renderDevices() {
+    if (!settings) return;
+    const put = (id, kind, chosen) => {
+      const sel = $(id);
+      const opts = [el("option", "", "System default")];
+      opts[0].value = "";
+      for (const d of devices.filter((x) => x.kind === kind && x.id && x.id !== "default" && x.id !== "communications")) {
+        const o = el("option", "", d.label || "Unnamed device"); o.value = d.id; opts.push(o);
+      }
+      if (chosen && !opts.some((o) => o.value === chosen)) { const o = el("option", "", "Saved device (not connected)"); o.value = chosen; opts.push(o); }
+      sel.replaceChildren(...opts);
+      sel.value = chosen || "";
+    };
+    put("hvc-voice-mic", "audioinput", settings.voice.micId);
+    put("hvc-voice-speaker", "audiooutput", settings.voice.speakerId);
+    $("hvc-devices-note").textContent = devices.length ? "Changing the microphone reconnects voice." : "Connect voice once and your devices appear here.";
+  }
+  function renderOverlay() {
+    const on = settings ? settings.overlay.enabled : overlayOpen;
+    $("hvc-overlay-toggle").textContent = on ? "Hide overlay" : "Show overlay";
+    $("hvc-overlay-chip-text").textContent = !app ? "app only" : on ? (overlayData?.me ? "showing" : "on, waiting for The Isle") : "off";
+    $("hvc-overlay-chip-text").dataset.on = on ? "1" : "0";
+  }
+  async function save(patch) {
+    if (!app) return;
+    const r = await app.setSettings(patch);
+    if (r) { settings = r.settings; hotkeyErrors = r.hotkeyErrors || {}; renderSettings(); }
+  }
+  if (app) {
+    app.onSettings((r) => { if (r) { settings = r.settings; hotkeyErrors = r.hotkeyErrors || {}; renderSettings(); } });
+    app.getSettings().then((r) => { if (r) { settings = r.settings; hotkeyErrors = r.hotkeyErrors || {}; renderSettings(); } });
+    for (const r of document.querySelectorAll('input[name="voice-mode"]')) r.addEventListener("change", () => save({ voice: { mode: r.value } }));
+    $("hvc-voice-auto").addEventListener("change", (e) => save({ voice: { autoConnect: e.target.checked } }));
+    $("hvc-overlay-toggle").addEventListener("click", () => save({ overlay: { enabled: !settings.overlay.enabled } }));
+    $("hvc-overlay-click").addEventListener("change", (e) => save({ overlay: { clickThrough: e.target.checked } }));
+    $("hvc-overlay-corner").addEventListener("change", (e) => save({ overlay: { corner: e.target.value } }));
+    $("hvc-overlay-size").addEventListener("change", (e) => save({ overlay: { size: Number(e.target.value) } }));
+    $("hvc-overlay-opacity").addEventListener("change", (e) => save({ overlay: { opacity: Number(e.target.value) } }));
+    $("hvc-set-tray").addEventListener("change", (e) => save({ app: { closeToTray: e.target.checked } }));
+    $("hvc-set-login").addEventListener("change", (e) => save({ app: { launchAtLogin: e.target.checked } }));
+    $("hvc-set-alerts").addEventListener("change", (e) => save({ app: { alerts: e.target.checked } }));
+    $("hvc-set-hidden").addEventListener("change", (e) => save({ app: { startInTray: e.target.checked } }));
+    $("hvc-voice-mic").addEventListener("change", (e) => save({ voice: { micId: e.target.value } }));
+    $("hvc-voice-speaker").addEventListener("change", (e) => save({ voice: { speakerId: e.target.value } }));
+    $("hvc-voice-volume").addEventListener("input", (e) => save({ voice: { volume: Number(e.target.value) } }));
+    if (app.voice.onDevices) app.voice.onDevices((list) => { devices = Array.isArray(list) ? list : []; renderDevices(); });
+    $("hvc-about").textContent = `Hollow Valley Companion ${app.version ? "v" + app.version : ""}`;
+    if (app.update) {
+      let upd = { state: "idle" };
+      const renderUpdate = () => {
+        const t = {
+          idle: "Updates download by themselves and install when you restart the app.",
+          checking: "Checking for updates…",
+          current: "You're on the latest version.",
+          downloading: `Downloading version ${upd.version || ""}${Number.isFinite(upd.percent) ? ` (${upd.percent}%)` : ""}…`,
+          ready: `Version ${upd.version || ""} is ready. Restart to update, or it installs next time you close the app.`,
+          error: "Couldn't check for updates right now. It will try again later.",
+          unavailable: "Updates aren't available in this build.",
+        }[upd.state] || "";
+        $("hvc-update-text").textContent = t;
+        const btn = $("hvc-update-btn");
+        btn.textContent = upd.state === "ready" ? "Restart to update" : "Check now";
+        btn.disabled = upd.state === "checking" || upd.state === "downloading" || upd.state === "unavailable";
+        const badge = document.querySelector('[data-section="settings"]');
+        if (badge) badge.classList.toggle("has-update", upd.state === "ready");
+      };
+      app.update.onState((u) => { upd = u || upd; renderUpdate(); });
+      app.update.get().then((u) => { if (u) { upd = u; renderUpdate(); } }).catch(() => {});
+      $("hvc-update-btn").addEventListener("click", () => {
+        if (upd.state === "ready") app.update.install();
+        else app.update.check().then((u) => { if (u) { upd = u; renderUpdate(); } }).catch(() => {});
+      });
+    }
+  }
+
+  // Hotkey recording: click a keycap, then press the new key (Esc cancels).
+  const CODE_KEYS = { Space: "Space", Tab: "Tab", Insert: "Insert", Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown", Delete: "Delete", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\", NumpadAdd: "numadd", NumpadSubtract: "numsub", NumpadMultiply: "nummult", NumpadDivide: "numdiv", NumpadDecimal: "numdec" };
+  function accelFromEvent(e) {
+    let key = null;
+    if (/^Key[A-Z]$/.test(e.code)) key = e.code.slice(3);
+    else if (/^Digit\d$/.test(e.code)) key = e.code.slice(5);
+    else if (/^Numpad\d$/.test(e.code)) key = "Num" + e.code.slice(6);
+    else if (/^F\d{1,2}$/.test(e.code)) key = e.code;
+    else key = CODE_KEYS[e.code] || null;
+    if (!key) return null;
+    const mods = [];
+    if (e.ctrlKey) mods.push("CommandOrControl");
+    if (e.altKey) mods.push("Alt");
+    if (e.shiftKey) mods.push("Shift");
+    return [...mods, key].join("+");
+  }
+  let recording = null;
+  document.getElementById("hvc-keys").addEventListener("click", (e) => {
+    const row = e.target.closest(".hvc-key-row");
+    if (!row || !app) return;
+    if (e.target.closest(".hvc-clear")) { save({ hotkeys: { [row.dataset.hotkey]: "" } }); return; }
+    if (!e.target.closest(".hvc-keycap")) return;
+    if (recording) recording.querySelector(".hvc-keycap").classList.remove("recording");
+    recording = row;
+    const cap = row.querySelector(".hvc-keycap");
+    cap.classList.add("recording");
+    cap.textContent = "Press a key…";
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!recording) return;
+    if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
+    e.preventDefault();
+    const row = recording; recording = null;
+    row.querySelector(".hvc-keycap").classList.remove("recording");
+    if (e.key === "Escape") { renderSettings(); return; }
+    const accel = accelFromEvent(e);
+    const valid = accel && (/^(F\d+|Num\d|num\w+|Insert|Home|End|PageUp|PageDown|Delete)$/.test(accel) || accel.includes("+"));
+    if (!valid) { renderSettings(); row.querySelector("em").textContent = "Letters and numbers need Ctrl, Alt or Shift. F-keys work on their own."; return; }
+    save({ hotkeys: { [row.dataset.hotkey]: accel } });
+  });
+
+  // ---- News -------------------------------------------------------------------
+  let newsLoaded = false;
+  async function loadNews() {
+    if (newsLoaded) return;
+    const list = $("hvc-news-list");
+    try {
+      const data = await api("/api/site-updates?page=0");
+      const updates = Array.isArray(data.updates) ? data.updates.slice(0, 12) : [];
+      list.replaceChildren(...updates.map((u) => {
+        const card = el("article", "hvc-item");
+        const head = el("header");
+        head.append(el("h3", "", u.title || "Update"), el("time", "", u.publishedAt ? new Date(u.publishedAt).toLocaleDateString("en-AU", { ...tz, day: "numeric", month: "short" }) : ""));
+        card.append(head, el("p", "", u.summary || ""));
+        return card;
+      }));
+      if (!updates.length) list.replaceChildren(el("p", "hvc-empty", "No published updates yet."));
+      newsLoaded = true;
+    } catch { list.replaceChildren(el("p", "hvc-empty", "Updates couldn't be loaded right now.")); }
+  }
+
+  // ---- Quests -----------------------------------------------------------------
+  function questProgress(q) {
+    if (Number.isFinite(q.thresholdSeconds)) return [Number(q.progressSeconds) || 0, q.thresholdSeconds];
+    const cur = Number(q.progressCount ?? q.progressSeconds ?? q.progressGrowth ?? q.progressValue) || 0;
+    const tgt = Number(q.targetCount ?? q.targetSeconds ?? q.targetGrowth ?? q.targetValue) || 1;
+    return [cur, tgt];
+  }
+  async function loadQuests() {
+    if (!me?.loggedIn) {
+      $("hvc-quest-list").replaceChildren(el("p", "hvc-empty", "Sign in to see your quests."));
+      $("hvc-quest-count").textContent = "–";
+      return;
+    }
+    try {
+      const r = await api("/api/quests");
+      const all = [...(r.quests || []), ...(r.challenges || [])];
+      const done = all.filter((q) => q.completed).length;
+      $("hvc-quest-count").textContent = `${done} / ${all.length}`;
+      $("hvc-quest-bar").style.width = pct(done, all.length);
+      $("hvc-quests-done").textContent = `${done} / ${all.length}`;
+      $("hvc-quests-boost").textContent = `+${Number(r.activeBoostPercent || 0)}%`;
+      $("hvc-quests-streak").textContent = r.streak ? `${Number(r.streak.currentDays || 0)} days` : "–";
+      $("hvc-quest-list").replaceChildren(...all.map((q) => {
+        const [cur, tgt] = questProgress(q);
+        const card = el("article", "hvc-item");
+        const head = el("header");
+        head.append(el("h3", "", q.title || q.name || "Quest"), el("span", "tag" + (q.completed ? " done" : ""), q.completed ? "Done" : (q.cadence || (q.metric ? "challenge" : "daily"))));
+        const bar = el("div", "hvc-meter thin"); const fill = el("span"); fill.style.width = q.completed ? "100%" : pct(cur, tgt); bar.append(fill);
+        card.append(head, el("p", "", q.description || ""), bar);
+        return card;
+      }));
+      if (!all.length) $("hvc-quest-list").replaceChildren(el("p", "hvc-empty", "No quests right now."));
+    } catch {
+      $("hvc-quest-list").replaceChildren(el("p", "hvc-empty", "Quests couldn't be loaded right now."));
+    }
+  }
+
+  // ---- Friends ----------------------------------------------------------------
+  // Everything happens here: friends online, requests (accept, decline, cancel)
+  // and finding players, so nobody has to open the website.
+  const post = (path, body) => window.HDS.api(path, { method: "POST", body: JSON.stringify(body || {}) });
+  function friendAlert(text, kind) {
+    const a = $("hvc-friend-alert");
+    a.hidden = !text; a.textContent = text || ""; a.dataset.kind = kind || "";
+  }
+  function person(user, sub, actions = []) {
+    const li = el("li");
+    li.append(el("i", user.online ? "on" : ""), el("span", "", user.username || "Player"));
+    if (sub) li.append(el("small", "", sub));
+    if (actions.length) {
+      const box = el("span", "hvc-actions");
+      for (const [label, fn, cls, ask] of actions) {
+        const b = el("button", "hvc-mini-btn" + (cls ? " " + cls : ""), label);
+        b.type = "button";
+        b.addEventListener("click", async () => {
+          // Removing a friend takes a second click.
+          if (ask && b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = ask; setTimeout(() => { b.dataset.armed = ""; b.textContent = label; }, 4000); return; }
+          b.disabled = true;
+          try { await fn(); friendAlert(""); } catch (e) { friendAlert(e.message || "That didn't work.", "error"); }
+          await loadFriends();
+        });
+        box.append(b);
+      }
+      li.append(box);
+    }
+    return li;
+  }
+  const lastSeen = (u) => {
+    if (u.online) return "Online";
+    const m = Math.floor((Date.now() - Number(u.lastSeenAt || 0)) / 60000);
+    if (!u.lastSeenAt || m < 0) return "";
+    return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`;
+  };
+  const fill = (id, items, empty) => $(id).replaceChildren(...(items.length ? items : [el("li", "hvc-empty", empty)]));
+  async function loadFriends() {
+    if (!me?.user?.steam_id) {
+      fill("hvc-friends-online", [], "Sign in with Steam to see friends.");
+      return;
+    }
+    try {
+      const s = await api("/api/friends");
+      const friends = Array.isArray(s.friends) ? s.friends : [];
+      const incoming = Array.isArray(s.incoming) ? s.incoming : [];
+      const outgoing = Array.isArray(s.outgoing) ? s.outgoing : [];
+      const remove = (f) => ["Remove", () => window.HDS.api(`/api/friends/${encodeURIComponent(f.steamId)}`, { method: "DELETE" }), "quiet", "Click again to remove"];
+      fill("hvc-friends-online", friends.filter((f) => f.online).map((f) => person(f, "Online")), friends.length ? "No friends online right now." : "Add friends to see them here.");
+      fill("hvc-friends-all", friends.map((f) => person(f, lastSeen(f), [remove(f)])), "No friends yet. Find someone under Add a friend.");
+      fill("hvc-friends-incoming", incoming.map((r) => person(r.user || {}, "", [
+        ["Accept", () => post(`/api/friends/requests/${encodeURIComponent(r.requestId)}/accept`)],
+        ["Decline", () => post(`/api/friends/requests/${encodeURIComponent(r.requestId)}/decline`), "quiet"],
+      ])), "No requests waiting.");
+      fill("hvc-friends-outgoing", outgoing.map((r) => person(r.user || {}, "Waiting", [
+        ["Cancel", () => post(`/api/friends/requests/${encodeURIComponent(r.requestId)}/cancel`), "quiet"],
+      ])), "You haven't asked anyone.");
+      $("hvc-req-count").hidden = !incoming.length;
+      $("hvc-req-count").textContent = String(incoming.length);
+      $("hvc-friend-badge").hidden = !incoming.length;
+      $("hvc-friend-badge").textContent = String(incoming.length);
+    } catch {
+      fill("hvc-friends-online", [], "Friends couldn't be loaded right now.");
+    }
+  }
+  for (const tab of document.querySelectorAll("[data-ftab]")) {
+    tab.addEventListener("click", () => {
+      for (const t of document.querySelectorAll("[data-ftab]")) t.classList.toggle("active", t === tab);
+      for (const p of document.querySelectorAll("[data-fpanel]")) p.hidden = p.dataset.fpanel !== tab.dataset.ftab;
+      friendAlert("");
+    });
+  }
+  $("hvc-friend-search").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const q = $("hvc-friend-q").value.trim();
+    if (q.length < 2) return;
+    try {
+      const r = await api(`/api/friends/search?q=${encodeURIComponent(q)}`);
+      const results = Array.isArray(r.results) ? r.results : [];
+      fill("hvc-friend-results", results.map((u) => {
+        const rel = u.relationship;
+        if (rel === "friend") return person(u, "Friends");
+        if (rel === "outgoing") return person(u, "Request sent");
+        if (rel === "incoming") return person(u, "Wants to be friends", [["Accept", () => post(`/api/friends/requests/${encodeURIComponent(u.requestId)}/accept`)]]);
+        if (rel === "blocked") return person(u, "Blocked");
+        return person(u, "", [["Add friend", async () => { await post("/api/friends/requests", { steamId: u.steamId }); friendAlert(`Request sent to ${u.username || "that player"}.`, "ok"); $("hvc-friend-search").requestSubmit(); }]]);
+      }), "Nobody found with that name.");
+    } catch (err) { friendAlert(err.message || "Search failed.", "error"); }
+  });
+
+  // ---- Start ------------------------------------------------------------------
+  // Positions come from a feed of about one sample a second, so the minimap polls
+  // every 2 s while the dashboard is showing; everything else every 30 s.
+  let gameBusy = false;
+  async function gameTick() {
+    if (document.hidden || gameBusy || $("section-dashboard").hidden && $("section-overlay").hidden) return;
+    gameBusy = true;
+    try { await loadGame(); } finally { gameBusy = false; }
+  }
+  (async () => {
+    showSection();
+    renderVoice();
+    renderOverlay();
+    await loadProfile();
+    await Promise.allSettled([loadSummary(), loadGame(), loadQuests(), loadFriends()]);
+    setInterval(gameTick, 2000);
+    setInterval(() => { if (!document.hidden) loadSummary(); }, 30000);
+    setInterval(() => { if (!document.hidden) loadQuests(); }, 60000);
+  })();
+})();

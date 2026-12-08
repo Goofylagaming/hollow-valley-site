@@ -5,6 +5,23 @@ const automation = require("../services/automationWebsiteClient");
 
 const router = express.Router();
 
+// The tier of a current paid supporter period, or null. Sent to the
+// automation service only for the Dino Shop supporter discount.
+const { getSupporterStatus } = require("../db");
+const { normalizeTier } = require("../services/supporterTiers");
+const { timestamp } = require("../services/membershipEntitlements");
+const { activeSupporterTier } = require("../services/supporterPerkTier");
+
+// A browser retry of the same purchase click must reuse its key so the
+// automation service can recognise the duplicate. Keys are scoped to the
+// signed-in player, so one player's key can never match another's order.
+const CLIENT_KEY_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+function purchaseIdempotencyKey(req, prefix) {
+  const clientKey = String(req.body?.idempotencyKey || "").trim();
+  const suffix = CLIENT_KEY_PATTERN.test(clientKey) ? clientKey : randomUUID();
+  return `${prefix}:${String(req.user.steam_id)}:${suffix}`;
+}
+
 function mapAutomationError(error, fallback) {
   if (Number.isInteger(error?.status)) {
     return { status: error.status, body: { error: error.message || fallback } };
@@ -31,9 +48,10 @@ function mapListing(listing) {
   };
 }
 
-router.get("/catalog", async (_req, res) => {
+router.get("/catalog", async (req, res) => {
   try {
-    const result = await automation.listMarketplaceCatalog();
+    res.set("Cache-Control", "private, no-store");
+    const result = await automation.listMarketplaceCatalog({ supporterTier: activeSupporterTier(req.user) });
     const catalog = (result.catalog || []).map((item) => ({
       id: item.id,
       species_id: item.payload?.speciesId || item.payload?.species || item.id,
@@ -45,6 +63,9 @@ router.get("/catalog", async (_req, res) => {
       growth_tier_label: item.payload?.growthTierLabel || null,
       is_prime: Boolean(item.payload?.isPrime),
       active: item.active !== false,
+      // Present only while Dino Shop deals are on.
+      pricing: item.pricing || null,
+      stock: item.stock || null,
     }));
     res.json(catalog);
   } catch (error) {
@@ -65,6 +86,22 @@ router.put("/catalog/:id", requireAdmin, async (req, res) => {
     const mapped = mapAutomationError(error, "Could not update marketplace item.");
     return res.status(mapped.status).json(mapped.body);
   }
+});
+
+// Staff: Dino Shop sales and limited stock.
+router.get("/deals", requireAdmin, async (_req, res) => {
+  try { return res.json(await automation.dinoShopDeals("state")); }
+  catch (error) { const mapped = mapAutomationError(error, "Could not read Dino Shop deals."); return res.status(mapped.status).json(mapped.body); }
+});
+router.post("/deals/:action", requireAdmin, async (req, res) => {
+  if (!["sale", "end-sale", "stock"].includes(req.params.action)) return res.sendStatus(404);
+  try {
+    const b = req.body || {};
+    return res.json(await automation.dinoShopDeals(req.params.action, {
+      name: b.name, scope: b.scope, target: b.target, percent: b.percent, startsAt: b.startsAt, endsAt: b.endsAt,
+      saleId: b.saleId, catalogId: b.catalogId, remaining: b.remaining, staffSteamId: req.user?.steam_id || null,
+    }));
+  } catch (error) { const mapped = mapAutomationError(error, "Could not update Dino Shop deals."); return res.status(mapped.status).json(mapped.body); }
 });
 
 router.get("/orders/mine", requireAuth, async (req, res) => {
@@ -88,7 +125,8 @@ router.post("/catalog/:id/buy", requireAuth, async (req, res) => {
     const result = await automation.purchaseMarketplaceItem({
       steamId: String(req.user.steam_id),
       catalogId: req.params.id,
-      idempotencyKey: `website-marketplace:${randomUUID()}`,
+      idempotencyKey: purchaseIdempotencyKey(req, "website-marketplace"),
+      supporterTier: activeSupporterTier(req.user),
     });
     return res.status(result.duplicate ? 200 : 202).json({
       ok: true,
@@ -198,7 +236,7 @@ router.post("/listings/:id/buy", requireAuth, async (req, res) => {
     const result = await automation.buyDinoMarketplaceListing({
       steamId: String(req.user.steam_id),
       listingId: req.params.id,
-      idempotencyKey: `website-p2p-buy:${randomUUID()}`,
+      idempotencyKey: purchaseIdempotencyKey(req, "website-p2p-buy"),
     });
     return res.status(result.duplicate ? 200 : 201).json({
       ok: true,

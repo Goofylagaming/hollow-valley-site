@@ -9,6 +9,7 @@ const { db } = require("./db");
 const { SqliteSessionStore } = require("./sessionStore");
 const { requireAdmin } = require("./middleware/requireAuth");
 const { isFinanceOwner, requireFinanceOwner } = require("./middleware/requireFinanceOwner");
+const consoleAccess = require("./services/consoleAccess");
 const { isAuthorized: isTerritoryAdmin, requireTerritoryAdmin } = require("./middleware/requireTerritoryAdmin");
 const { skinShareCodeRedaction } = require("./middleware/skinShareCodeRedaction");
 const { getSkinStudioSafety, startSkinSharePolicySync } = require("./middleware/skinStudioSafety");
@@ -22,6 +23,7 @@ const progressionRouter = require("./routes/progression");
 const rosterRouter = require("./routes/roster");
 const leaderboardsRouter = require("./routes/leaderboards");
 const mapRouter = require("./routes/map");
+const voiceRouter = require("./routes/voice");
 const dashboardRouter = require("./routes/dashboard");
 const mydinosRouter = require("./routes/mydinos");
 const marketplaceRouter = require("./routes/marketplace");
@@ -30,6 +32,13 @@ const supporterRouter = require("./routes/supporter");
 const stripeWebhookRouter = require("./routes/stripeWebhook");
 const dailyBonusRouter = require("./routes/dailybonus");
 const bodydropRouter = require("./routes/bodydrop");
+const selfSlayRouter = require("./routes/selfSlay");
+const teleportRouter = require("./routes/teleport");
+const privateMessagesRouter = require("./routes/privateMessages");
+const auctionsRouter = require("./routes/auctions");
+const bountiesRouter = require("./routes/bounties");
+const heatRouter = require("./routes/heat");
+const pointsRouter = require("./routes/points");
 const serverStatusRouter = require("./routes/serverStatus");
 const eventsRouter = require("./routes/events");
 const friendsRouter = require("./routes/friends");
@@ -66,6 +75,8 @@ const PORT = process.env.PORT || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 // Defaults OFF: safe to merge code before a verified production DB backup.
 const TERRITORY_WARS_ADMIN_TEST_ENABLED = process.env.TERRITORY_WARS_ADMIN_TEST_ENABLED === "1";
+const TERRITORY_WARS_REDESIGN_ENABLED = process.env.TERRITORY_WARS_REDESIGN_ENABLED === "1";
+const TERRITORY_WARS_PLAYER_ACCESS_ENABLED = process.env.TERRITORY_WARS_PLAYER_ACCESS_ENABLED === "1";
 const HOLLOW_VALLEY_HOSTNAME = "hollowvalleyisle.com";
 const LEGACY_HOSTNAMES = new Set([
   "hollowvalley.herbydeathsquadgames.com",
@@ -114,6 +125,18 @@ function legacyDirectGameApiRetired(_req, res) {
   });
 }
 
+// Baseline browser protections for every Hollow Valley page and API response.
+// Only frame-ancestors is set in the CSP so existing inline scripts keep working;
+// it stops other sites embedding wallet or marketplace pages to trick clicks.
+function securityHeaders(_req, res, next) {
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("X-Frame-Options", "SAMEORIGIN");
+  res.set("Content-Security-Policy", "frame-ancestors 'self'");
+  res.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  if (IS_PRODUCTION) res.set("Strict-Transport-Security", "max-age=15552000");
+  next();
+}
+
 function createApp() {
   const app = express();
   app.locals.readiness = require('./services/readiness').installReadiness(
@@ -123,6 +146,7 @@ function createApp() {
   // Hollow Valley JSON parsing/session middleware. Never forward Steam cookies.
   app.use("/primalbound", createPrimalboundRouter());
   app.use("/api/stripe/webhook", stripeWebhookRouter);
+  app.use(securityHeaders);
   app.use(express.json());
 
   app.use(
@@ -151,7 +175,7 @@ function createApp() {
 
   app.use((req, res, next) => {
     if (req.session.userId) {
-      req.user = db.prepare("SELECT id, discord_id, steam_id, username, avatar, is_admin FROM users WHERE id = ?").get(req.session.userId) || null;
+      req.user = db.prepare("SELECT id, discord_id, steam_id, username, discord_username, avatar, is_admin FROM users WHERE id = ?").get(req.session.userId) || null;
       if (req.session.ownerEmailAuth) {
         const steamId = String(process.env.OWNER_STEAM_ID || "").trim();
         const login = db.prepare("SELECT session_version FROM owner_logins WHERE steam_id = ?").get(steamId);
@@ -197,6 +221,9 @@ function createApp() {
 
     if (isAdminPage) return requireTerritoryAdmin(req, res, next);
 
+    const endpoint = req.path.replace(/\/+$/, "") || "/";
+    if (isTerritoryApi && (endpoint === "/internal/state" || endpoint === "/internal/attack")) return next();
+
     if (!req.user?.steam_id || !/^\d{17}$/.test(String(req.user.steam_id))) {
       if (isPlayerPage) {
         return res.redirect(302, "/auth/steam?returnTo=%2Fgroups%2Fterritory-wars%2F");
@@ -206,6 +233,10 @@ function createApp() {
 
     if (admin) return next();
 
+    const playerWarAccess = TERRITORY_WARS_REDESIGN_ENABLED && TERRITORY_WARS_PLAYER_ACCESS_ENABLED;
+    if (playerWarAccess && isPlayerPage) return next();
+    if (playerWarAccess && isTerritoryApi && !endpoint.startsWith("/admin")) return next();
+
     if (isPlayerPage) {
       res.set("Cache-Control", "no-store, private");
       return res.sendFile(path.join(__dirname, "pages", "territoryInvites.html"));
@@ -213,7 +244,6 @@ function createApp() {
 
     // Keep event state, rosters, and every admin/group management endpoint
     // private. A player may only fetch their own invitations or accept one.
-    const endpoint = req.path.replace(/\/+$/, "") || "/";
     const readInvites = req.method === "GET" && endpoint === "/invites";
     const acceptInvite = req.method === "POST" && endpoint === "/group/invite/accept";
     if (isTerritoryApi && (readInvites || acceptInvite)) return next();
@@ -226,6 +256,7 @@ function createApp() {
       automationWebsiteClient.linkProgressionIdentity({
         steamId: String(req.user.steam_id),
         discordId: String(req.user.discord_id),
+        discordName: req.user.discord_username,
       }).catch((error) => {
         console.warn("[progression] automatic Discord link sync failed:", error.message);
       });
@@ -233,6 +264,14 @@ function createApp() {
     res.json({
       loggedIn: Boolean(req.user),
       valleyLegacyEnabled: process.env.VALLEY_LEGACY_ENABLED === "1",
+      eventTemplateBuilderEnabled: process.env.EVENT_ENGINE_ENABLED === "1" && Boolean(req.user?.is_admin),
+      eventScheduleBuilderEnabled: process.env.EVENT_ENGINE_ENABLED === "1" && process.env.EVENT_ENGINE_SCHEDULES_ENABLED === "1" && Boolean(req.user?.is_admin),
+      eventSchedulesEnabled: process.env.EVENT_ENGINE_ENABLED === "1" && process.env.EVENT_ENGINE_SCHEDULES_ENABLED === "1",
+      eventRegistrationManagementAvailable: Boolean(req.user?.steam_id),
+      eventTeamManagementAvailable: Boolean(req.user?.is_admin),
+      eventResultsManagementAvailable: Boolean(req.user?.is_admin),
+      eventResultsAvailable: process.env.EVENT_ENGINE_RESULTS_ENABLED === "1",
+      voiceEnabled: process.env.VOICE_ENABLED === "1",
       user: req.user || null,
       territoryWarsAdminAccess: TERRITORY_WARS_ADMIN_TEST_ENABLED && isTerritoryAdmin(req.user),
       financeOwnerAccess: isFinanceOwner(req.user),
@@ -259,10 +298,22 @@ function createApp() {
   app.use("/api/internal/supporter-memberships", supporterInternalRouter);
   app.use("/api/valley-arcade", require("./routes/valleyArcade"));
   app.use('/api/arcade', require('./routes/arcadeRewards'));
-  app.get(['/arcade','/arcade/'], (_req,res) => res.sendFile(path.join(__dirname,'..','public','arcade.html')));
-  app.get(['/admin/arcade','/admin/arcade/'], requireAdmin, (_req,res) => {
-    res.set('Cache-Control','private, no-store');
-    res.sendFile(path.join(__dirname,'pages','adminArcade.html'));
+  app.get(['/valley-arcade', '/valley-arcade/', '/valley-arcade.html'], (_req, res) => {
+    res.redirect(301, '/arcade');
+  });
+  app.get(['/admin-valley-arcade', '/admin-valley-arcade/', '/admin-valley-arcade.html'], (_req, res) => {
+    res.redirect(301, '/admin/arcade');
+  });
+  app.get(['/arcade', '/arcade/'], (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'arcade.html')));
+  app.get(['/arcade-skins', '/arcade-skins/'], (_req, res) => {
+    res.sendFile(path.join(__dirname, '..', 'public', 'arcade-skins.html'));
+  });
+  app.get(['/admin/arcade', '/admin/arcade/'], (req, res, next) => {
+    if (!req.user) return res.redirect(302, '/auth/steam?returnTo=' + encodeURIComponent('/admin/arcade'));
+    return requireAdmin(req, res, next);
+  }, (_req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    res.sendFile(path.join(__dirname, 'pages', 'adminArcade.html'));
   });
   app.use("/api/internal/membership-rewards", require("./routes/membershipRewardsInternal"));
   app.use("/api/species", speciesRouter);
@@ -270,14 +321,25 @@ function createApp() {
   app.use("/api/quests", questsRouter);
   app.use("/api/progression", progressionRouter);
   app.use("/api/legacy", require("./routes/valleyLegacy"));
+  app.use("/api/journeys", require("./routes/journeys"));
+  app.use("/api/dynamic-challenges", require("./routes/dynamicChallenges"));
+  app.use("/api/season-track", require("./routes/seasonTrack"));
+  app.use("/api/admin/challenge-attendance", require("./routes/challengeAttendance").createRouter());
+  app.use("/api/discovery", require("./routes/discovery"));
+  app.use("/api/death-recaps", require("./routes/deathRecaps"));
   app.use("/api/roster", rosterRouter);
   app.use("/api/leaderboards", leaderboardsRouter);
   app.use("/api/map", mapRouter);
+  app.use("/api/voice", voiceRouter);
   app.use("/api/dashboard", dashboardRouter);
   app.use("/api/mydinos", mydinosRouter);
   app.use("/api/player-milestones", require("./routes/playerMilestones"));
   app.use("/api/marketplace", marketplaceRouter);
   app.use("/api/skins/premium", require("./routes/premiumSkins"));
+  app.use("/api/skins/promos", require("./routes/skinPromos"));
+  app.use("/api/skins/gifts", require("./routes/skinGifts"));
+  app.use("/api/skins/trading", require("./routes/skinTrading"));
+  app.use("/api/admin-skin-market", require("./routes/skinMarketModeration"));
   app.use("/api/skins", skinShareCodeRedaction);
   app.use("/api/skins", skinsRouter);
   app.use("/api/supporter", require("./routes/membershipRewards"));
@@ -289,9 +351,36 @@ function createApp() {
   app.use("/api/supporter", supporterRouter);
   app.use("/api/daily-bonus", dailyBonusRouter);
   app.use("/api/bodydrop", bodydropRouter);
+  app.use("/api/self-slay", selfSlayRouter);
+  app.use("/api/dino-care", require("./routes/dinoCare"));
+  app.use("/api/streamers", require("./routes/streamers"));
+  app.use("/api/live-feed", require("./routes/liveFeed").createRouter());
+  app.use("/api/loot-drops", require("./routes/lootDrops"));
+  app.use("/api/nesting-leaderboard", require("./routes/nestingLeaderboard"));
+  app.use("/api/pack-check", require("./routes/packCheck").router);
+  app.use("/api/viewer-rewards", require("./routes/viewerRewards"));
+  app.use("/api/staff-applications", require("./routes/staffApplications"));
+  app.use("/api/dino-guides", require("./routes/dinoGuides"));
+  app.use("/api/overlay", require("./routes/overlay"));
+  app.use("/api/teleport", teleportRouter);
+  app.use("/api/private-messages", privateMessagesRouter);
+  app.use("/api/auctions", auctionsRouter);
+  app.use("/api/bounties", bountiesRouter);
+  app.use("/api/heat", heatRouter);
+  app.use("/api/points", pointsRouter);
   app.use("/api/server-status", serverStatusRouter);
+  app.use("/api/component-status", require("./routes/componentStatus").createRouter());
+  const statusIncidents = require("./routes/statusIncidents").createRouters();
+  app.use("/api/status-incidents", statusIncidents.publicRouter);
+  app.use("/api/admin/status-incidents", statusIncidents.adminRouter);
   app.use("/api/events", eventsRouter);
+  app.use("/api/event-templates", require("./routes/eventTemplates").createRouter());
+  app.use("/api/event-schedules", require("./routes/eventSchedules").createRouter());
+  app.use("/api/event-registrations", require("./routes/eventRegistrations").createRouter());
+  app.use("/api/event-teams", require("./routes/eventTeams").createRouter());
+  app.use("/api/event-results", require("./routes/eventResults").createRouter());
   app.use("/api/friends", friendsRouter);
+  app.use("/api/companion", require("./routes/companion").createCompanionRouter());
   app.use("/api/roadmap", roadmapCommunityRouter);
   app.use("/api/community-guides", communityGuidesRouter);
   app.use("/api/site-updates", siteUpdatesRouter);
@@ -299,6 +388,11 @@ function createApp() {
   app.use("/api/group-recruitment", groupRecruitmentRouter);
   app.use("/api/community-activity", communityActivityRouter);
   app.use("/api/groups", groupsRouter);
+  app.use("/api/group-headquarters", require("./routes/groupHeadquarters"));
+  app.use("/api/group-territory-prestige", require("./routes/groupTerritoryPrestige"));
+  app.use("/api/territory-season-plans", require("./routes/territorySeasonPlans"));
+  app.use("/api/group-treasury", require("./routes/groupTreasury"));
+  app.use("/api/group-diplomacy", require("./routes/groupDiplomacy"));
   if (TERRITORY_WARS_ADMIN_TEST_ENABLED) {
     // Loading the module creates isolated territory_* tables: never load while disabled.
     app.use("/api/territory-wars", require("./routes/territoryWars"));
@@ -309,7 +403,9 @@ function createApp() {
   app.use("/api/admin-restore", adminRestoreRouter);
   app.use("/api/admin-operations", adminOperationsRouter);
   app.use("/api/admin-incidents", adminIncidentsRouter);
+  app.use('/api/admin-spectator',require('./routes/adminSpectator'));
   app.use("/api/reports", playerReportsRouter);
+  app.use('/api/gallery',require('./routes/gallery'));
   app.use("/api/admin-combat", adminCombatRouter);
   app.use("/api/admin-player-directory", adminPlayerDirectoryRouter);
   app.use("/api/admin-safelog-recovery", adminSafeLogRecoveryRouter);
@@ -319,6 +415,8 @@ function createApp() {
   app.use("/api/admin/finance", requireFinanceOwner, adminFinanceRouter);
   // Owner-only UI; agent uses a separate bearer-authenticated outbound HTTPS channel.
   app.use("/api/admin/server-management", requireFinanceOwner, ownerServerManagementRouter);
+  // Bans, strikes and the staff team (#36, #37). Owner always; staff only when CONSOLE_STAFF_ENABLED=1.
+  app.use("/api/console", consoleAccess.requireConsole(), require("./routes/consoleTeam"));
   app.use("/api/binarylane-management", binaryLaneManagementRouter);
   app.use("/api/hvs-desktop-readonly", desktopReadOnlyManagementRouter);
   app.use("/api/admin-bodydrop-reset", adminBodyDropResetRouter);
@@ -327,7 +425,12 @@ function createApp() {
   app.use("/api/dinostorage", legacyDirectGameApiRetired);
   app.all(["/api/park", "/api/playerdata", "/api/redeem", "/api/parked", "/api/admin"], legacyDirectGameApiRetired);
 
-  const PAGE_ROUTES = ["legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports"];
+  const PAGE_ROUTES = ["live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch", "death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery"];
+  // Player companion page (#30): hidden until COMPANION_ENABLED=1.
+  app.get("/companion", (req, res, next) => {
+    if (process.env.COMPANION_ENABLED !== "1") return next();
+    res.sendFile(path.join(__dirname, "..", "public", "companion.html"));
+  });
   for (const page of PAGE_ROUTES) {
     app.get(`/${page}`, (req, res) => {
       res.sendFile(path.join(__dirname, "..", "public", `${page}.html`));
@@ -346,11 +449,35 @@ function createApp() {
   app.get(["/admin/server", "/admin/server/"], requireFinanceOwner, (_req, res) => {
     res.sendFile(path.join(__dirname, "pages", "adminServerManagement.html"));
   });
+  // Owner console: one place for every admin tool. Same owner-only gate as finance.
+  app.get(["/console", "/console/"], consoleAccess.requireConsole(), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "console.html"));
+  });
+  app.get(["/console/bans", "/console/bans/"], consoleAccess.requireConsole("players.view"), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleBans.html"));
+  });
+  app.get(["/console/backups", "/console/backups/"], consoleAccess.requireConsole("backups.manage"), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleBackups.html"));
+  });
+  app.get(["/console/community", "/console/community/"], consoleAccess.requireConsole(), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleCommunity.html"));
+  });
+  app.get(["/console/streamers", "/console/streamers/"], consoleAccess.requireConsole("streamers.manage"), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleStreamers.html"));
+  });
+  app.get(["/console/staff", "/console/staff/"], consoleAccess.requireConsole(), (_req, res) => {
+    res.sendFile(path.join(__dirname, "pages", "consoleStaff.html"));
+  });
 
   const ADMIN_PAGE_ROUTES = {
     admin: "admin.html",
+    adminlive: "adminlive.html",
     adminoperations: "adminoperations.html",
     adminincidents: "adminincidents.html",
+    adminspectator: "adminspectator.html",
+    adminskinmarket: "adminskinmarket.html",
+    adminseasons: "adminseasons.html",
+    adminstatus: "adminstatus.html",
     adminreports: "adminreports.html",
     admincomms: "admincomms.html",
     adminrestore: "adminrestore.html",
@@ -405,11 +532,54 @@ function startServer() {
     console.log(`Herby Death Squad portal running on port ${PORT}`);
     console.log("[legacy-api] direct game execution paths retired");
     serverStatusService.start();
+    const stopReportContextCleanup = require('./services/reportContextCleanup').start();
+    server.once('close', stopReportContextCleanup);
+    const stopSteamHealth = require('./services/steamProviderHealth').getDefaultService().start();
+    server.once('close', stopSteamHealth);
+    const stopMarketplaceHealth = require('./services/marketplaceHealth').getDefaultService().start();
+    server.once('close', stopMarketplaceHealth);
+    const stopRconHealth = require('./services/rconHealth').getDefaultService().start();
+    server.once('close', stopRconHealth);
+    const stopDiscordHealth = require('./services/discordBridgeHealth').getDefaultService().start();
+    server.once('close', stopDiscordHealth);
     const membershipDiscordTimer = require("./services/membershipDiscordQueue").start();
     const subscriberCommunityTimer = require("./services/subscriberCommunity").start();
     server.once("close", () => { if (subscriberCommunityTimer) clearInterval(subscriberCommunityTimer); });
     server.once("close", () => { if (membershipDiscordTimer) clearInterval(membershipDiscordTimer); });
     const subscriberFundingTimer = require("./services/subscriberFunding").getDefaultService().start();
+    const banTimer = require("./services/playerBans").start({
+      getOnline: () => serverStatusService.getState().players,
+      queueKick: require("./services/serverManagement").queueSystemKick,
+    });
+    server.once("close", () => { if (banTimer) clearInterval(banTimer); });
+    const streamerTimer = require("./services/streamers").start({
+      credit: (args) => require("./services/automationWebsiteClient").creditStreamerReward(args),
+    });
+    server.once("close", () => { if (streamerTimer) clearInterval(streamerTimer); });
+    const rewardCredit = (args) => require("./services/automationWebsiteClient").creditReward(args);
+    const systemAnnounce = (message) => {
+      try { require("./services/serverManagement").queueConsoleAction({ action: "announce", params: { message }, system: true }); }
+      catch (error) { console.warn("[announce]", error.message); }
+    };
+    const lootTimer = require("./services/lootDrops").start({ credit: rewardCredit, announce: systemAnnounce });
+    server.once("close", () => { if (lootTimer) clearInterval(lootTimer); });
+    const queueSkipTimer = require("./services/supporterQueueSkip").start({
+      queue: (job) => require("./services/serverManagement").queueConsoleAction(job),
+    });
+    server.once("close", () => { if (queueSkipTimer) clearInterval(queueSkipTimer); });
+    const nestingTimer = require("./services/nestingLeaderboard").start({
+      client: require("./services/automationWebsiteClient"), credit: rewardCredit,
+    });
+    server.once("close", () => { if (nestingTimer) clearInterval(nestingTimer); });
+    const viewerTimer = require("./services/viewerRewards").start({ credit: rewardCredit });
+    server.once("close", () => { if (viewerTimer) clearInterval(viewerTimer); });
+    const alertTimer = require("./services/serverAlerts").start({
+      getHealth: () => require("./services/serverManagement").heartbeat(),
+      getStatus: () => serverStatusService.getState(),
+    });
+    server.once("close", () => { if (alertTimer) clearInterval(alertTimer); });
+    const bountyGroupTimer = require("./services/bountyGroupSync").start();
+    server.once("close", () => { if (bountyGroupTimer) clearInterval(bountyGroupTimer); });
     server.once("close", () => { if (subscriberFundingTimer) clearInterval(subscriberFundingTimer); });
     if (TERRITORY_WARS_ADMIN_TEST_ENABLED) {
       const territoryRouter = require("./routes/territoryWars");
