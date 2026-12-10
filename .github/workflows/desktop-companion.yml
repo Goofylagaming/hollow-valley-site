@@ -57,8 +57,11 @@ jobs:
           # Load it the way the app does: from inside app.asar, with the .node file
           # redirected to app.asar.unpacked by Electron.
           $full = ((Resolve-Path "dist/win-unpacked/resources").Path -replace '\\', '/') + "/app.asar/node_modules/uiohook-napi"
-          & "dist/win-unpacked/Hollow Valley Companion.exe" -e "const m=require('$full'); if(!m.uIOhook||!m.UiohookKey.F8) process.exit(1); console.log('uiohook-napi loads in Electron')"
-          if ($LASTEXITCODE -ne 0) { throw "uiohook-napi failed to load in the packaged app" }
+          # The app exe is a GUI program, so its exit code isn't reliable here; check its output.
+          $out = & "dist/win-unpacked/Hollow Valley Companion.exe" -e "const m=require('$full'); if(m.uIOhook&&m.UiohookKey.F8) console.log('uiohook-napi loads in Electron')" 2>&1 | Out-String
+          Write-Output $out
+          if ($out -notmatch 'uiohook-napi loads in Electron') { throw "uiohook-napi failed to load in the packaged app" }
+          $global:LASTEXITCODE = 0
       - uses: actions/upload-artifact@v4
         with:
           name: Hollow-Valley-Companion-Windows
