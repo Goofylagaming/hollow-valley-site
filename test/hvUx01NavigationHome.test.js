@@ -74,7 +74,7 @@ test('homepage shows the server, player tools and community before the full 31-f
   assert.match(home, /id="home-profile-progress"/);
   assert.match(home, /\/assets\/home-hub\.css\?v=\d+"/);
   assert.match(home, /\/assets\/home-v2\.js\?v=4/);
-  assert.match(home, /\/assets\/home-roadmap\.js\?v=20261210-companion13/);
+  assert.match(home, /\/assets\/home-roadmap\.js\?v=20261210-companion14/);
   assert.match(home, /\/assets\/roadmap-voting\.js\?v=3/);
   for (const id of ['home-dino-count','home-player-label','home-wallet-balance','home-roadmap-stages']) {
     assert.equal((home.match(new RegExp('id="' + id + '"','g')) || []).length,1, 'duplicate or missing #' + id);

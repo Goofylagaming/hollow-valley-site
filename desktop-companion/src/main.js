@@ -62,23 +62,59 @@ function loadSettings() {
   catch { settings = policy.sanitizeSettings(null); }
 }
 function saveSettings(patch) {
-  const oldMic = settings.voice.micId;
+  const oldMic = settings.voice.micId, oldMode = settings.voice.mode;
   const merged = { ...settings };
   for (const key of ["hotkeys", "voice", "overlay", "app", "game", "alerts"]) if (patch && typeof patch[key] === "object") merged[key] = { ...settings[key], ...patch[key] };
   settings = policy.sanitizeSettings(merged);
   try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2)); } catch { /* keep in memory */ }
   applySettings();
   sendVoiceConfig();
+  // Switching to hold-to-talk mutes the mic until the key is held.
+  if (settings.voice.mode === "hold" && oldMode !== "hold") sendVoice("mute");
   // A new microphone needs a fresh connection; reconnect if voice is on.
   if (voiceWin && settings.voice.micId !== oldMic) { closeVoice(); setTimeout(() => openVoice(), 800); }
   return settings;
 }
 function applySettings() {
+  applyHoldToTalk();
   registerHotkeys();
+  if (holdError) hotkeyErrors.hold = holdError;
   try { app.setLoginItemSettings({ openAtLogin: settings.app.launchAtLogin }); } catch { /* not on every platform */ }
   if (settings.overlay.enabled || (game.running && game.overlayByGame)) showOverlay(); else closeOverlay();
   if (overlayWin) placeOverlay();
   send(win, "hv:settings", { settings, hotkeyErrors });
+}
+
+// ---- Hold-to-talk -------------------------------------------------------------
+// Electron's global shortcuts only see key presses, not key releases or mouse side
+// buttons, so hold mode uses uiohook-napi, which watches keys and mouse buttons
+// system-wide. It only reacts to the one chosen key; nothing else is kept or logged.
+let uio = null, uioRunning = false, holding = false, holdError = "";
+const keyNames = new Map();
+function loadHook() {
+  if (uio) return uio;
+  const mod = require("uiohook-napi");
+  for (const [name, code] of Object.entries(mod.UiohookKey)) if (!keyNames.has(code)) keyNames.set(code, name);
+  const down = (name) => { if (name !== settings.voice.holdKey || holding) return; holding = true; sendVoice("unmute"); updateTray(); };
+  const up = (name) => { if (name !== settings.voice.holdKey || !holding) return; holding = false; sendVoice("mute"); updateTray(); };
+  mod.uIOhook.on("keydown", (e) => down(keyNames.get(e.keycode)));
+  mod.uIOhook.on("keyup", (e) => up(keyNames.get(e.keycode)));
+  mod.uIOhook.on("mousedown", (e) => down(policy.mouseHoldKey(e.button)));
+  mod.uIOhook.on("mouseup", (e) => up(policy.mouseHoldKey(e.button)));
+  uio = mod;
+  return uio;
+}
+function applyHoldToTalk() {
+  const want = settings.voice.mode === "hold";
+  holdError = "";
+  try {
+    if (want && !uioRunning) { loadHook().uIOhook.start(); uioRunning = true; log("hold-to-talk on", settings.voice.holdKey); }
+    if (!want && uioRunning) { uio.uIOhook.stop(); uioRunning = false; holding = false; log("hold-to-talk off"); }
+  } catch (err) {
+    uioRunning = false;
+    holdError = "Hold-to-talk couldn't start on this PC. Use Open mic or Press to talk instead.";
+    log("hold-to-talk failed", err);
+  }
 }
 
 // ---- Global hotkeys ---------------------------------------------------------
@@ -87,13 +123,14 @@ function registerHotkeys() {
   globalShortcut.unregisterAll();
   hotkeyErrors = {};
   const actions = {
-    talk: () => sendVoice("toggle-mute"),
+    // In hold mode the held key talks; the talk shortcut is not registered.
+    talk: settings.voice.mode === "hold" ? null : () => sendVoice("toggle-mute"),
     voiceWindow: () => toggleVoicePopOut(),
     overlay: () => saveSettings({ overlay: { enabled: !settings.overlay.enabled } }),
   };
   for (const [name, fn] of Object.entries(actions)) {
     const accel = settings.hotkeys[name];
-    if (!accel) continue;
+    if (!accel || !fn) continue;
     try { if (!globalShortcut.register(accel, fn)) hotkeyErrors[name] = "Another app already uses this key."; }
     catch { hotkeyErrors[name] = "This key can't be used."; }
   }
@@ -286,7 +323,8 @@ ipcMain.on("hv:voice:report-state", (event, state) => {
   };
   if (voiceState.state !== lastLoggedVoice) { lastLoggedVoice = voiceState.state; log("voice", voiceState.state, voiceState.detail || ""); }
   // In "press to talk" mode, start muted every time the mic opens.
-  if (settings.voice.mode === "toggle" && state.state === "on" && state.firstOpen === true) sendVoice("mute");
+  // In hold-to-talk mode too: the mic stays muted until the key is held.
+  if ((settings.voice.mode === "toggle" || settings.voice.mode === "hold") && state.state === "on" && state.firstOpen === true && !holding) sendVoice("mute");
   send(win, "hv:voice:state", voiceState);
   updateTray();
 });
@@ -506,5 +544,8 @@ function start() {
 }
 
 app.on("before-quit", () => { quitting = true; });
-app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
+  if (uioRunning) { try { uio.uIOhook.stop(); } catch { /* quitting anyway */ } }
+});
 app.on("window-all-closed", (event) => { if (!quitting) event.preventDefault(); });

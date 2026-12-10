@@ -240,8 +240,11 @@
             <small>HOW YOU TALK</small>
             <label class="hvc-radio"><input type="radio" name="voice-mode" value="open"> <span><b>Open mic</b> Your mic opens when you speak. Quiet room noise is gated out. The talk key mutes and unmutes.</span></label>
             <label class="hvc-radio"><input type="radio" name="voice-mode" value="toggle"> <span><b>Press to talk</b> You start muted. Press the talk key to talk, and press it again when you're done.</span></label>
+            <label class="hvc-radio"><input type="radio" name="voice-mode" value="hold"> <span><b>Hold to talk</b> You stay muted and talk only while you hold the hold key, such as a mouse side button.</span></label>
             <label class="hvc-check"><input type="checkbox" id="hvc-voice-auto"> Connect voice when the app starts</label>
-            <p class="hvc-note">Talk key: <kbd id="hvc-voice-key2">F8</kbd> <a href="#hotkeys">Change</a></p>
+            <p class="hvc-note" id="hvc-talk-key-note">Talk key: <kbd id="hvc-voice-key2">F8</kbd> <a href="#hotkeys">Change</a></p>
+            <p class="hvc-note" id="hvc-hold-key-note" hidden>Hold key: <kbd id="hvc-hold-key2">Mouse 4</kbd> <a href="#hotkeys">Change</a></p>
+            <p class="hvc-alert error" id="hvc-hold-error" hidden></p>
           </article>
           <article class="hvc-card app-only">
             <small>DEVICES</small>
@@ -298,6 +301,7 @@
           <p>These work while the game has focus. Click a key, then press the new one. Function keys (F1–F24) and numpad keys work on their own; letters and numbers need Ctrl, Alt or Shift so they don't clash with the game.</p>
           <div class="hvc-keys" id="hvc-keys">
             <div class="hvc-key-row" data-hotkey="talk"><span><b>Talk</b><small>Mute and unmute voice</small></span><button type="button" class="hvc-keycap"></button><button type="button" class="hvc-clear">Clear</button><em></em></div>
+            <div class="hvc-key-row hvc-hold-row" id="hvc-hold-row"><span><b>Hold to talk</b><small>Talk while held. A mouse side button works too. Used when How you talk is set to Hold to talk.</small></span><button type="button" class="hvc-keycap" id="hvc-hold-cap"></button><span class="hvc-clear" aria-hidden="true" style="visibility:hidden">Clear</span><em id="hvc-hold-msg"></em></div>
             <div class="hvc-key-row" data-hotkey="overlay"><span><b>Overlay</b><small>Show or hide the minimap overlay</small></span><button type="button" class="hvc-keycap"></button><button type="button" class="hvc-clear">Clear</button><em></em></div>
             <div class="hvc-key-row" data-hotkey="voiceWindow"><span><b>Voice window</b><small>Pop the voice panel over the game</small></span><button type="button" class="hvc-keycap"></button><button type="button" class="hvc-clear">Clear</button><em></em></div>
           </div>
@@ -375,6 +379,6 @@
   </div>
 
   <script src="/assets/common.js?v=2026112001"></script>
-  <script src="/assets/companion.js?v=7"></script>
+  <script src="/assets/companion.js?v=8"></script>
 </body>
 </html>
