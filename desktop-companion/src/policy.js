@@ -81,7 +81,7 @@ function trayText(summary) {
 // ---- App settings (hotkeys, voice, overlay). Stored as JSON in the user's app data folder.
 const DEFAULT_SETTINGS = Object.freeze({
   hotkeys: Object.freeze({ talk: "F8", voiceWindow: "CommandOrControl+Shift+V", overlay: "CommandOrControl+Shift+O" }),
-  voice: Object.freeze({ mode: "open", autoConnect: false, micId: "", speakerId: "", volume: 1 }),
+  voice: Object.freeze({ mode: "open", autoConnect: false, micId: "", speakerId: "", volume: 1, holdKey: "Mouse4" }),
   overlay: Object.freeze({ enabled: false, clickThrough: true, opacity: 0.9, corner: "top-right", size: 300 }),
   app: Object.freeze({ closeToTray: true, launchAtLogin: false, alerts: true, startInTray: false }),
   // What happens when The Isle starts and stops on this computer.
@@ -105,6 +105,23 @@ function validAccelerator(value) {
   return standalone || parts.length > 0;
 }
 
+// Hold-to-talk keys, named as uiohook-napi names them (UiohookKey), plus the
+// middle and side mouse buttons. Left and right click can't be used.
+const HOLD_KEYS = new Set([
+  "Mouse3", "Mouse4", "Mouse5",
+  ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".split(""),
+  ...Array.from({ length: 24 }, (_, i) => `F${i + 1}`),
+  "Backspace", "Tab", "Enter", "CapsLock", "Space", "PageUp", "PageDown", "End", "Home", "Insert", "Delete",
+  "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown",
+  "Numpad0", "Numpad1", "Numpad2", "Numpad3", "Numpad4", "Numpad5", "Numpad6", "Numpad7", "Numpad8", "Numpad9",
+  "NumpadMultiply", "NumpadAdd", "NumpadSubtract", "NumpadDecimal", "NumpadDivide", "NumpadEnter",
+  "Semicolon", "Equal", "Comma", "Minus", "Period", "Slash", "Backquote", "BracketLeft", "Backslash", "BracketRight", "Quote",
+  "Ctrl", "CtrlRight", "Alt", "AltRight", "Shift", "ShiftRight",
+]);
+const validHoldKey = (v) => typeof v === "string" && HOLD_KEYS.has(v);
+// libuiohook numbers mouse buttons 1 left, 2 right, 3 middle, 4 back (Mouse 4), 5 forward (Mouse 5).
+const mouseHoldKey = (button) => (button === 3 || button === 4 || button === 5 ? `Mouse${button}` : null);
+
 // Browser media device ids: "", "default", "communications" or an opaque id.
 const deviceId = (v) => typeof v === "string" && v.length <= 200 && /^[\w=+/.:-]*$/.test(v);
 
@@ -122,7 +139,8 @@ function sanitizeSettings(input) {
   return {
     hotkeys,
     voice: {
-      mode: pick(vo.mode, (v) => v === "open" || v === "toggle", d.voice.mode),
+      mode: pick(vo.mode, (v) => v === "open" || v === "toggle" || v === "hold", d.voice.mode),
+      holdKey: pick(vo.holdKey, validHoldKey, d.voice.holdKey),
       autoConnect: pick(vo.autoConnect, bool, d.voice.autoConnect),
       micId: pick(vo.micId, deviceId, d.voice.micId),
       speakerId: pick(vo.speakerId, deviceId, d.voice.speakerId),
@@ -174,4 +192,4 @@ function redact(text) {
     .replace(/("?(?:micId|speakerId)"?\s*[:=]\s*")[^"]*"/g, '$1[device]"');
 }
 
-module.exports = { alertAllowed, STEAM_APP_ID, GAME_LAUNCH_URL, gameRunning, redact, SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };
+module.exports = { HOLD_KEYS, validHoldKey, mouseHoldKey, alertAllowed, STEAM_APP_ID, GAME_LAUNCH_URL, gameRunning, redact, SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };

@@ -10,8 +10,10 @@ stored. The app adds what a browser tab can't:
   /voice may use the microphone). voice.js reports its state, nearby count and
   mic/incoming levels back to the dashboard and takes mute commands.
   The talk key (default F8) mutes/unmutes from inside the game. "Press to talk"
-  mode starts muted each time voice connects. True hold-to-talk would need a
-  global keyboard/mouse hook and is not included.
+  mode starts muted each time voice connects. "Hold to talk" mode uses
+  uiohook-napi (a system-wide keyboard and mouse hook, prebuilt for Windows) to
+  unmute only while the chosen key or mouse side button is held (default Mouse 4).
+  The hook runs only in that mode and reacts to that one key.
 - **Overlay**: /overlay as a see-through, click-through, always-on-top window in
   a chosen corner, with size and opacity. Works with the game in windowed or
   borderless mode, not exclusive fullscreen. Default hotkey Ctrl+Shift+O.

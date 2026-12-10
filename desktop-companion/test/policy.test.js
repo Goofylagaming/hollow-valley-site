@@ -125,3 +125,14 @@ test("loot drop alerts fire once per new drop, and each alert kind has its own s
   assert.equal(p.alertAllowed(s, "event"), true);
   assert.equal(p.alertAllowed(p.sanitizeSettings({ app: { alerts: false } }), "server"), false);
 });
+
+test("hold-to-talk takes side mouse buttons and keys, never left or right click", () => {
+  assert.equal(p.sanitizeSettings(null).voice.holdKey, "Mouse4");
+  assert.equal(p.sanitizeSettings({ voice: { mode: "hold", holdKey: "CapsLock" } }).voice.mode, "hold");
+  assert.equal(p.sanitizeSettings({ voice: { holdKey: "CapsLock" } }).voice.holdKey, "CapsLock");
+  assert.equal(p.sanitizeSettings({ voice: { holdKey: "Mouse1" } }).voice.holdKey, "Mouse4");
+  assert.equal(p.validHoldKey("Escape"), false);
+  assert.equal(p.mouseHoldKey(4), "Mouse4");
+  assert.equal(p.mouseHoldKey(1), null);
+  assert.equal(p.mouseHoldKey(2), null);
+});

@@ -12,6 +12,7 @@
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const pct = (a, b) => `${Math.max(0, Math.min(100, b > 0 ? (a / b) * 100 : 0))}%`;
+  const holdLabel = (k) => (!k ? "Not set" : /^Mouse\d$/.test(k) ? "Mouse " + k.slice(5) : k.replace(/^Ctrl$/, "Left Ctrl").replace(/^Alt$/, "Left Alt").replace(/^Shift$/, "Left Shift").replace(/Right$/, " (right)"));
   const keyLabel = (accel) => (accel ? accel.replace(/CommandOrControl|Control/g, "Ctrl").replace(/\+/g, " + ") : "Not set");
   const when = (iso) => new Date(iso).toLocaleString("en-AU", { ...tz, weekday: "short", hour: "numeric", minute: "2-digit" });
   const growthPct = (g) => Math.round((Number(g) || 0) * ((Number(g) || 0) <= 1.5 ? 100 : 1));
@@ -209,7 +210,15 @@
     if (!settings) return;
     const talk = keyLabel(settings.hotkeys.talk);
     const modeText = settings.voice.mode === "toggle" ? "press to talk, press again to stop" : "mutes and unmutes";
-    $("hvc-voice-key").textContent = settings.hotkeys.talk ? `${settings.voice.mode === "toggle" ? "Press to talk" : "Open mic"} (${talk})` : "No talk key set";
+    const hold = settings.voice.mode === "hold";
+    $("hvc-voice-key").textContent = hold ? `Hold to talk (${holdLabel(settings.voice.holdKey)})` : settings.hotkeys.talk ? `${settings.voice.mode === "toggle" ? "Press to talk" : "Open mic"} (${talk})` : "No talk key set";
+    $("hvc-talk-key-note").hidden = hold;
+    $("hvc-hold-key-note").hidden = !hold;
+    $("hvc-hold-key2").textContent = holdLabel(settings.voice.holdKey);
+    $("hvc-hold-error").hidden = !hotkeyErrors.hold;
+    $("hvc-hold-error").textContent = hotkeyErrors.hold || "";
+    if (!$("hvc-hold-cap").classList.contains("recording")) $("hvc-hold-cap").textContent = holdLabel(settings.voice.holdKey);
+    $("hvc-hold-msg").textContent = hotkeyErrors.hold || (hold ? "" : "Not in use: How you talk isn't Hold to talk.");
     $("hvc-voice-key").title = settings.hotkeys.talk ? `${talk} ${modeText}` : "";
     $("hvc-voice-key2").textContent = talk;
     $("hvc-overlay-key").textContent = keyLabel(settings.hotkeys.overlay);
@@ -234,7 +243,7 @@
     }
     $("hvc-voice-volume").value = settings.voice.volume;
     renderDevices();
-    for (const row of document.querySelectorAll(".hvc-key-row")) {
+    for (const row of document.querySelectorAll(".hvc-key-row[data-hotkey]")) {
       const name = row.dataset.hotkey;
       const cap = row.querySelector(".hvc-keycap");
       if (!cap.classList.contains("recording")) cap.textContent = keyLabel(settings.hotkeys[name]);
@@ -387,6 +396,45 @@
     if (!valid) { renderSettings(); row.querySelector("em").textContent = "Letters and numbers need Ctrl, Alt or Shift. F-keys work on their own."; return; }
     save({ hotkeys: { [row.dataset.hotkey]: accel } });
   });
+
+  // Hold-to-talk key: any key or the middle/side mouse buttons, recorded here and
+  // watched system-wide by the app.
+  const HOLD_CODES = { Space: "Space", Tab: "Tab", Enter: "Enter", CapsLock: "CapsLock", Backspace: "Backspace", Insert: "Insert", Delete: "Delete", Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown", ArrowUp: "ArrowUp", ArrowDown: "ArrowDown", ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight", Backquote: "Backquote", Minus: "Minus", Equal: "Equal", BracketLeft: "BracketLeft", BracketRight: "BracketRight", Backslash: "Backslash", Semicolon: "Semicolon", Quote: "Quote", Comma: "Comma", Period: "Period", Slash: "Slash", ControlLeft: "Ctrl", ControlRight: "CtrlRight", AltLeft: "Alt", AltRight: "AltRight", ShiftLeft: "Shift", ShiftRight: "ShiftRight", NumpadAdd: "NumpadAdd", NumpadSubtract: "NumpadSubtract", NumpadMultiply: "NumpadMultiply", NumpadDivide: "NumpadDivide", NumpadDecimal: "NumpadDecimal", NumpadEnter: "NumpadEnter" };
+  function holdKeyFromCode(code) {
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+    if (/^Digit\d$/.test(code)) return code.slice(5);
+    if (/^Numpad\d$/.test(code)) return code;
+    if (/^F\d{1,2}$/.test(code)) return code;
+    return HOLD_CODES[code] || null;
+  }
+  let holdRecording = false;
+  function stopHoldRecording() { holdRecording = false; $("hvc-hold-cap").classList.remove("recording"); }
+  $("hvc-hold-cap").addEventListener("click", (e) => {
+    if (!app || holdRecording) return;
+    e.stopPropagation();
+    holdRecording = true;
+    $("hvc-hold-cap").classList.add("recording");
+    $("hvc-hold-cap").textContent = "Press a key or mouse button…";
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!holdRecording) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    stopHoldRecording();
+    if (e.code === "Escape") { renderSettings(); return; }
+    const key = holdKeyFromCode(e.code);
+    if (!key) { renderSettings(); $("hvc-hold-msg").textContent = "That key can't be used. Try another."; return; }
+    save({ voice: { holdKey: key } });
+  }, true);
+  document.addEventListener("mousedown", (e) => {
+    if (!holdRecording || e.button === 0 || e.button === 2) return;
+    e.preventDefault();
+    stopHoldRecording();
+    // Browser buttons: 1 middle, 3 back (Mouse 4), 4 forward (Mouse 5).
+    const key = { 1: "Mouse3", 3: "Mouse4", 4: "Mouse5" }[e.button];
+    if (key) save({ voice: { holdKey: key } }); else renderSettings();
+  }, true);
+  // Stop the side buttons from acting as Back/Forward while recording.
+  document.addEventListener("mouseup", (e) => { if (e.button === 3 || e.button === 4) e.preventDefault(); }, true);
 
   // ---- News -------------------------------------------------------------------
   let newsLoaded = false;
