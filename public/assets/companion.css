@@ -235,3 +235,7 @@ body.in-app .browser-only { display: none; }
 .hvc-alert[data-kind="error"] { border-color: rgba(224, 97, 79, .5); background: rgba(224, 97, 79, .1); }
 .hvc-ext { opacity: .9; }
 .hvc-nav a.has-update::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--hvc-gold); box-shadow: 0 0 8px var(--hvc-gold); }
+
+/* Play button on the in-game card (app only). */
+.hvc-play { height: 40px; min-width: 0; padding: 0 16px; font-size: 14px; margin-right: 10px; }
+.hvc-play:disabled { opacity: .7; cursor: default; }

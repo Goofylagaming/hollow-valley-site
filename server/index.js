@@ -435,6 +435,11 @@ function createApp() {
     if (process.env.COMPANION_ENABLED !== "1") return next();
     res.sendFile(path.join(__dirname, "..", "public", "companion.html"));
   });
+  // Companion download page: shown with the companion, not linked in the menu yet.
+  app.get("/download", (req, res, next) => {
+    if (process.env.COMPANION_ENABLED !== "1") return next();
+    res.sendFile(path.join(__dirname, "..", "public", "download.html"));
+  });
   // Personal invite links (#48): the page reads the code from the address.
   app.get("/join/:code", (req, res) => {
     if (!/^[A-Za-z0-9]{8}$/.test(String(req.params.code))) return res.redirect(302, "/");

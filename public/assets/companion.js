@@ -221,6 +221,10 @@
     $("hvc-set-login").checked = settings.app.launchAtLogin;
     $("hvc-set-alerts").checked = settings.app.alerts;
     $("hvc-set-hidden").checked = settings.app.startInTray;
+    if (settings.game) {
+      $("hvc-set-game-voice").checked = settings.game.autoVoice;
+      $("hvc-set-game-overlay").checked = settings.game.autoOverlay;
+    }
     $("hvc-voice-volume").value = settings.voice.volume;
     renderDevices();
     for (const row of document.querySelectorAll(".hvc-key-row")) {
@@ -275,6 +279,33 @@
     $("hvc-set-login").addEventListener("change", (e) => save({ app: { launchAtLogin: e.target.checked } }));
     $("hvc-set-alerts").addEventListener("change", (e) => save({ app: { alerts: e.target.checked } }));
     $("hvc-set-hidden").addEventListener("change", (e) => save({ app: { startInTray: e.target.checked } }));
+    $("hvc-set-game-voice").addEventListener("change", (e) => save({ game: { autoVoice: e.target.checked } }));
+    $("hvc-set-game-overlay").addEventListener("change", (e) => save({ game: { autoOverlay: e.target.checked } }));
+    // Play button and "The Isle is running" (the app looks for the game every 10 s).
+    if (app.game) {
+      const play = $("hvc-play");
+      const renderGame = (g) => {
+        if (!g || !g.supported) { play.hidden = true; return; }
+        play.hidden = false;
+        play.disabled = g.running;
+        play.textContent = g.running ? "The Isle is running" : "Play The Isle";
+      };
+      app.game.onState(renderGame);
+      app.game.get().then(renderGame).catch(() => {});
+      play.addEventListener("click", () => {
+        play.disabled = true;
+        play.textContent = "Starting through Steam…";
+        app.game.launch();
+        setTimeout(() => app.game.get().then(renderGame).catch(() => {}), 20000);
+      });
+    }
+    if (app.diagnostics) {
+      $("hvc-diag-copy").addEventListener("click", async () => {
+        const ok = await app.diagnostics.copy().catch(() => false);
+        $("hvc-diag-note").textContent = ok ? "Copied. Paste it into your message to staff." : "Couldn't copy right now.";
+      });
+      $("hvc-diag-open").addEventListener("click", () => app.diagnostics.openFolder());
+    }
     $("hvc-voice-mic").addEventListener("change", (e) => save({ voice: { micId: e.target.value } }));
     $("hvc-voice-speaker").addEventListener("change", (e) => save({ voice: { speakerId: e.target.value } }));
     $("hvc-voice-volume").addEventListener("input", (e) => save({ voice: { volume: Number(e.target.value) } }));

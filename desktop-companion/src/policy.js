@@ -76,6 +76,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   voice: Object.freeze({ mode: "open", autoConnect: false, micId: "", speakerId: "", volume: 1 }),
   overlay: Object.freeze({ enabled: false, clickThrough: true, opacity: 0.9, corner: "top-right", size: 300 }),
   app: Object.freeze({ closeToTray: true, launchAtLogin: false, alerts: true, startInTray: false }),
+  // What happens when The Isle starts and stops on this computer.
+  game: Object.freeze({ autoVoice: true, autoOverlay: false }),
 });
 const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
 const MODIFIERS = new Set(["CommandOrControl", "Control", "Ctrl", "Alt", "Shift", "Super"]);
@@ -101,7 +103,7 @@ function sanitizeSettings(input) {
   const d = DEFAULT_SETTINGS;
   const pick = (v, ok, fallback) => (ok(v) ? v : fallback);
   const bool = (v) => typeof v === "boolean";
-  const hk = src.hotkeys || {}, vo = src.voice || {}, ov = src.overlay || {}, ap = src.app || {};
+  const hk = src.hotkeys || {}, vo = src.voice || {}, ov = src.overlay || {}, ap = src.app || {}, gm = src.game || {};
   const hotkeys = {};
   for (const k of Object.keys(d.hotkeys)) hotkeys[k] = hk[k] === "" ? "" : pick(hk[k], validAccelerator, d.hotkeys[k]);
   // Two actions on one key would fight; keep the first and clear the rest.
@@ -124,6 +126,7 @@ function sanitizeSettings(input) {
       size: Number.isFinite(ov.size) ? Math.min(480, Math.max(220, Math.round(ov.size))) : d.overlay.size,
     },
     app: { closeToTray: pick(ap.closeToTray, bool, d.app.closeToTray), launchAtLogin: pick(ap.launchAtLogin, bool, d.app.launchAtLogin), alerts: pick(ap.alerts, bool, d.app.alerts), startInTray: pick(ap.startInTray, bool, d.app.startInTray) },
+    game: { autoVoice: pick(gm.autoVoice, bool, d.game.autoVoice), autoOverlay: pick(gm.autoOverlay, bool, d.game.autoOverlay) },
   };
 }
 
@@ -135,4 +138,22 @@ function overlayBounds(workArea, corner, size, margin = 16) {
   return { x: left, y: top, width: w, height: h };
 }
 
-module.exports = { SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };
+// ---- The Isle on this computer -------------------------------------------------
+// Steam app id of The Isle; steam://rungameid/<id> starts it through Steam.
+const STEAM_APP_ID = 376210;
+const GAME_LAUNCH_URL = `steam://rungameid/${STEAM_APP_ID}`;
+// `tasklist /FO CSV /NH` prints one quoted row per process; the game's executables
+// are named TheIsle*.exe (client and its Win64 shipping build).
+function gameRunning(tasklistCsv) {
+  if (typeof tasklistCsv !== "string") return false;
+  return tasklistCsv.split(/\r?\n/).some((line) => /^"TheIsle[^"]*\.exe"/i.test(line.trim()));
+}
+
+// Diagnostics a player can paste to staff. Device ids and Steam ids are removed.
+function redact(text) {
+  return String(text)
+    .replace(/\b7656119\d{10}\b/g, "[steamid]")
+    .replace(/("?(?:micId|speakerId)"?\s*[:=]\s*")[^"]*"/g, '$1[device]"');
+}
+
+module.exports = { STEAM_APP_ID, GAME_LAUNCH_URL, gameRunning, redact, SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };

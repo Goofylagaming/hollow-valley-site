@@ -6,7 +6,7 @@
   <meta name="description" content="Hollow Valley Companion: server status, proximity voice, minimap, quests and friends in one place.">
   <meta name="robots" content="noindex">
   <title>Companion | Hollow Valley</title>
-  <link rel="stylesheet" href="/assets/companion.css?v=3">
+  <link rel="stylesheet" href="/assets/companion.css?v=4">
 </head>
 <body class="hvc">
   <div class="hvc-bg" aria-hidden="true"></div>
@@ -63,6 +63,7 @@
                 <h2 id="hvc-game-title">Checking…</h2>
                 <p id="hvc-game-detail">Looking for your dinosaur on Hollow Valley.</p>
               </div>
+              <button type="button" class="hvc-primary hvc-play" id="hvc-play" hidden>Play The Isle</button>
               <div class="hvc-chip" id="hvc-overlay-chip"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Overlay: <b id="hvc-overlay-chip-text">off</b></div>
             </article>
 
@@ -279,6 +280,12 @@
           <label class="hvc-check"><input type="checkbox" id="hvc-set-hidden"> Start in the tray (don't open the window)</label>
           <label class="hvc-check"><input type="checkbox" id="hvc-set-alerts"> Desktop alerts (server down or back, events, friends, friend requests)</label>
         </article>
+        <article class="hvc-card app-only">
+          <small>WHEN THE ISLE IS RUNNING</small>
+          <label class="hvc-check"><input type="checkbox" id="hvc-set-game-voice"> Connect proximity voice when the game starts, and leave when it closes</label>
+          <label class="hvc-check"><input type="checkbox" id="hvc-set-game-overlay"> Show the minimap overlay while the game is running</label>
+          <p class="hvc-note" id="hvc-game-note">The app checks every few seconds whether The Isle is open on this PC.</p>
+        </article>
         <article class="hvc-card">
           <small>ACCOUNT</small>
           <p id="hvc-account-line">Not signed in.</p>
@@ -299,6 +306,15 @@
             <button type="button" class="hvc-primary" id="hvc-update-btn">Check now</button>
           </div>
         </article>
+        <article class="hvc-card app-only">
+          <small>HELP</small>
+          <p>Something not working? Copy the diagnostics and paste them into a support ticket or to staff on Discord. Steam ids and device ids are left out.</p>
+          <div class="hvc-row-gap">
+            <button type="button" class="hvc-button" id="hvc-diag-copy">Copy diagnostics</button>
+            <button type="button" class="hvc-button" id="hvc-diag-open">Open log folder</button>
+            <span class="hvc-note" id="hvc-diag-note"></span>
+          </div>
+        </article>
         <p class="hvc-foot" id="hvc-updated"></p>
       </section>
 
@@ -307,6 +323,6 @@
   </div>
 
   <script src="/assets/common.js?v=2026112001"></script>
-  <script src="/assets/companion.js?v=5"></script>
+  <script src="/assets/companion.js?v=6"></script>
 </body>
 </html>
