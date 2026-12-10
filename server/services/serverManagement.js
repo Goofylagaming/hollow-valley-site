@@ -141,6 +141,25 @@ const CONSOLE_ACTIONS = Object.freeze({
         growth: consoleNumber(p.growth, "Growth", 25, 100, { integer: true }),
       };
     } },
+  // EventAI pack 9.3: one boss Rex (double health, max one alive) on an online player or at a saved point.
+  ai_boss: { label: "Spawn boss Rex", cooldownMs: 10_000,
+    params: (p) => {
+      const where = String(p.where || "");
+      if (where === "player") return { where, steamId: consoleSteamId(p.steamId) };
+      if (where === "point") {
+        const anchor = String(p.anchor || "").trim();
+        if (!/^[A-Za-z0-9]{1,20}$/.test(anchor)) reject("Choose a saved spawn point.");
+        return { where, anchor };
+      }
+      return reject("Choose a player or a saved point for the boss Rex.");
+    } },
+  // EventAI pack 9.1: Deinos may spawn on land when no saved water point is near (runtime, resets on restart).
+  deino_land: { label: "Deino land spawns", cooldownMs: 2_000,
+    params: (p) => {
+      const mode = String(p.mode || "");
+      if (mode === "on" || mode === "off" || mode === "status") return { mode };
+      return reject("Choose on, off or status.");
+    } },
   aievent_status: { label: "AI event status", cooldownMs: 2_000, params: () => ({}) },
   aievent_stop: { label: "Stop AI event", cooldownMs: 2_000, params: () => ({}) },
   aievent_killall: { label: "Kill all event AI", confirm: "KILL ALL", cooldownMs: 5_000, params: () => ({}) },

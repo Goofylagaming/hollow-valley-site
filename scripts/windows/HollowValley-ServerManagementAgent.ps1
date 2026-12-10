@@ -884,6 +884,23 @@ try {
             'aievent_status' { return Invoke-EventAi -Admin -Arguments @('eventstatus') -JobId $Job.id }
             'aievent_stop' { return Invoke-EventAi -Admin -Arguments @('eventstop') -JobId $Job.id }
             'aievent_killall' { return Invoke-EventAi -Arguments @('killall') -JobId $Job.id }
+            'ai_boss' {
+                # EventAI pack 9.3: protected SmartQueue verb (owner + session checked by the mod)
+                switch ([string]$p.where) {
+                    'player' { $target = Assert-SteamId $p.steamId }
+                    'point' {
+                        $target = [string]$p.anchor
+                        if ($target -notmatch '^[A-Za-z0-9]{1,20}$') { throw 'Rejected: invalid spawn point name.' }
+                    }
+                    default { throw 'Rejected: unsupported boss target.' }
+                }
+                return Invoke-EventAi -Admin -Arguments @('bossspawn', $target) -JobId $Job.id
+            }
+            'deino_land' {
+                $mode = [string]$p.mode
+                if ($mode -notin @('on', 'off', 'status')) { throw 'Rejected: unsupported Deino land setting.' }
+                return Invoke-EventAi -Arguments @('deinoland', $mode) -JobId $Job.id
+            }
             'staff_teleport' {
                 return Invoke-AdminActions -Steam $p.steamId -Arguments @('teleport_to', (Assert-SteamId $p.targetSteamId)) -JobId $Job.id
             }
