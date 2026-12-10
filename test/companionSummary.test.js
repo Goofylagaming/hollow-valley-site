@@ -38,3 +38,9 @@ test("route is hidden until COMPANION_ENABLED and only reads friends when signed
   assert.equal(me.friends.online.length, 2);
   assert.equal(friendCalls, 1);
 });
+
+test("summary lists active loot drops without coordinates", () => {
+  const loot = { enabled: true, active: [{ id: 7, region: "Hot Springs", coins: 500, coords: { lat: 1, long: 2 } }] };
+  assert.deepEqual(buildSummary({ status: null, events: [], friends: null, loot, signedIn: false }).lootDrops, [{ id: "7", region: "Hot Springs", coins: 500 }]);
+  assert.deepEqual(buildSummary({ status: null, events: [], friends: null, loot: { enabled: false }, signedIn: false }).lootDrops, []);
+});

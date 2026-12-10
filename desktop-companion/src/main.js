@@ -64,7 +64,7 @@ function loadSettings() {
 function saveSettings(patch) {
   const oldMic = settings.voice.micId;
   const merged = { ...settings };
-  for (const key of ["hotkeys", "voice", "overlay", "app"]) if (patch && typeof patch[key] === "object") merged[key] = { ...settings[key], ...patch[key] };
+  for (const key of ["hotkeys", "voice", "overlay", "app", "game", "alerts"]) if (patch && typeof patch[key] === "object") merged[key] = { ...settings[key], ...patch[key] };
   settings = policy.sanitizeSettings(merged);
   try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2)); } catch { /* keep in memory */ }
   applySettings();
@@ -345,7 +345,7 @@ let updateState = { state: "idle", version: null };
 function setUpdate(next) {
   updateState = { ...updateState, ...next };
   send(win, "hv:update", updateState);
-  if (next.state === "ready" && settings.app.alerts && Notification.isSupported()) {
+  if (next.state === "ready" && policy.alertAllowed(settings, "update") && Notification.isSupported()) {
     const n = new Notification({ title: "Hollow Valley Companion update ready", body: `Version ${updateState.version} installs when you restart the app.` });
     n.on("click", showWindow);
     n.show();
@@ -436,7 +436,7 @@ ipcMain.handle("hv:diagnostics:open", (event) => {
 
 // ---- Alerts and tray --------------------------------------------------------
 function notify(alert) {
-  if (!settings.app.alerts || !Notification.isSupported()) return;
+  if (!policy.alertAllowed(settings, alert.kind) || !Notification.isSupported()) return;
   const n = new Notification({ title: alert.title, body: alert.body });
   n.on("click", () => { if (alert.url) shell.openExternal(alert.url); else showWindow(); });
   n.show();

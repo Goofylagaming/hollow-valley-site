@@ -110,3 +110,18 @@ test("diagnostics hide Steam ids and device ids", () => {
   assert.equal(out.includes("abc123"), false);
   assert.match(out, /\[steamid\]/);
 });
+
+test("loot drop alerts fire once per new drop, and each alert kind has its own switch", () => {
+  const notified = new Set();
+  const prev = { server: { known: true, online: true }, events: [], friends: null, lootDrops: [] };
+  const next = { ...prev, lootDrops: [{ id: "4", region: "Hot Springs", coins: 500 }] };
+  const first = p.alerts(prev, next, Date.now(), notified);
+  assert.equal(first.length, 1);
+  assert.equal(first[0].kind, "loot");
+  assert.match(first[0].body, /500 Valley Coin near Hot Springs/);
+  assert.equal(p.alerts(prev, next, Date.now(), notified).length, 0);
+  const s = p.sanitizeSettings({ alerts: { loot: false } });
+  assert.equal(p.alertAllowed(s, "loot"), false);
+  assert.equal(p.alertAllowed(s, "event"), true);
+  assert.equal(p.alertAllowed(p.sanitizeSettings({ app: { alerts: false } }), "server"), false);
+});

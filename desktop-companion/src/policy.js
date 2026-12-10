@@ -59,6 +59,14 @@ function alerts(prev, next, now = Date.now(), notified = new Set()) {
     if (arrived.length) out.push({ kind: "friends", title: arrived.length === 1 ? `${arrived[0]} is online` : `${arrived.length} friends came online`, body: arrived.slice(0, 5).join(", ") });
     if (next.friends.incomingRequests > prev.friends.incomingRequests) out.push({ kind: "friends", title: "New friend request", body: "Open Friends to answer it." });
   }
+  if (prev && Array.isArray(next.lootDrops)) {
+    const before = new Set((prev.lootDrops || []).map((d) => d.id));
+    for (const d of next.lootDrops) {
+      if (before.has(d.id) || notified.has("loot:" + d.id)) continue;
+      notified.add("loot:" + d.id);
+      out.push({ kind: "loot", title: "Loot drop on the map", body: `${d.coins ? d.coins.toLocaleString("en-AU") + " Valley Coin" : "Valley Coin"}${d.region ? " near " + d.region : ""}. First to reach it wins.` });
+    }
+  }
   return out;
 }
 
@@ -78,6 +86,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   app: Object.freeze({ closeToTray: true, launchAtLogin: false, alerts: true, startInTray: false }),
   // What happens when The Isle starts and stops on this computer.
   game: Object.freeze({ autoVoice: true, autoOverlay: false }),
+  // Which desktop alerts to show (app.alerts switches them all off).
+  alerts: Object.freeze({ server: true, events: true, friends: true, loot: true, updates: true }),
 });
 const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
 const MODIFIERS = new Set(["CommandOrControl", "Control", "Ctrl", "Alt", "Shift", "Super"]);
@@ -103,7 +113,7 @@ function sanitizeSettings(input) {
   const d = DEFAULT_SETTINGS;
   const pick = (v, ok, fallback) => (ok(v) ? v : fallback);
   const bool = (v) => typeof v === "boolean";
-  const hk = src.hotkeys || {}, vo = src.voice || {}, ov = src.overlay || {}, ap = src.app || {}, gm = src.game || {};
+  const hk = src.hotkeys || {}, vo = src.voice || {}, ov = src.overlay || {}, ap = src.app || {}, gm = src.game || {}, al = src.alerts || {};
   const hotkeys = {};
   for (const k of Object.keys(d.hotkeys)) hotkeys[k] = hk[k] === "" ? "" : pick(hk[k], validAccelerator, d.hotkeys[k]);
   // Two actions on one key would fight; keep the first and clear the rest.
@@ -127,6 +137,7 @@ function sanitizeSettings(input) {
     },
     app: { closeToTray: pick(ap.closeToTray, bool, d.app.closeToTray), launchAtLogin: pick(ap.launchAtLogin, bool, d.app.launchAtLogin), alerts: pick(ap.alerts, bool, d.app.alerts), startInTray: pick(ap.startInTray, bool, d.app.startInTray) },
     game: { autoVoice: pick(gm.autoVoice, bool, d.game.autoVoice), autoOverlay: pick(gm.autoOverlay, bool, d.game.autoOverlay) },
+    alerts: Object.fromEntries(Object.keys(d.alerts).map((k) => [k, pick(al[k], bool, d.alerts[k])])),
   };
 }
 
@@ -136,6 +147,13 @@ function overlayBounds(workArea, corner, size, margin = 16) {
   const left = corner.endsWith("left") ? workArea.x + margin : workArea.x + workArea.width - w - margin;
   const top = corner.startsWith("top") ? workArea.y + margin : workArea.y + workArea.height - h - margin;
   return { x: left, y: top, width: w, height: h };
+}
+
+// Map an alert's kind to its switch (event alerts use "events").
+function alertAllowed(settings, kind) {
+  if (!settings?.app?.alerts) return false;
+  const key = kind === "event" ? "events" : kind === "update" ? "updates" : kind;
+  return settings.alerts?.[key] !== false;
 }
 
 // ---- The Isle on this computer -------------------------------------------------
@@ -156,4 +174,4 @@ function redact(text) {
     .replace(/("?(?:micId|speakerId)"?\s*[:=]\s*")[^"]*"/g, '$1[device]"');
 }
 
-module.exports = { STEAM_APP_ID, GAME_LAUNCH_URL, gameRunning, redact, SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };
+module.exports = { alertAllowed, STEAM_APP_ID, GAME_LAUNCH_URL, gameRunning, redact, SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };
