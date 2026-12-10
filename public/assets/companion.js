@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const app = window.hvCompanion && window.hvCompanion.app === true && window.hvCompanion.role === "main" ? window.hvCompanion : null;
   const api = (path) => window.HDS.api(path, { cache: "no-store" });
-  const SECTIONS = ["dashboard", "news", "quests", "friends", "voice", "overlay", "hotkeys", "supporter", "settings"];
+  const SECTIONS = ["dashboard", "dinos", "events", "news", "quests", "friends", "voice", "overlay", "hotkeys", "supporter", "settings"];
   const tz = { timeZone: "Australia/Brisbane" };
   let me = null, settings = null, hotkeyErrors = {}, voice = { state: "off" }, overlayOpen = false, overlayData = null;
 
@@ -36,6 +36,8 @@
     if (name === "news") loadNews();
     if (name === "quests") loadQuests();
     if (name === "friends") loadFriends();
+    if (name === "dinos") loadDinos();
+    if (name === "events") loadEvents();
   }
   window.addEventListener("hashchange", showSection);
 
@@ -220,7 +222,16 @@
     $("hvc-set-tray").checked = settings.app.closeToTray;
     $("hvc-set-login").checked = settings.app.launchAtLogin;
     $("hvc-set-alerts").checked = settings.app.alerts;
+    $("hvc-alert-kinds").dataset.off = settings.app.alerts ? "0" : "1";
+    for (const box of document.querySelectorAll("[data-alert]")) {
+      box.checked = settings.alerts ? settings.alerts[box.dataset.alert] !== false : true;
+      box.disabled = !settings.app.alerts;
+    }
     $("hvc-set-hidden").checked = settings.app.startInTray;
+    if (settings.game) {
+      $("hvc-set-game-voice").checked = settings.game.autoVoice;
+      $("hvc-set-game-overlay").checked = settings.game.autoOverlay;
+    }
     $("hvc-voice-volume").value = settings.voice.volume;
     renderDevices();
     for (const row of document.querySelectorAll(".hvc-key-row")) {
@@ -275,6 +286,34 @@
     $("hvc-set-login").addEventListener("change", (e) => save({ app: { launchAtLogin: e.target.checked } }));
     $("hvc-set-alerts").addEventListener("change", (e) => save({ app: { alerts: e.target.checked } }));
     $("hvc-set-hidden").addEventListener("change", (e) => save({ app: { startInTray: e.target.checked } }));
+    for (const box of document.querySelectorAll("[data-alert]")) box.addEventListener("change", (e) => save({ alerts: { [box.dataset.alert]: e.target.checked } }));
+    $("hvc-set-game-voice").addEventListener("change", (e) => save({ game: { autoVoice: e.target.checked } }));
+    $("hvc-set-game-overlay").addEventListener("change", (e) => save({ game: { autoOverlay: e.target.checked } }));
+    // Play button and "The Isle is running" (the app looks for the game every 10 s).
+    if (app.game) {
+      const play = $("hvc-play");
+      const renderGame = (g) => {
+        if (!g || !g.supported) { play.hidden = true; return; }
+        play.hidden = false;
+        play.disabled = g.running;
+        play.textContent = g.running ? "The Isle is running" : "Play The Isle";
+      };
+      app.game.onState(renderGame);
+      app.game.get().then(renderGame).catch(() => {});
+      play.addEventListener("click", () => {
+        play.disabled = true;
+        play.textContent = "Starting through Steam…";
+        app.game.launch();
+        setTimeout(() => app.game.get().then(renderGame).catch(() => {}), 20000);
+      });
+    }
+    if (app.diagnostics) {
+      $("hvc-diag-copy").addEventListener("click", async () => {
+        const ok = await app.diagnostics.copy().catch(() => false);
+        $("hvc-diag-note").textContent = ok ? "Copied. Paste it into your message to staff." : "Couldn't copy right now.";
+      });
+      $("hvc-diag-open").addEventListener("click", () => app.diagnostics.openFolder());
+    }
     $("hvc-voice-mic").addEventListener("change", (e) => save({ voice: { micId: e.target.value } }));
     $("hvc-voice-speaker").addEventListener("change", (e) => save({ voice: { speakerId: e.target.value } }));
     $("hvc-voice-volume").addEventListener("input", (e) => save({ voice: { volume: Number(e.target.value) } }));
@@ -496,6 +535,141 @@
     } catch (err) { friendAlert(err.message || "Search failed.", "error"); }
   });
 
+  // ---- Valley Coin and daily bonus (dashboard) ---------------------------------
+  async function loadCoins() {
+    const card = $("hvc-coins"), btn = $("hvc-bonus-btn");
+    if (!me?.user?.steam_id) { card.hidden = true; return; }
+    card.hidden = false;
+    try {
+      const w = await api("/api/wallet");
+      $("hvc-coin-balance").textContent = Number(w?.balance || 0).toLocaleString("en-AU");
+    } catch { $("hvc-coin-balance").textContent = "–"; }
+    try {
+      const b = await api("/api/daily-bonus");
+      btn.disabled = Boolean(b.claimed);
+      btn.textContent = b.claimed ? "Claimed today" : "Roll daily bonus";
+      $("hvc-bonus-note").textContent = b.claimed ? "Come back tomorrow." : "Free Valley Coin once a day.";
+    } catch { btn.disabled = true; btn.textContent = "Daily bonus"; $("hvc-bonus-note").textContent = "Unavailable right now."; }
+  }
+  $("hvc-bonus-btn").addEventListener("click", async () => {
+    const btn = $("hvc-bonus-btn");
+    btn.disabled = true;
+    btn.textContent = "Rolling…";
+    try {
+      const r = await window.HDS.api("/api/daily-bonus/claim", { method: "POST" });
+      btn.textContent = `+${Number(r.amount || 0).toLocaleString("en-AU")} Valley Coin`;
+      if (r.wallet && Number.isFinite(Number(r.wallet.balance))) $("hvc-coin-balance").textContent = Number(r.wallet.balance).toLocaleString("en-AU");
+      $("hvc-bonus-note").textContent = "Come back tomorrow.";
+    } catch (err) {
+      $("hvc-bonus-note").textContent = err.message || "Couldn't claim right now.";
+      setTimeout(loadCoins, 3000);
+    }
+  });
+
+  // ---- My Dinosaur: Dino Care (#32) and stored dinosaurs ----------------------
+  const CARE_BLURB = { heal: "Restore your dinosaur to full health.", unstuck: "Lift your dinosaur out of terrain to the nearest clear spot." };
+  let care = null, carePick = null, careBusy = false;
+  const mins = (sec) => { const m = Math.ceil((Number(sec) || 0) / 60); return m <= 1 ? "under a minute" : m + " minutes"; };
+  function careWhy(s) {
+    if (s.reason === "cooldown") return `On cooldown for ${mins(s.cooldown?.remainingSeconds)}.`;
+    if (s.reason === "recent_combat") return `Recent fight: wait ${mins(care.combatLock?.remainingSeconds)}.`;
+    if (s.reason === "insufficient_funds") return "Not enough Valley Coin.";
+    if (s.reason === "in_flight") return "Your last request is still being processed.";
+    return "Not available right now.";
+  }
+  function renderCare(message) {
+    const box = $("hvc-care-buttons");
+    box.replaceChildren();
+    $("hvc-care-confirm").hidden = true;
+    if (!care) return;
+    $("hvc-care-status").textContent = message || (careBusy ? "Sending to the game server…" : `Balance: ${Number(care.balance || 0).toLocaleString("en-AU")} Valley Coin. Charged only if it works.`);
+    for (const [key, s] of Object.entries(care.services || {})) {
+      const b = el("button", "hvc-button", `${s.label} · ${Number(s.cost || 0).toLocaleString("en-AU")} VC`);
+      b.type = "button";
+      b.disabled = careBusy || !s.eligible;
+      b.title = s.eligible ? CARE_BLURB[key] || "" : careWhy(s);
+      b.addEventListener("click", () => {
+        carePick = key;
+        $("hvc-care-question").textContent = `${CARE_BLURB[key] || s.label} This costs ${Number(s.cost || 0).toLocaleString("en-AU")} Valley Coin, refunded if it doesn't work.`;
+        $("hvc-care-confirm").hidden = false;
+      });
+      const wrap = el("div");
+      wrap.append(b, el("p", "hvc-note", s.eligible ? CARE_BLURB[key] || "" : careWhy(s)));
+      box.append(wrap);
+    }
+  }
+  $("hvc-care-yes").addEventListener("click", async () => {
+    if (!carePick || careBusy) return;
+    careBusy = true; renderCare();
+    try {
+      const r = await window.HDS.api("/api/dino-care", { method: "POST", body: JSON.stringify({ service: carePick, confirm: true }) });
+      careBusy = false; care = r.state || care; renderCare(r.request?.message || "Done.");
+      loadCoins();
+    } catch (err) {
+      careBusy = false;
+      await loadCare();
+      $("hvc-care-status").textContent = err.message || "Dino Care failed.";
+    }
+  });
+  $("hvc-care-no").addEventListener("click", () => { $("hvc-care-confirm").hidden = true; carePick = null; });
+  async function loadCare() {
+    if (!me?.user?.steam_id) { care = null; $("hvc-care-status").textContent = "Sign in with Steam to use Dino Care."; $("hvc-care-buttons").replaceChildren(); return; }
+    try {
+      care = await api("/api/dino-care");
+      if (!care.enabled) { $("hvc-care-status").textContent = "Dino Care is switched off on the server right now."; care = null; $("hvc-care-buttons").replaceChildren(); return; }
+      renderCare();
+    } catch { care = null; $("hvc-care-status").textContent = "Dino Care couldn't be loaded right now."; }
+  }
+  async function loadStored() {
+    const list = $("hvc-stored-list");
+    if (!me?.user?.steam_id) { list.replaceChildren(el("p", "hvc-empty", "Sign in with Steam to see your stored dinosaurs.")); return; }
+    try {
+      const dinos = await api("/api/mydinos");
+      const rows = (Array.isArray(dinos) ? dinos : []).slice(0, 30).map((d) => {
+        const card = el("article", "hvc-item");
+        const head = el("header");
+        head.append(el("h3", "", `${d.species || "Dinosaur"}${d.isPrime ? " · Prime" : ""}`), el("span", "tag", d.gender || ""));
+        const growth = Number.isFinite(Number(d.growth)) ? `${growthPct(d.growth)}% grown` : "";
+        const stored = d.capturedAt ? `stored ${new Date(d.capturedAt).toLocaleDateString("en-AU", { ...tz, day: "numeric", month: "short" })}` : "";
+        card.append(head, el("p", "", [growth, stored, d.slot ? `slot ${d.slot}` : ""].filter(Boolean).join(" · ")));
+        return card;
+      });
+      list.replaceChildren(...(rows.length ? rows : [el("p", "hvc-empty", "No stored dinosaurs. Store one in game and it shows here.")]));
+    } catch { list.replaceChildren(el("p", "hvc-empty", "Stored dinosaurs couldn't be loaded right now.")); }
+  }
+  function loadDinos() { loadCare(); loadStored(); }
+
+  // ---- Events (Discord scheduled events) --------------------------------------
+  async function loadEvents() {
+    const list = $("hvc-events-list");
+    try {
+      const data = await api("/api/events");
+      const now = Date.now();
+      const events = (Array.isArray(data.events) ? data.events : [])
+        .filter((e) => e && e.title && !["completed", "cancelled"].includes(e.status))
+        .map((e) => ({ ...e, at: Date.parse(e.startTime), end: e.endTime ? Date.parse(e.endTime) : null }))
+        .filter((e) => Number.isFinite(e.at) && (!e.end || e.end >= now) && e.at <= now + 14 * 86400000)
+        .sort((a, b) => a.at - b.at)
+        .slice(0, 20);
+      list.replaceChildren(...events.map((e) => {
+        const card = el("article", "hvc-item");
+        const head = el("header");
+        const live = e.at <= now;
+        const when = live ? "Live now" : new Date(e.at).toLocaleString("en-AU", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+        head.append(el("h3", "", e.title), el("time", live ? "tag done" : "", when));
+        card.append(head);
+        if (e.description) card.append(el("p", "", String(e.description).slice(0, 280)));
+        if (typeof e.url === "string" && /^https:\/\//.test(e.url)) {
+          const a = el("a", "hvc-button hvc-ext", "Interested? Open on Discord ↗");
+          a.href = e.url; a.target = "_blank"; a.rel = "noopener";
+          card.append(a);
+        }
+        return card;
+      }));
+      if (!events.length) list.replaceChildren(el("p", "hvc-empty", "No events scheduled in the next two weeks."));
+    } catch { list.replaceChildren(el("p", "hvc-empty", "Events couldn't be loaded right now.")); }
+  }
+
   // ---- Start ------------------------------------------------------------------
   // Positions come from a feed of about one sample a second, so the minimap polls
   // every 2 s while the dashboard is showing; everything else every 30 s.
@@ -510,7 +684,8 @@
     renderVoice();
     renderOverlay();
     await loadProfile();
-    await Promise.allSettled([loadSummary(), loadGame(), loadQuests(), loadFriends()]);
+    await Promise.allSettled([loadSummary(), loadGame(), loadQuests(), loadFriends(), loadCoins()]);
+    if (!$("section-dinos").hidden) loadDinos();
     setInterval(gameTick, 2000);
     setInterval(() => { if (!document.hidden) loadSummary(); }, 30000);
     setInterval(() => { if (!document.hidden) loadQuests(); }, 60000);

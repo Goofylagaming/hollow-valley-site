@@ -35,7 +35,13 @@ function friendsPart(state) {
   };
 }
 
-function buildSummary({ status, events, friends, signedIn, now = Date.now() }) {
+// Active loot drops (#51): id, region and coins only, for a desktop alert.
+function lootPart(loot) {
+  if (!loot || loot.enabled === false || !Array.isArray(loot.active)) return [];
+  return loot.active.slice(0, 10).map((d) => ({ id: String(d.id), region: d.region ? String(d.region).slice(0, 60) : null, coins: Number.isSafeInteger(d.coins) ? d.coins : null }));
+}
+
+function buildSummary({ status, events, friends, loot, signedIn, now = Date.now() }) {
   return {
     version: 1,
     generatedAt: new Date(now).toISOString(),
@@ -43,6 +49,7 @@ function buildSummary({ status, events, friends, signedIn, now = Date.now() }) {
     server: serverPart(status),
     events: eventsPart(events, now),
     friends: signedIn ? friendsPart(friends) : null,
+    lootDrops: lootPart(loot),
   };
 }
 

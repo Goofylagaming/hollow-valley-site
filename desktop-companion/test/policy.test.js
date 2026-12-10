@@ -90,3 +90,38 @@ test("voice device ids and volume are kept within safe limits", () => {
   assert.equal(s.voice.volume, 1);
   assert.equal(p.sanitizeSettings({ app: { startInTray: true } }).app.startInTray, true);
 });
+
+test("The Isle is found in the Windows process list", () => {
+  const csv = '"System Idle Process","0","Services","0","8 K"\r\n"TheIsleClient-Win64-Shipping.exe","4120","Console","1","3,100,000 K"\r\n';
+  assert.equal(p.gameRunning(csv), true);
+  assert.equal(p.gameRunning('"steam.exe","1","Console","1","90 K"\r\n"NotTheIsle.exe","2","Console","1","1 K"'), false);
+  assert.equal(p.gameRunning(null), false);
+  assert.equal(p.GAME_LAUNCH_URL, "steam://rungameid/376210");
+});
+
+test("game settings default on for voice and off for the overlay", () => {
+  assert.deepEqual(p.sanitizeSettings(null).game, { autoVoice: true, autoOverlay: false });
+  assert.deepEqual(p.sanitizeSettings({ game: { autoVoice: false, autoOverlay: "yes" } }).game, { autoVoice: false, autoOverlay: false });
+});
+
+test("diagnostics hide Steam ids and device ids", () => {
+  const out = p.redact('user 76561198012345678 {"micId": "abc123", "speakerId": "def"}');
+  assert.equal(out.includes("76561198012345678"), false);
+  assert.equal(out.includes("abc123"), false);
+  assert.match(out, /\[steamid\]/);
+});
+
+test("loot drop alerts fire once per new drop, and each alert kind has its own switch", () => {
+  const notified = new Set();
+  const prev = { server: { known: true, online: true }, events: [], friends: null, lootDrops: [] };
+  const next = { ...prev, lootDrops: [{ id: "4", region: "Hot Springs", coins: 500 }] };
+  const first = p.alerts(prev, next, Date.now(), notified);
+  assert.equal(first.length, 1);
+  assert.equal(first[0].kind, "loot");
+  assert.match(first[0].body, /500 Valley Coin near Hot Springs/);
+  assert.equal(p.alerts(prev, next, Date.now(), notified).length, 0);
+  const s = p.sanitizeSettings({ alerts: { loot: false } });
+  assert.equal(p.alertAllowed(s, "loot"), false);
+  assert.equal(p.alertAllowed(s, "event"), true);
+  assert.equal(p.alertAllowed(p.sanitizeSettings({ app: { alerts: false } }), "server"), false);
+});
