@@ -141,7 +141,9 @@
   }
   buildNav();
   // Ask who is signed in; for staff, drop pages they can't use and rebuild.
-  fetch("/api/console/me", { credentials: "same-origin", cache: "no-store" })
+  // The first status refresh waits for this, so staff never hit the owner-only
+  // route (which answers 404) before their role is known.
+  const whoReady = fetch("/api/console/me", { credentials: "same-origin", cache: "no-store" })
     .then((r) => (r.ok ? r.json() : null))
     .then((who) => {
       if (!who || who.owner) return;
@@ -483,15 +485,19 @@
   const setDot = (id, state) => { const d = $(id); if (d) d.className = "dot" + (state ? " " + state : ""); };
 
   let loading = false;
+  let mgmtSignedOut = false;
   async function refresh(manual) {
     if (loading) return;
     loading = true;
     $("refresh-btn").classList.add("spin");
+    await whoReady;
     const [l, m] = await Promise.allSettled([getJson("/api/admin-operations/live-players"), getJson(me.owner ? "/api/admin/server-management" : "/api/console/overview")]);
     loading = false;
     $("refresh-btn").classList.remove("spin");
     live = l.status === "fulfilled" ? l.value : null;
     mgmt = m.status === "fulfilled" ? m.value : null;
+    // Owner-only routes answer 404 to anyone else, including an expired owner sign-in.
+    mgmtSignedOut = m.status === "rejected" && / 40[134]$/.test(String(m.reason?.message || ""));
     livePlayers = Array.isArray(live?.players) ? live.players : [];
     render();
     if (manual) toast("Refreshed.");
@@ -504,6 +510,7 @@
   }
 
   function blockedReason() {
+    if (!mgmt && mgmtSignedOut) return me.owner ? "Your owner sign-in has expired or this is not the owner Steam account. Sign in again to use these controls." : "Your staff role can't see server status.";
     if (!mgmt) return "Console status is unavailable. Press refresh.";
     if (!mgmt.featureEnabled) return "Server management is switched off on the website (HV_MANAGEMENT_ENABLED).";
     if (!mgmt.connected) return "The VPS agent is offline, so actions can't be sent. Check the \"Hollow Valley Server Management Agent - Production\" task on the VPS.";
