@@ -2,6 +2,7 @@
 const express=require("express");
 const {requireAuth,requireAdmin}=require("../middleware/requireAuth");
 const activity=require("../services/communityActivity");
+const communityDiscord=require("../services/communityDiscord");
 const router=express.Router();
 function sameOriginJson(req,res,next){
   let expected;
@@ -37,7 +38,12 @@ router.get("/event-results",(_req,res)=>{
 });
 router.post("/admin/event-results",requireAdmin,sameOriginJson,(req,res)=>{
   res.set("Cache-Control","private, no-store");
-  try{return res.status(201).json({result:activity.publishResult(req.user,req.body)});}
+  try{
+    const result=activity.publishResult(req.user,req.body);
+    // Event results moved to Discord: HerbyBot posts them in #event-results.
+    communityDiscord.postEventResult(result,String(req.user?.steam_id||""));
+    return res.status(201).json({result});
+  }
   catch(e){return errorResult(res,e);}
 });
 module.exports=router;

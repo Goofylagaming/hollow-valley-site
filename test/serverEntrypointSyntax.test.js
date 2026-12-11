@@ -20,7 +20,14 @@ test("website preserves public routes and declares PAGE_ROUTES only once", () =>
   const declarations = [...source.matchAll(/\bconst\s+PAGE_ROUTES\s*=\s*(\[[^\]]*\]);/g)];
   assert.equal(declarations.length, 1, "PAGE_ROUTES must be declared exactly once");
   const paths = JSON.parse(declarations[0][1]);
-  for (const page of ["livemap", "wallet", "marketplace", "events", "reports", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status"]) {
+  for (const page of ["livemap", "wallet", "marketplace", "events", "reports", "help", "rules", "packs", "support", "status"]) {
     assert.ok(paths.includes(page), `Missing public route: ${page}`);
   }
+  // Moved to Discord (Dec 2026): served by the redirect loop, not PAGE_ROUTES.
+  const moved = require("../server/services/communityDiscord").MOVED_PAGES;
+  for (const page of ["updates", "community", "recruitment", "activity"]) {
+    assert.ok(Object.hasOwn(moved, page), `Moved page has no Discord redirect: ${page}`);
+    assert.ok(!paths.includes(page), `Moved page still in PAGE_ROUTES: ${page}`);
+  }
+  assert.match(source, /communityDiscord\.MOVED_PAGES/);
 });

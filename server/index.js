@@ -48,6 +48,7 @@ const siteUpdatesRouter = require("./routes/siteUpdates");
 const supportTicketsRouter = require("./routes/supportTickets");
 const groupRecruitmentRouter = require("./routes/groupRecruitment");
 const communityActivityRouter = require("./routes/communityActivity");
+const communityDiscord = require("./services/communityDiscord");
 const groupsRouter = require("./routes/groups");
 const mapdataRouter = require("./routes/mapdata");
 const supporterInternalRouter = require("./routes/supporterInternal");
@@ -429,7 +430,25 @@ function createApp() {
   app.use("/api/dinostorage", legacyDirectGameApiRetired);
   app.all(["/api/park", "/api/playerdata", "/api/redeem", "/api/parked", "/api/admin"], legacyDirectGameApiRetired);
 
-  const PAGE_ROUTES = ["inventory", "world", "live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch", "death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery", "bounties", "auctions"];
+  // Community sections moved to Discord (Dec 2026). /discord/<name> sends
+  // players to the channel; the old pages follow it. COMMUNITY_ON_DISCORD=0
+  // restores the old pages.
+  app.get("/discord/:name", (req, res, next) => {
+    const url = communityDiscord.linkFor(String(req.params.name));
+    if (!url) return next();
+    res.set("Cache-Control", "no-store");
+    return res.redirect(302, url);
+  });
+  for (const [page, target] of Object.entries(communityDiscord.MOVED_PAGES)) {
+    app.get([`/${page}`, `/${page}.html`], (req, res) => {
+      if (!communityDiscord.enabled()) {
+        return res.sendFile(path.join(__dirname, "..", "public", `${page}.html`));
+      }
+      res.set("Cache-Control", "no-store");
+      return res.redirect(302, `/discord/${target}`);
+    });
+  }
+  const PAGE_ROUTES = ["inventory", "world", "live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "support", "status", "reports", "merch", "death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery", "bounties", "auctions"];
   // Player companion page (#30): hidden until COMPANION_ENABLED=1.
   app.get("/companion", (req, res, next) => {
     if (process.env.COMPANION_ENABLED !== "1") return next();

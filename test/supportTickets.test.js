@@ -180,7 +180,7 @@ test("Support Hub pages, admin guard, navigation and data hooks are present and 
   const app=read("server/index.js");
   const nav=read("public/partials/nav.html");
   assert.match(app,/app\.use\("\/api\/support-tickets", supportTicketsRouter\)/);
-  assert.match(app,/"updates", "support"/);
+  assert.match(app,/"packs", "support"/);
   assert.match(app,/adminsupport: "adminsupport\.html"/);
   assert.match(nav,/href="\/support"/);
   assert.match(nav,/href="\/adminsupport"/);
