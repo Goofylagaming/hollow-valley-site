@@ -27,16 +27,49 @@ function stateNote(life, storageAvailable) {
   return "Storage evidence unavailable — this life has not been classified as dead";
 }
 
-function lifeDate(value) {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleString() : "—";
-}
-
 function growthPercent(value) {
   const growth = Number(value);
   if (!Number.isFinite(growth)) return 0;
   return Math.max(0, Math.min(100, Math.round(growth <= 1 ? growth * 100 : growth)));
+}
+
+function shortDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+function infoDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  return date.toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+
+function lifeDuration(start, end) {
+  return formatDuration(Date.parse(end || "") - Date.parse(start || ""));
+}
+
+function formatDuration(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return "—";
+  const minutes = Math.round(ms / 60000);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} h ${minutes % 60} min`;
+  return `${Math.floor(hours / 24)} days ${hours % 24} h`;
+}
+
+function primeText(life) {
+  if (!life?.isPrime) return "No";
+  const seconds = Number(life.primeSeconds) || 0;
+  if (seconds < 60) return "Yes";
+  return `Yes, ${formatDuration(seconds * 1000)}`;
+}
+
+function endReasonText(reason) {
+  const text = String(reason || "").replace(/[-_]+/g, " ").trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "—";
 }
 
 function countStates(history, storageAvailable) {
@@ -68,22 +101,36 @@ function renderHistory(state) {
   }
 
   const rows = history.slice(0, 30).map((life) => {
+    const state = normalizedState(life, storageAvailable);
     const label = stateLabel(life, storageAvailable);
-    const ended = life?.endedAt ? `Ended ${lifeDate(life.endedAt)}` : `Seen ${lifeDate(life.lastSeenAt)}`;
-    const inferred = life?.stateConfidence === "inferred" ? " · inferred" : "";
+    const inferred = life?.stateConfidence === "inferred" ? " (inferred)" : "";
+    const whenShort = shortDate(life?.endedAt || life?.lastSeenAt || life?.startedAt);
+    const facts = [
+      ["Status", `${label}${inferred}`],
+      ["Started", infoDate(life?.startedAt)],
+      [life?.endedAt ? "Ended" : "Last seen", infoDate(life?.endedAt || life?.lastSeenAt)],
+      ["Lived for", lifeDuration(life?.startedAt, life?.endedAt || life?.lastSeenAt)],
+      ["Growth", `${growthPercent(life?.growth)}%`],
+      ["Prime", primeText(life)],
+    ];
+    if (life?.endReason) facts.push(["End reason", endReasonText(life.endReason)]);
+    if (life?.parkedSlot) facts.push(["Storage slot", String(life.parkedSlot)]);
     return `
-      <div class="prime-zone-row">
-        <div>
-          <span class="prime-zone-type">${escapeHtml(label)}</span>
-          <strong>${escapeHtml(life?.species || "Unknown")} · ${growthPercent(life?.growth)}%</strong>
-          <small>${escapeHtml(ended)}</small>
+      <details class="dh-life" data-state="${state}">
+        <summary>
+          <span class="dh-life-state">${escapeHtml(label)}</span>
+          <strong class="dh-life-species">${escapeHtml(life?.species || "Unknown")}</strong>
+          <span class="dh-life-growth">${growthPercent(life?.growth)}%</span>
+          <span class="dh-life-when">${escapeHtml(whenShort)}</span>
+          <span class="dh-life-chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="dh-life-info">
+          <dl>${facts.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}</dl>
+          <p>${escapeHtml(stateNote(life, storageAvailable))}</p>
         </div>
-        <div class="prime-zone-meta">
-          <b>${escapeHtml(label)}</b>
-          <span>${escapeHtml(stateNote(life, storageAvailable))}${escapeHtml(inferred)}</span>
-        </div>
-      </div>`;
+      </details>`;
   }).join("");
+  const shown = Math.min(history.length, 30);
 
   const evidenceNote = storageAvailable
     ? "DinoStorage evidence loaded for this view."
@@ -106,16 +153,29 @@ function renderHistory(state) {
       <div><small>UNKNOWN</small><b>${counts.unknown}</b><span>Awaiting reliable storage evidence</span></div>
     </div>
 
-    <div class="list-heading prime-history-heading">
-      <span>RECENT DINO LIVES</span>
-      <small>Newest first</small>
-    </div>
-    <div class="prime-zone-history">${rows}</div>
+    <details class="dh-lives" id="dh-lives">
+      <summary>
+        <span class="dh-lives-title">RECENT DINO LIVES</span>
+        <small>${shown} newest first</small>
+        <span class="dh-lives-toggle" aria-hidden="true"></span>
+      </summary>
+      <div class="dh-lives-list">${rows}</div>
+    </details>
 
     <div class="prime-tracker-note">
       <strong>DINO HISTORY CLASSIFICATION</strong>
       <span>${escapeHtml(evidenceNote)} Parked is confirmed from DinoStorage. Entombed remains an inference when a near-100% life resets into the same species.</span>
     </div>`;
+}
+
+function wireAccordion(card) {
+  card.addEventListener("toggle", (event) => {
+    const opened = event.target;
+    if (!opened.classList?.contains("dh-life") || !opened.open) return;
+    card.querySelectorAll("details.dh-life[open]").forEach((other) => {
+      if (other !== opened) other.open = false;
+    });
+  }, true);
 }
 
 async function init() {
@@ -142,6 +202,7 @@ async function init() {
 
   try {
     renderHistory(await api("/api/mydinos/prime-tracker"));
+    wireAccordion(document.getElementById("dinohistory-card"));
   } catch (error) {
     document.getElementById("dinohistory-card").innerHTML = `
       <div class="prime-tracker-heading">
