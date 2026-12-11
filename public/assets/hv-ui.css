@@ -495,3 +495,8 @@ main p .small-button { margin-left: 6px; vertical-align: middle; }
 @media (max-width: 600px) {
   main .filter-row { flex-wrap: wrap; overflow-x: visible; }
 }
+
+/* Readable small text on dark panels (WCAG AA 4.5:1). */
+main .summary-tile > span { color: #a8977f; }
+.empty-roster span { color: #a89a8e; }
+.map-credit { color: #9c8a7a; }
