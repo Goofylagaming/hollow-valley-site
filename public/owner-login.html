@@ -17,6 +17,11 @@
     .owner-login-card p{line-height:1.5}
     #owner-message{min-height:24px;color:#e8c657}
     .owner-login-note{font-size:13px;color:#bdb3a7}
+    .owner-two-factor{display:grid;gap:12px;border:1px solid #4d3c2f;border-radius:12px;padding:14px}
+    .owner-two-factor legend{padding:0 6px;color:#e7ddcb;font-size:14px}
+    .owner-2fa-secret{display:block;word-break:break-all;font-size:15px;letter-spacing:.08em;background:#151311;border-radius:8px;padding:10px;color:#e8c657}
+    #owner-2fa-remove-field span{display:flex;gap:8px;align-items:center}
+    #owner-2fa-remove-field input{width:auto;min-height:0}
   </style>
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=4">
@@ -36,6 +41,7 @@
           <form id="owner-login-form">
             <label>Email <input type="email" name="email" autocomplete="username" inputmode="email" required maxlength="254"></label>
             <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+            <label id="owner-code-field" hidden>Authenticator code <input type="text" name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7"></label>
             <button class="primary-button" type="submit">Sign in to admin</button>
           </form>
           <p class="owner-login-note">This sign-in is for the server owner only.</p>
@@ -47,6 +53,17 @@
             <label>Email <input type="email" name="email" autocomplete="email" inputmode="email" required maxlength="254"></label>
             <label>Password (at least 16 characters) <input type="password" name="password" autocomplete="new-password" required minlength="16" maxlength="256"></label>
             <label>Confirm password <input type="password" name="confirm" autocomplete="new-password" required minlength="16" maxlength="256"></label>
+            <fieldset class="owner-two-factor">
+              <legend>Authenticator app (recommended)</legend>
+              <p class="owner-login-note" id="owner-2fa-state">Adds a 6-digit code from an app like Google Authenticator or Authy to every owner email sign-in.</p>
+              <button class="secondary-button" type="button" id="owner-2fa-start">Add an authenticator app</button>
+              <div id="owner-2fa-new" hidden>
+                <p class="owner-login-note">On your phone, <a id="owner-2fa-link" href="#">tap here to open your authenticator</a>, or add this key by hand:</p>
+                <code id="owner-2fa-secret" class="owner-2fa-secret"></code>
+                <label>Code from the app <input type="text" name="totpCode" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7"></label>
+              </div>
+              <label id="owner-2fa-remove-field" hidden><span><input type="checkbox" name="removeTwoFactor"> Remove the authenticator app</span></label>
+            </fieldset>
             <button class="primary-button" type="submit">Save owner sign-in</button>
           </form>
         </div>
@@ -61,6 +78,6 @@
     <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
   </div>
   <script src="/assets/common.js?v=2026112001"></script>
-  <script src="/assets/owner-login.js?v=1"></script>
+  <script src="/assets/owner-login.js?v=2"></script>
 </body>
 </html>
