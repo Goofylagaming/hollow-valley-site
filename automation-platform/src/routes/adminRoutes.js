@@ -10,6 +10,7 @@ const discordAutomation = require('../services/discordAutomationService');
 const scheduler = require('../services/schedulerService');
 const rconControl = require('../services/rconControlService');
 const featureAnnouncements = require('../services/featureAnnouncementService');
+const consoleAnnouncements = require('../services/consoleAnnouncementService');
 const serverMonitor = require('../services/serverMonitorService');
 const playerPresence = require('../services/playerPresenceService');
 const speciesEvents = require('../services/speciesCoinEventService');
@@ -661,6 +662,25 @@ router.post('/feature-announcements', async (req, res) => {
     const status = error.code === 'FEATURE_ANNOUNCEMENT_UNAVAILABLE' ? 503
       : error.code === 'FEATURE_ANNOUNCEMENT_CONFLICT' ? 409 : 400;
     return res.status(status).json({ error: error.message || 'Cannot publish feature announcement.', code: error.code || null });
+  }
+});
+
+// Owner console: one message to the Discord channels the owner ticks.
+router.post('/console-announcements', async (req, res) => {
+  try {
+    const payload = req.body || {};
+    const result = await audit.run('console_announcement', 'queue', {
+      targets: Array.isArray(payload.targets) ? payload.targets : [],
+      requestId: String(payload.requestId || ''),
+      messageLength: String(payload.message || '').trim().length,
+      actorSteamId: String(payload.actorSteamId || '').trim().slice(0, 17) || null,
+    }, () => consoleAnnouncements.queueAnnouncement(payload),
+    (value) => ({ requestId: value.requestId, receipts: value.receipts, delivered: false }));
+    return res.status(202).json({ ok: true, announcement: result });
+  } catch (error) {
+    const status = error.code === 'CONSOLE_ANNOUNCEMENT_UNAVAILABLE' ? 503
+      : error.code === 'CONSOLE_ANNOUNCEMENT_CONFLICT' ? 409 : 400;
+    return res.status(status).json({ error: error.message || 'Cannot queue the announcement.', code: error.code || null });
   }
 });
 

@@ -17,10 +17,15 @@
     money: '<path d="M12 2v20M17 6.5C17 4.6 14.8 3.5 12 3.5S7 4.6 7 6.5 9.2 9.6 12 10.5s5 1.9 5 4-2.2 3.5-5 3.5-5-1.1-5-3"/>',
     page: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
     action: '<path d="m9 18 6-6-6-6"/>',
+    quick: '<path d="M4 6h10M4 12h7M4 18h10M17 4l3 3-3 3M17 14l3 3-3 3"/>',
   };
   const svg = (name) => `<svg viewBox="0 0 24 24">${ICONS[name] || ICONS.page}</svg>`;
 
   const SECTIONS = [
+    { group: "Do it" },
+    { id: "s-quick", label: "Quick actions", icon: "quick", pages: [
+      { id: "quick", label: "Quick actions", view: "v-quick" },
+    ] },
     { group: "Your server" },
     { id: "s-overview", label: "Overview", icon: "overview", pages: [
       { id: "overview", label: "Overview", view: "v-overview", perm: "players.view" },
@@ -81,6 +86,26 @@
       { id: "finance", label: "Finance", url: "/admin/finance" },
     ] },
   ];
+  // The console's own tools come first. Pages that just show the website's
+  // admin screens move into one "Website pages" section at the bottom, so the
+  // console isn't a mirror of the site, but nothing is lost.
+  {
+    const web = [];
+    for (const s of SECTIONS) {
+      if (!s.pages) continue;
+      const framed = s.pages.filter((p) => p.url);
+      if (!framed.length) continue;
+      const solo = framed.length === 1 && framed[0].label === s.label;
+      for (const p of framed) web.push({ ...p, label: solo ? p.label : `${s.label}: ${p.label}` });
+      s.pages = s.pages.filter((p) => !p.url);
+    }
+    for (let i = SECTIONS.length - 1; i >= 0; i -= 1) if (SECTIONS[i].pages && !SECTIONS[i].pages.length) SECTIONS.splice(i, 1);
+    for (let i = SECTIONS.length - 1; i >= 0; i -= 1) {
+      const next = SECTIONS[i + 1];
+      if (SECTIONS[i].group && (!next || next.group)) SECTIONS.splice(i, 1);
+    }
+    SECTIONS.push({ group: "On the website" }, { id: "s-web", label: "Website pages", icon: "site", pages: web });
+  }
   const PAGES = new Map();
   for (const s of SECTIONS) for (const p of s.pages || []) PAGES.set(p.id, { ...p, section: s });
   // Staff (#37) see only pages their role allows; pages without a perm stay owner-only.
@@ -182,7 +207,7 @@
     shell.classList.remove("open");
     $("menu-btn").setAttribute("aria-expanded", "false");
   }
-  const route = () => show(location.hash.replace(/^#/, "") || "overview");
+  const route = () => show(location.hash.replace(/^#/, "") || (PAGES.has("quick") ? "quick" : "overview"));
   window.addEventListener("hashchange", route);
   $("subnav-filter").addEventListener("input", renderSubnav);
   $("subnav-filter").addEventListener("keydown", (e) => {
@@ -369,6 +394,8 @@
 
   // ---------------------------------------------------------------- Ctrl+K palette
   const ACTIONS = [
+    { label: "Coin boost for every dinosaur", hint: "Quick action", run: () => { location.hash = "quick"; setTimeout(() => openTask("coins"), 60); } },
+    { label: "Send an announcement (Discord + in game)", hint: "Quick action", run: () => { location.hash = "quick"; setTimeout(() => openTask("announce"), 60); } },
     { label: "Save world", hint: "Action", run: () => runAction("save") },
     { label: "Restart with warnings", hint: "Action", run: () => runAction("restart") },
     { label: "Restart now (server empty)", hint: "Action", run: () => runAction("restart_now") },
@@ -539,7 +566,7 @@
     for (const b of document.querySelectorAll("[data-banner]")) { b.hidden = !reason; b.textContent = reason || ""; }
     for (const view of NATIVE) {
       for (const b of $(view).querySelectorAll("button[data-action], .ctl[data-action], #v-growth-ai button, #v-ai-event button, #pa-kick, #pa-event, form button[type=submit]")) {
-        if (b.closest("#pa-tabs, #pa-who, .seg#pa-online") || b.id === "pa-slay") continue;
+        if (b.closest("#pa-tabs, #pa-who, .seg#pa-online, #v-quick") || b.id === "pa-slay") continue;
         b.disabled = Boolean(reason);
       }
     }
@@ -893,6 +920,280 @@
       ok: "Start event", danger: true });
     if (ok) runAction("aievent_start", params);
   });
+
+  // ---------------------------------------------------------------- quick actions
+  // Task-based shortcuts: say what you want ("every dino +100 coins from 5 PM
+  // until Sunday night", "tell Discord and the kill feed") and the console
+  // fills in the website's rules for you. Brisbane has no daylight saving, so
+  // every time here is UTC+10 whatever the PC's clock says.
+  const AEST = 10 * 3600 * 1000;
+  const MIN = 60000;
+  const aestParts = (ms) => { const d = new Date(ms + AEST); return { y: d.getUTCFullYear(), mo: d.getUTCMonth(), d: d.getUTCDate(), dow: d.getUTCDay(), h: d.getUTCHours(), mi: d.getUTCMinutes() }; };
+  const aestMs = (y, mo, d, h, mi) => Date.UTC(y, mo, d, h, mi) - AEST;
+  const toLocalInput = (ms) => new Date(ms + AEST).toISOString().slice(0, 16);
+  const fromLocalInput = (v) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v || "") ? Date.parse(v + ":00+10:00") : NaN);
+  const fmtAest = (ms) => {
+    const p = aestParts(ms);
+    const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][p.dow];
+    const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][p.mo];
+    const h12 = p.h % 12 || 12;
+    return `${day} ${p.d} ${mon}, ${h12}:${String(p.mi).padStart(2, "0")} ${p.h < 12 ? "AM" : "PM"}`;
+  };
+  const fmtSpan = (min) => { const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60; return [d && d + "d", h && h + "h", m && m + "m"].filter(Boolean).join(" ") || "0m"; };
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
+  async function postJson(url, body) {
+    const res = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Refused (${res.status}).`);
+    return data;
+  }
+
+  const qa = { species: [], picked: new Set(), start: "now", end: "sunday", ping: "none", pending: null, events: [] };
+  function openTask(name) {
+    for (const t of document.querySelectorAll("#qa-tiles [data-qa]")) t.classList.toggle("on", t.dataset.qa === name);
+    $("qa-coins").hidden = name !== "coins";
+    $("qa-announce").hidden = name !== "announce";
+    if (name === "coins") { $("cb-form").hidden = false; $("cb-next").hidden = true; coinSummary(); setTimeout(() => $("cb-coins").focus(), 30); }
+    if (name === "announce") setTimeout(() => $("an-message").focus(), 30);
+    if (name) $(name === "coins" ? "qa-coins" : "qa-announce").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest && e.target.closest("[data-qa], [data-qa-close]");
+    if (!t) return;
+    openTask(t.dataset.qa || null);
+  });
+
+  // ---- coin boost
+  for (const n of [25, 50, 100, 200, 500]) {
+    const b = el("button", "pill-btn", "+" + n);
+    b.type = "button";
+    b.addEventListener("click", () => { $("cb-coins").value = n; coinSummary(); });
+    $("cb-presets").appendChild(b);
+  }
+  function seg(id, key, attr) {
+    $(id).addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      for (const x of $(id).querySelectorAll("button")) x.classList.toggle("on", x === b);
+      qa[key] = b.dataset[attr];
+      coinSummary();
+    });
+  }
+  seg("cb-start-seg", "start", "start");
+  seg("cb-end-seg", "end", "end");
+  seg("cb-ping", "ping", "ping");
+  $("cb-all").addEventListener("click", () => { $("cb-all").classList.add("on"); $("cb-pick").classList.remove("on"); $("cb-dinos").hidden = true; qa.picked = new Set(qa.species.map((s) => s.id)); drawDinos(); coinSummary(); });
+  $("cb-pick").addEventListener("click", () => { $("cb-pick").classList.add("on"); $("cb-all").classList.remove("on"); $("cb-dinos").hidden = false; drawDinos(); coinSummary(); });
+  for (const id of ["cb-coins", "cb-title", "cb-start", "cb-end", "cb-announce"]) $(id).addEventListener("input", coinSummary);
+  $("cb-announce").addEventListener("change", () => { for (const b of $("cb-ping").querySelectorAll("button")) b.disabled = !$("cb-announce").checked; coinSummary(); });
+  function drawDinos() {
+    const box = $("cb-dinos");
+    box.textContent = "";
+    for (const s of qa.species) {
+      const b = el("button", "pill-btn" + (qa.picked.has(s.id) ? " on" : ""), s.name);
+      b.type = "button";
+      b.addEventListener("click", () => { qa.picked.has(s.id) ? qa.picked.delete(s.id) : qa.picked.add(s.id); drawDinos(); coinSummary(); });
+      box.appendChild(b);
+    }
+    const all = qa.species.length && qa.picked.size === qa.species.length;
+    text($("cb-dino-count"), all ? `All ${qa.species.length}` : `${qa.picked.size} of ${qa.species.length}`);
+  }
+
+  // Whole minutes only: the website measures events in whole minutes.
+  function coinWindow(now = Date.now()) {
+    const p = aestParts(now);
+    let start;
+    if (qa.start === "now") start = Math.ceil((now + 1000) / MIN) * MIN;
+    else if (qa.start === "5pm") start = aestMs(p.y, p.mo, p.d, 17, 0);
+    else start = fromLocalInput($("cb-start").value);
+    let end;
+    if (qa.end === "tonight") end = aestMs(p.y, p.mo, p.d, 23, 59);
+    else if (qa.end === "sunday") { const days = (7 - p.dow) % 7; end = aestMs(p.y, p.mo, p.d + days, 23, 59); }
+    else end = fromLocalInput($("cb-end").value);
+    return { start, end };
+  }
+  function coinDraft() {
+    const { start, end } = coinWindow();
+    const coins = Number($("cb-coins").value);
+    const title = $("cb-title").value.trim();
+    const species = qa.species.filter((s) => qa.picked.has(s.id));
+    let problem = null;
+    if (!qa.species.length) problem = "Loading the dinosaur list…";
+    else if (!title) problem = "Give the event a name.";
+    else if (!Number.isSafeInteger(coins) || coins < 1 || coins > 1000) problem = "Extra coins must be a whole number from 1 to 1,000.";
+    else if (!species.length) problem = "Pick at least one dinosaur.";
+    else if (!Number.isFinite(start)) problem = "Pick a start time.";
+    else if (!Number.isFinite(end)) problem = "Pick an end time.";
+    else if (start < Date.now() - 30000) problem = `The start (${fmtAest(start)}) has already passed. Choose Now or a later time.`;
+    else if (end - start < 5 * MIN) problem = "The end must be at least 5 minutes after the start.";
+    else if (end - start > 30 * 1440 * MIN) problem = "Events can run for at most 30 days.";
+    return { title, coins, species, start, end, problem };
+  }
+  function coinSummary() {
+    if (qa.start === "custom" || qa.end === "custom") {
+      const w = coinWindow();
+      if (qa.start === "custom" && !$("cb-start").value) $("cb-start").value = toLocalInput(Number.isFinite(w.start) ? w.start : Math.ceil(Date.now() / MIN) * MIN);
+      if (qa.end === "custom" && !$("cb-end").value) { const s = qa.end; qa.end = "sunday"; $("cb-end").value = toLocalInput(coinWindow().end); qa.end = s; }
+    }
+    $("cb-start").hidden = qa.start !== "custom";
+    $("cb-end").hidden = qa.end !== "custom";
+    const d = coinDraft();
+    const s = $("cb-summary");
+    s.classList.toggle("bad", Boolean(d.problem));
+    $("cb-go").disabled = Boolean(d.problem);
+    if (d.problem) { s.textContent = d.problem; return; }
+    const who = d.species.length === qa.species.length ? `Every dinosaur (${d.species.length})` : d.species.map((x) => x.name).join(", ");
+    const mins = (d.end - d.start) / MIN;
+    s.textContent = `${who} earns +${d.coins} Valley Coins per minute played, from ${qa.start === "now" ? "now" : fmtAest(d.start)} to ${fmtAest(d.end)} AEST (${fmtSpan(mins)}). ` +
+      `Up to ${(d.coins * mins).toLocaleString()} extra coins per player. ` +
+      ($("cb-announce").checked ? `HerbyBot posts the start and end in the events channel${qa.ping === "none" ? "" : qa.ping === "everyone" ? " and pings @everyone at the start" : " and pings Community Member at the start"}.` : "No automatic Discord posts.");
+  }
+  $("cb-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const d = coinDraft();
+    if (d.problem) { toast(d.problem, "bad"); return; }
+    const ok = await ask({ title: "Create this coin boost?", body: $("cb-summary").textContent, ok: "Create coin boost" });
+    if (!ok) return;
+    const fresh = coinDraft();
+    if (fresh.problem) { toast(fresh.problem, "bad"); return; }
+    const autoAnnounce = $("cb-announce").checked;
+    const form = { title: fresh.title, coins: fresh.coins, species: fresh.species.map((s) => s.id), start: fresh.start, end: fresh.end, autoAnnounce, ping: qa.ping };
+    // Reuse the request ID when retrying the same draft so a timeout can't make two events.
+    if (!qa.pending || JSON.stringify(qa.pending.form) !== JSON.stringify(form)) qa.pending = { form, requestId: uuid() };
+    const payload = {
+      title: fresh.title,
+      species: form.species[0], coinsPerMinute: fresh.coins,
+      speciesBonuses: form.species.map((id) => ({ species: id, coinsPerMinute: fresh.coins })),
+      scheduleMode: "range", timezone: "Australia/Brisbane",
+      startsAt: new Date(fresh.start).toISOString(), endsAt: new Date(fresh.end).toISOString(),
+      durationMinutes: (fresh.end - fresh.start) / MIN,
+      autoAnnounce, pingMode: autoAnnounce ? qa.ping : "none",
+      requestId: qa.pending.requestId,
+    };
+    $("cb-go").disabled = true;
+    try {
+      const res = await postJson("/api/admin-operations/species-coin-events", payload);
+      qa.pending = null;
+      const ev = res.event || {};
+      toast(`Coin boost "${ev.title || fresh.title}" ${ev.status === "active" ? "is live" : "is scheduled"}.`, "ok");
+      $("cb-form").hidden = true;
+      $("cb-next").hidden = false;
+      text($("cb-next-text"), `${fmtAest(fresh.start)} to ${fmtAest(fresh.end)} AEST.`);
+      qa.lastBoost = fresh;
+      loadCoinEvents();
+    } catch (error) {
+      toast(error.message + " Press Create again to retry safely.", "bad");
+    } finally { coinSummary(); }
+  });
+  $("cb-to-announce").addEventListener("click", () => {
+    const b = qa.lastBoost;
+    openTask("announce");
+    if (!b) return;
+    const who = b.species.length === qa.species.length ? "every dinosaur" : b.species.map((x) => x.name).join(", ");
+    $("an-title").value = b.title;
+    $("an-message").value = `🦖 ${b.title} is on! Play ${who} and earn an extra ${b.coins} Valley Coins for every minute you're in game, from ${fmtAest(b.start)} until ${fmtAest(b.end)} AEST. Jump in and stack those coins!`;
+    $("an-step").textContent = "Step 2 of 2";
+    anCount();
+  });
+
+  // ---- coin events list
+  async function loadCoinEvents() {
+    try {
+      const data = await getJson("/api/admin-operations/species-coin-events");
+      if (Array.isArray(data.species) && !qa.species.length) {
+        qa.species = data.species.slice().sort((a, b) => a.name.localeCompare(b.name));
+        qa.picked = new Set(qa.species.map((s) => s.id));
+        drawDinos();
+        coinSummary();
+      }
+      qa.events = Array.isArray(data.events) ? data.events : [];
+      drawCoinEvents(data.enabled === false ? "Coin event payouts are switched off on the automation service." : null);
+    } catch (error) {
+      drawCoinEvents("Couldn't load coin events: " + error.message);
+    }
+  }
+  function drawCoinEvents(note) {
+    const body = $("ce-rows");
+    body.textContent = "";
+    const rows = qa.events.filter((e) => e.status === "active" || e.status === "scheduled").concat(qa.events.filter((e) => e.status !== "active" && e.status !== "scheduled").slice(0, 5));
+    if (note) { const tr = el("tr"); const td = el("td", "empty", note); td.colSpan = 5; tr.appendChild(td); body.appendChild(tr); }
+    if (!rows.length && !note) { const tr = el("tr"); const td = el("td", "empty", "No coin events yet"); td.colSpan = 5; tr.appendChild(td); body.appendChild(tr); }
+    for (const e of rows) {
+      const tr = el("tr");
+      const bon = Array.isArray(e.speciesBonuses) && e.speciesBonuses.length ? e.speciesBonuses : [{ species: e.species, coinsPerMinute: e.coinsPerMinute }];
+      const rates = [...new Set(bon.map((b) => b.coinsPerMinute))];
+      const who = qa.species.length && bon.length >= qa.species.length ? "Every dinosaur" : bon.length > 3 ? `${bon.length} dinosaurs` : bon.map((b) => qa.species.find((x) => x.id === b.species)?.name || b.species).join(", ");
+      tr.append(el("td", null, e.title), el("td", null, `${who} · +${rates.join("/")}/min`),
+        el("td", null, `${fmtAest(Date.parse(e.startsAt))} → ${fmtAest(Date.parse(e.endsAt))}`));
+      const st = el("td");
+      st.appendChild(el("span", "tag" + (e.status === "active" ? " st-ok" : ""), e.status === "expired" ? "finished" : e.status));
+      tr.appendChild(st);
+      const act = el("td");
+      if (e.status === "active" || e.status === "scheduled") {
+        const b = el("button", "btn sm ghost-danger", e.status === "active" ? "Stop" : "Cancel");
+        b.type = "button";
+        b.addEventListener("click", async () => {
+          const ok = await ask({ title: `Stop "${e.title}"?`, body: "Players stop earning the bonus straight away. Coins already earned stay.", match: "STOP EVENT", ok: "Stop event", danger: true });
+          if (!ok) return;
+          try { await postJson("/api/admin-operations/species-coin-events/" + encodeURIComponent(e.id) + "/stop", { confirm: "STOP EVENT" }); toast("Event stopped.", "ok"); }
+          catch (error) { toast(error.message, "bad"); }
+          loadCoinEvents();
+        });
+        act.appendChild(b);
+      }
+      tr.appendChild(act);
+      body.appendChild(tr);
+    }
+  }
+  $("ce-refresh").addEventListener("click", loadCoinEvents);
+
+  // ---- announce
+  const anCount = () => {
+    const n = $("an-message").value.trim().length;
+    text($("an-count"), `${n.toLocaleString()} / 1,800`);
+    $("an-ingame-note").hidden = !($("an-ingame").checked && n > 200);
+  };
+  $("an-message").addEventListener("input", anCount);
+  $("an-ingame").addEventListener("change", anCount);
+  let anPending = null;
+  $("an-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const title = $("an-title").value.trim();
+    const message = $("an-message").value.trim();
+    const picked = [...$("an-form").querySelectorAll(".checks input:checked")].map((i) => i.value);
+    const targets = picked.filter((v) => v !== "ingame");
+    const ingame = picked.includes("ingame");
+    if (!message) { toast("Write the announcement first.", "bad"); return; }
+    if (!picked.length) { toast("Tick at least one place to send it.", "bad"); return; }
+    const names = { events: "Discord events channel", "kill-feed": "Discord kill feed", announcements: "Discord community announcements", ingame: "in game" };
+    const ok = await ask({ title: "Send this announcement?", body: `To ${picked.map((p) => names[p]).join(", ")}. Nobody is pinged.`, ok: "Send" });
+    if (!ok) return;
+    let sent = [];
+    if (targets.length) {
+      const key = JSON.stringify({ title, message, targets });
+      if (!anPending || anPending.key !== key) anPending = { key, requestId: uuid() };
+      try {
+        await postJson("/api/admin-operations/console-announcement", { title, message, targets, requestId: anPending.requestId });
+        anPending = null;
+        sent = targets.map((t) => names[t]);
+        toast("Queued for HerbyBot: " + sent.join(", ") + ".", "ok");
+      } catch (error) {
+        toast("Discord: " + error.message, "bad");
+        return;
+      }
+    }
+    if (ingame) {
+      const line = (title ? title + ": " : "") + message.replace(/\s+/g, " ");
+      await runAction("announce", { message: line.slice(0, 200) });
+    }
+    $("an-message").value = "";
+    $("an-title").value = "";
+    $("an-step").textContent = "One message, everywhere you tick";
+    anCount();
+  });
+
+  loadCoinEvents();
+  setInterval(() => { if (current?.view === "v-quick" && !document.hidden) loadCoinEvents(); }, 60000);
 
   // ---------------------------------------------------------------- actions
   async function announcePrompt() {
