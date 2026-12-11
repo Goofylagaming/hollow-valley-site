@@ -302,7 +302,7 @@ test("public and admin pages, homepage preview and workflows are properly wired 
   assert.match(nav,/href="\/adminupdates"/);
   assert.match(nav,/id="admin-nav-group" hidden/);
   assert.match(home,/id="home-updates-list"/);
-  assert.match(home,/\/assets\/home-updates\.js\?v=1/);
+  assert.match(home,/\/assets\/home-updates\.js\?v=2/);
   assert.match(publicPage,/id="hv-updates-list"/);
   assert.match(publicPage,/Ready to Deploy/);
   assert.match(adminPage,/noindex, nofollow/);

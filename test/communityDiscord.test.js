@@ -25,7 +25,7 @@ test("Events page stays on the website (sign-ups, rewards, staff tools) and is i
   const nav = fs.readFileSync(path.join(__dirname, "..", "public/partials/nav.html"), "utf8");
   const myValley = nav.slice(nav.indexOf('id="my-stuff-submenu"'), nav.indexOf('id="community-nav-group"'));
   assert.match(myValley, /href="\/events"/);
-  const community = nav.slice(nav.indexOf('id="community-submenu"'), nav.indexOf('class="hv-nav-supporter"'));
+  const community = nav.slice(nav.indexOf('id="community-submenu"'), nav.indexOf('id="valley-legacy-nav"'));
   for (const gone of ['href="/community"', 'href="/recruitment"', 'href="/updates"', 'href="/activity"', 'href="/events"']) {
     assert.ok(!community.includes(gone), gone + " should have left the Community menu");
   }

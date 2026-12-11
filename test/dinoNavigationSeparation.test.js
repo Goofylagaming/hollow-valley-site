@@ -9,10 +9,12 @@ const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
 test("Dino Storage and Dino History stay accessible inside My Stuff while Wallet remains separate", () => {
   const nav = read("public/partials/nav.html");
   const group = nav.match(/id="my-stuff-nav-group"[\s\S]*?<\/div>\s*<\/div>/)?.[0] || "";
-  assert.match(group, /href="\/mydinos"[^>]*>Dino history/i);
-  assert.match(group, /href="\/dinostorage\/"[^>]*>Dino storage/i);
+  // Dec 2026 simplification: "My dinos" groups history, storage and body drop.
+  assert.match(group, /href="\/mydinos">My dinos/);
+  assert.match(group, /href="\/mydinos">History/);
+  assert.match(group, /href="\/dinostorage\/">Storage/);
   assert.match(group, /href="\/profile"/);
-  // UI 2027: Wallet and Quests are their own entries in the My Valley menu and tab bar.
+  // Wallet and Quests stay one click away under "Coins and rewards".
   assert.match(group, /href="\/wallet">Wallet/);
   assert.match(group, /href="\/quests">Quests/);
 });

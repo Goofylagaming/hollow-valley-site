@@ -425,7 +425,7 @@ window.HDS = (function () {
     const slot = document.getElementById("nav-slot");
     if (!slot) return;
     try {
-      const response = await fetch("/partials/nav.html?v=liveplayers1", { cache: "no-store", credentials: "same-origin" });
+      const response = await fetch("/partials/nav.html?v=simplify1", { cache: "no-store", credentials: "same-origin" });
       if (!response.ok) throw new Error(`Navigation returned HTTP ${response.status}`);
       slot.innerHTML = await response.text();
       // Primalbound moved to primalboundgame.com; drop the link from any stale cached partial.

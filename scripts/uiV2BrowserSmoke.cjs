@@ -96,7 +96,7 @@ async function checkPage(browser, origin, route, size, name, opts = {}) {
       await myStuff.click();
       assert.equal(await myStuff.getAttribute("aria-expanded"), "true",
         "Desktop My Stuff dropdown must open");
-      assert.equal(await page.locator('#my-stuff-submenu a[href="/dinostorage/"]').isVisible(), true,
+      assert.equal(await page.locator('#my-stuff-submenu a[href="/dinostorage/"]').first().isVisible(), true,
         "Dino Storage must be visible in the desktop submenu");
       // Click a non-link "why" tile below the open menu so the outside-click
       // check does not follow a link off the homepage.
@@ -113,7 +113,7 @@ async function checkPage(browser, origin, route, size, name, opts = {}) {
       // UI 2027: Wallet lives in the My Valley group of the mobile drawer.
       const myValley = page.locator("#my-stuff-nav-group > button");
       await myValley.click();
-      assert.equal(await page.locator('.main-nav a[href="/wallet"]').isVisible(), true, name + " Wallet hidden in mobile menu");
+      assert.equal(await page.locator('.main-nav a[href="/wallet"]').first().isVisible(), true, name + " Wallet hidden in mobile menu");
       await page.keyboard.press("Escape");
       assert.equal(await myValley.getAttribute("aria-expanded"), "false", name + " Escape must close My Valley");
       if (route === "/") {
@@ -121,8 +121,8 @@ async function checkPage(browser, origin, route, size, name, opts = {}) {
         await communityButton.click();
         assert.equal(await communityButton.getAttribute("aria-expanded"), "true",
           "Community mobile submenu must open");
-        assert.equal(await page.locator('#community-submenu a[href="/groups"]').isVisible(), true,
-          "Groups must be accessible in the mobile submenu");
+        assert.equal(await page.locator('#community-submenu a[href="/bounties"]').first().isVisible(), true,
+          "Bounty Board must be accessible in the mobile submenu");
         await page.keyboard.press("Escape");
         assert.equal(await communityButton.getAttribute("aria-expanded"), "false",
           "Escape must close the open mobile submenu");

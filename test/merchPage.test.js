@@ -55,14 +55,15 @@ test("merch stays in the nav and homepage hub, and Chromie has no shop link or p
   const server = read("server/index.js");
 
   assert.match(server, /"reports", "merch"/);
-  assert.ok(nav.indexOf('>Supporter</a>') < nav.indexOf('href="/merch">Merch</a>'));
-  assert.ok(nav.indexOf('href="/merch">Merch</a>') < nav.indexOf('id="help-nav-group"'));
-  assert.doesNotMatch(nav, /marketplace[\s\S]{0,80}merch|merch[\s\S]{0,40}Marketplace/i);
+  // Dec 2026: Merch sits in the Shop menu after Supporter.
+  const shop = nav.slice(nav.indexOf('id="marketplace-submenu"'), nav.indexOf('id="community-nav-group"'));
+  assert.ok(shop.indexOf('>Become a supporter ') < shop.indexOf('href="/merch">Merch '));
+  assert.ok(shop.includes('href="/merch">Merch '));
 
   const community = home.slice(home.indexOf('class="home-hub-community'), home.indexOf('class="home-hub-updates'));
   assert.match(community, /href="\/merch"/);
   assert.match(community, /<b>Merch<\/b>/);
-  assert.match(common, /\/partials\/nav\.html\?v=liveplayers1/);
+  assert.match(common, /\/partials\/nav\.html\?v=simplify1/);
 
   const chromie = page.slice(page.indexOf('id="merch-chromie"'), page.indexOf('id="merch-browse"'));
   assert.match(chromie, /Hollow Valley Death Squad Tee, Chromie/);
