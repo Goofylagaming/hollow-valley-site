@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="/assets/home-hub.css?v=3">
   <link rel="stylesheet" href="/assets/home-updates.css?v=1">
   <link rel="stylesheet" href="/assets/subscriber-progress.css?v=2">
-  <link rel="stylesheet" href="/assets/hv-ui.css?v=3">
-  <link rel="stylesheet" href="/assets/home-2027.css?v=2">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=5">
+  <link rel="stylesheet" href="/assets/home-2027.css?v=3">
 </head>
 <body class="hv-home">
   <div class="app-shell">
@@ -75,9 +75,21 @@
         </ul>
       </section>
 
-      <section id="home-subscriber-progress" class="subscriber-progress" data-subscriber-progress hidden aria-label="Subscriber Bar" aria-busy="true"></section>
+      <section class="hv-join-steps hv-section" aria-labelledby="hv-join-heading" data-guest-only>
+          <div class="hv-section-head">
+            <div><p class="hv-eyebrow">New here?</p><h2 id="hv-join-heading">Join in 3 steps</h2></div>
+            <a class="hv-link" href="/how-to/">Full guide →</a>
+          </div>
+          <ol class="hv-steps">
+            <li><b>Get Evrima</b><span>In Steam, open The Isle's properties and pick the Evrima branch.</span></li>
+            <li><b>Find Hollow Valley</b><span>Search "Hollow Valley" in the Unofficial servers list and join the AU server.</span></li>
+            <li><b>Sign in here with Steam</b><span>Your coins, dinos and skins show up on this site.</span></li>
+          </ol>
+        </section>
 
-      <section class="home-hub-player hv-section" aria-labelledby="home-player-heading">
+        <section id="home-subscriber-progress" class="subscriber-progress" data-subscriber-progress hidden aria-label="Subscriber Bar" aria-busy="true"></section>
+
+      <section class="home-hub-player hv-section" aria-labelledby="home-player-heading" data-member-only hidden>
         <div class="hv-section-head">
           <div><p class="hv-eyebrow">My Valley</p><h2 id="home-player-heading">Pick up where you left off</h2></div>
           <a class="hv-link" href="/profile">Open My Valley →</a>
@@ -103,23 +115,23 @@
           </a>
         </div>
         <section class="hv-tools" aria-label="Player tools">
-          <a class="hv-tool-card" href="/quests">
-            <span class="hv-tool-art card-art-quests" aria-hidden="true"></span>
-            <span class="hv-tool-copy"><b>Quests</b><span>Complete quests and earn coins.</span></span>
-          </a>
-          <a class="hv-tool-card" href="/skins">
-            <span class="hv-tool-art card-art-skins" aria-hidden="true"></span>
-            <span class="hv-tool-copy"><b>Skin Studio</b><span>Create and manage your skins.</span></span>
-          </a>
-          <a class="hv-tool-card" href="/marketplace-official.html">
-            <span class="hv-tool-art card-art-marketplace" aria-hidden="true"></span>
-            <span class="hv-tool-copy"><b>Marketplace</b><span>Buy dinosaurs and items.</span></span>
-          </a>
-          <a class="hv-tool-card" href="/dinostorage/">
-            <span class="hv-tool-art card-art-wallet" aria-hidden="true"></span>
-            <span class="hv-tool-copy"><b>Dino Storage</b><span>Park and retrieve dinosaurs.</span></span>
-          </a>
-        </section>
+            <a class="hv-tool-card" href="/dinostorage/">
+              <span class="hv-tool-art card-art-wallet" aria-hidden="true"></span>
+              <span class="hv-tool-copy"><b>Dino Storage</b><span>Park and retrieve dinosaurs.</span></span>
+            </a>
+            <a class="hv-tool-card" href="/bodydrop">
+              <span class="hv-tool-art card-art-marketplace" aria-hidden="true"></span>
+              <span class="hv-tool-copy"><b>Body Drop</b><span>Ask for a food drop.</span></span>
+            </a>
+            <a class="hv-tool-card" href="/skins">
+              <span class="hv-tool-art card-art-skins" aria-hidden="true"></span>
+              <span class="hv-tool-copy"><b>Skins</b><span>Create and wear your skins.</span></span>
+            </a>
+            <a class="hv-tool-card" href="/quests">
+              <span class="hv-tool-art card-art-quests" aria-hidden="true"></span>
+              <span class="hv-tool-copy"><b>Earn coins</b><span>Quests, daily reward and arcade.</span></span>
+            </a>
+          </section>
       </section>
 
       <section class="home-hub-community hv-section" aria-labelledby="home-community-heading">
@@ -127,15 +139,13 @@
           <div><p class="hv-eyebrow">Explore</p><h2 id="home-community-heading">Around the Valley</h2></div>
         </div>
         <div class="hv-explore-grid">
-          <a class="hv-card" href="/livemap"><b>Live Map</b><span>Watch Gateway in real time.</span></a>
-          <a class="hv-card" href="/events"><b>Events</b><span>See what's on this week.</span></a>
-          <a class="hv-card" href="/community"><b>Community</b><span>Groups, nesting and recruitment.</span></a>
-          <a class="hv-card" href="/leaderboard?tab=levels"><b>Leaderboards</b><span>Records and rankings.</span></a>
-          <a class="hv-card" href="/arcade"><b>Valley Arcade</b><span>Play free challenges and open earned crates.</span></a>
-          <a class="hv-card" href="/supporter"><b>Supporter</b><span>Membership perks and rewards.</span></a>
-          <a class="hv-card" href="/merch"><b>Merch</b><span>Official Death Squad gear.</span></a>
-          <a class="hv-card" href="/rules"><b>Server rules</b><span>Rules and pack limits.</span></a>
-        </div>
+            <a class="hv-card" href="/livemap"><b>Live Map</b><span>Watch Gateway in real time.</span></a>
+            <a class="hv-card" href="/leaderboard?tab=levels"><b>Leaderboards</b><span>Records, rankings and bounties.</span></a>
+            <a class="hv-card" href="/arcade"><b>Valley Arcade</b><span>Play free challenges and open earned crates.</span></a>
+            <a class="hv-card" href="/discord/find-a-group" target="_blank" rel="noopener noreferrer"><b>Find a group on Discord</b><span>Recruit or join a pack on our Discord.</span></a>
+            <a class="hv-card" href="/discord/events" target="_blank" rel="noopener noreferrer"><b>Events and news</b><span>What's on this week, on our Discord.</span></a>
+            <a class="hv-card" href="/merch"><b>Merch</b><span>Official Death Squad gear.</span></a>
+          </div>
       </section>
 
       <section class="home-hub-updates hv-section" aria-labelledby="home-updates-heading">
@@ -144,7 +154,7 @@
             <p class="hv-eyebrow">News</p>
             <h2 id="home-updates-heading">Latest updates</h2>
           </div>
-          <a href="/updates">All updates <span aria-hidden="true">↗</span></a>
+          <a href="/discord/news" target="_blank" rel="noopener noreferrer">All updates on Discord <span aria-hidden="true">↗</span></a>
         </div>
         <div id="home-updates-list" class="hv-home-updates-list" aria-live="polite">
           <p class="hv-home-update-empty">Loading approved development updates…</p>
@@ -188,9 +198,9 @@
   </div>
 
 
-  <script src="/assets/common.js?v=2026121101"></script>
-  <script src="/assets/home-v2.js?v=4"></script>
-  <script src="/assets/home-updates.js?v=1"></script>
+  <script src="/assets/common.js?v=2026121202"></script>
+  <script src="/assets/home-v2.js?v=5"></script>
+  <script src="/assets/home-updates.js?v=2"></script>
   <script src="/assets/subscriber-progress.js?v=2"></script>
   <script src="/assets/site.js?v=8"></script>
   <script src="/assets/home-roadmap.js?v=20261211-discovery1"></script>

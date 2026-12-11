@@ -295,42 +295,26 @@ window.HDS = (function () {
     }
   }
 
+  // Simplified My Valley bar (Dec 2026): five tabs, each covering related pages.
   const RAIL_ITEMS = [
-    ["/profile", "♟", "Profile"],
-    ["/wallet", "◈", "Wallet"],
-    ["/quests", "▤", "Quests"],
-    ["/mydinos", "✣", "Dino History"],
-    ["/dinostorage/", "▣", "Dino Storage"],
-    ["/skins?tab=mine", "◆", "My Skins"],
-    ["/skins", "⚒", "Skin Studio"],
-    ["/friends", "☺", "Friends"],
-    ["/groups", "♣", "Groups"],
-    ["/bodydrop", "◉", "Body Drop"],
-    ["/arcade", "✦", "Arcade"],
+    ["/dinostorage/", "▣", "Dino Storage", ["/dinostorage"]],
+    ["/bodydrop", "◉", "Body Drop", ["/bodydrop"]],
+    ["/skins", "◆", "Skins", ["/skins", "/inventory"]],
+    ["/wallet", "◈", "Earn Coins", ["/wallet", "/quests", "/arcade"]],
+    ["/profile", "♟", "Profile", ["/profile", "/mydinos", "/friends", "/groups"]],
   ];
 
   function railEnabled(path) {
     // /arcade draws its own shell. /arcade-skins still uses this rail.
     if (path === "/arcade") return false;
     return [
-      "/profile", "/wallet", "/skins", "/friends", "/groups", "/mydinos",
+      "/profile", "/wallet", "/quests", "/skins", "/inventory", "/friends", "/groups", "/mydinos",
       "/dinostorage", "/bodydrop", "/marketplace", "/arcade"
     ].some((prefix) => path.startsWith(prefix));
   }
 
-  function railItemMatches(href, path) {
-    const [rawPath, query = ""] = String(href).split("?");
-    const cleanHref = normalizePath(rawPath);
-    if (cleanHref === "/skins" && path === "/skins") {
-      const wantsMine = /(^|&)tab=mine(&|$)/.test(query);
-      const onMine = new URLSearchParams(window.location.search).get("tab") === "mine";
-      return wantsMine === onMine;
-    }
-    if (cleanHref === "/skins" && path === "/skins") return true;
-    if (cleanHref === "/mydinos" && path.startsWith("/mydinos")) return true;
-    if (cleanHref === "/dinostorage" && path.startsWith("/dinostorage")) return true;
-    if (cleanHref === "/groups" && path.startsWith("/groups")) return true;
-    return cleanHref !== "/skins" && cleanHref === path;
+  function railItemMatches(covers, path) {
+    return covers.some((prefix) => path === prefix || path.startsWith(prefix + "/") || path.startsWith(prefix + "-"));
   }
 
   function injectMyStuffRail() {
@@ -343,11 +327,11 @@ window.HDS = (function () {
     const aside = document.createElement("aside");
     aside.className = "my-stuff-rail";
     aside.setAttribute("aria-label", "My Stuff");
-    const items = RAIL_ITEMS.map(([href, icon, label]) => {
-      const active = railItemMatches(href, path) ? " is-active" : "";
+    const items = RAIL_ITEMS.map(([href, icon, label, covers]) => {
+      const active = railItemMatches(covers, path) ? " is-active" : "";
       return `<a class="${active.trim()}" href="${href}"><span class="rail-icon">${icon}</span><span>${label}</span></a>`;
     }).join("");
-    aside.innerHTML = `<h3>My Valley</h3><nav class="my-stuff-nav" aria-label="My Valley sections">${items}<div class="rail-divider"></div><a href="/profile#account-links"><span class="rail-icon">⚙</span><span>Settings</span></a></nav>`;
+    aside.innerHTML = `<h3>My Valley</h3><nav class="my-stuff-nav" aria-label="My Valley sections">${items}</nav>`;
     navSlot.insertAdjacentElement("afterend", aside);
     document.body.classList.add("has-my-stuff-rail");
   }
@@ -441,7 +425,7 @@ window.HDS = (function () {
     const slot = document.getElementById("nav-slot");
     if (!slot) return;
     try {
-      const response = await fetch("/partials/nav.html?v=liveplayers1", { cache: "no-store", credentials: "same-origin" });
+      const response = await fetch("/partials/nav.html?v=simplify2", { cache: "no-store", credentials: "same-origin" });
       if (!response.ok) throw new Error(`Navigation returned HTTP ${response.status}`);
       slot.innerHTML = await response.text();
       // Primalbound moved to primalboundgame.com; drop the link from any stale cached partial.

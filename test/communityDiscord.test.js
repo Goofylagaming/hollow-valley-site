@@ -23,9 +23,10 @@ test("moved community pages map to Discord links, with a safe invite fallback", 
 test("Events page stays on the website (sign-ups, rewards, staff tools) and is in My Valley", () => {
   assert.ok(!Object.hasOwn(cd.MOVED_PAGES, "events"));
   const nav = fs.readFileSync(path.join(__dirname, "..", "public/partials/nav.html"), "utf8");
-  const myValley = nav.slice(nav.indexOf('id="my-stuff-submenu"'), nav.indexOf('id="community-nav-group"'));
-  assert.match(myValley, /href="\/events"/);
-  const community = nav.slice(nav.indexOf('id="community-submenu"'), nav.indexOf('class="hv-nav-supporter"'));
+  // Dec 2026: event sign-ups sit with everything else that earns coins.
+  const earn = nav.slice(nav.indexOf('id="earn-submenu"'), nav.indexOf('id="my-stuff-nav-group"'));
+  assert.match(earn, /href="\/events"/);
+  const community = nav.slice(nav.indexOf('id="community-submenu"'), nav.indexOf('id="valley-legacy-nav"'));
   for (const gone of ['href="/community"', 'href="/recruitment"', 'href="/updates"', 'href="/activity"', 'href="/events"']) {
     assert.ok(!community.includes(gone), gone + " should have left the Community menu");
   }

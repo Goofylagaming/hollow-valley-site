@@ -49,6 +49,9 @@
 
     try {
       const me = await window.HDS.loadMe();
+      // Signed-in players get their own shortcuts; visitors get the join steps.
+      document.querySelectorAll("[data-member-only]").forEach((el) => { el.hidden = !me?.loggedIn; });
+      document.querySelectorAll("[data-guest-only]").forEach((el) => { el.hidden = Boolean(me?.loggedIn); });
       if (me?.loggedIn && me?.user) {
         setText("home-player-label", me.user.username || "Player");
         setText("home-player-sub", "Open your Hollow Valley profile");

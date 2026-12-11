@@ -24,7 +24,10 @@
       }
       for (const entry of records) {
         const item = node("a",undefined,"hv-home-update");
-        item.href = "/updates#update-" + String(entry.id || "").replace(/[^a-z0-9-]/gi, "");
+        // Patch notes and news live on Discord now (#announcements).
+        item.href = "/discord/news";
+        item.target = "_blank";
+        item.rel = "noopener noreferrer";
         const stage = entry.stage==="live" || entry.stage==="fixed"
           ? (entry.verifiedLive ? entry.stage : "unverified") : entry.stage;
         item.append(

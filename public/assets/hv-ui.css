@@ -525,3 +525,35 @@ main .summary-tile > span { color: #a8977f; }
 .hv-busy-bar.is-best span { background: #8fca4a; }
 .hv-busy-bar small { position: absolute; top: 100%; left: 0; margin-top: 4px; white-space: nowrap; color: #a8b8ae; font-size: 12px; }
 .hv-visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Simplified menus (Dec 2026): one block per area, with quick links under it. */
+.hv-topbar .nav-group .mega-menu.hv-menu-items { width: 360px; display: none; grid-template-columns: 1fr; row-gap: 2px; }
+.hv-topbar .nav-group.open .mega-menu.hv-menu-items { display: grid; }
+.hv-topbar .hv-menu-item { padding-bottom: 2px; }
+.hv-topbar .hv-menu-item + .hv-menu-item { border-top: 1px solid var(--hv-line); padding-top: 2px; }
+.hv-topbar .nav-group .mega-menu .hv-menu-sub { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px; }
+.hv-topbar .nav-group .mega-menu .hv-menu-sub a {
+  display: inline-flex; padding: 5px 10px; border-radius: 999px;
+  border: 1px solid var(--hv-line-strong); color: var(--hv-muted);
+  font: 600 13px/1.2 var(--hv-sans);
+}
+.hv-topbar .nav-group .mega-menu .hv-menu-sub a:hover { color: #fff; border-color: var(--hv-mint); background: rgba(52, 227, 155, .10); }
+.hv-topbar #community-nav-group .mega-menu { left: auto; right: 0; transform: none; }
+@media (max-width: 1050px) {
+  .hv-topbar .nav-group .mega-menu.hv-menu-items,
+  .hv-topbar #community-nav-group .mega-menu {
+    position: static; transform: none; width: 100%; max-width: none;
+    margin: 2px 0 8px; box-shadow: none; background: rgba(255, 255, 255, .03); border-color: var(--hv-line);
+  }
+}
+
+/* Nine top-bar items (Dec 2026): tighten them before the mobile drawer takes over at 1050px. */
+@media (max-width: 1400px) {
+  .hv-topbar .main-nav > a, .hv-topbar .main-nav > .nav-group > button { padding: 0 9px; font-size: 14px; }
+  .hv-topbar .main-nav { gap: 0; }
+}
+@media (min-width: 1201px) and (max-width: 1300px) {
+  .hv-topbar .main-nav > a, .hv-topbar .main-nav > .nav-group > button { padding: 0 6px; font-size: 13px; }
+  .hv-topbar .hv-discord-link { display: none; }
+  .hv-topbar #auth-area .logout-link { display: none; }
+}

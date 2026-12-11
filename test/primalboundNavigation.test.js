@@ -23,7 +23,7 @@ test("a stale cached nav partial cannot bring the Primalbound link back", () => 
   const common = fs.readFileSync(path.join(publicRoot, "assets/common.js"), "utf8");
   const home = fs.readFileSync(path.join(publicRoot, "index.html"), "utf8");
   const server = fs.readFileSync(path.resolve(__dirname, "../server/index.js"), "utf8");
-  assert.match(common, /\/partials\/nav\.html\?v=liveplayers1/);
+  assert.match(common, /\/partials\/nav\.html\?v=simplify2/);
   assert.match(common, /querySelector\("#primalbound-nav-link"\)\?\.remove\(\)/);
   const commonVersion = home.match(/\/assets\/common\.js\?v=(\d+)/);
   assert.ok(commonVersion && Number(commonVersion[1]) >= 22);
