@@ -73,7 +73,7 @@ test("consolidated website retains independent Wallet, Quests and Live Map short
     "/events","/supporter"]){
     assert.match(nav,new RegExp('href="'+href.replace("/","\\/")+'"'));
   }
-  assert.match(nav,/id="primalbound-nav-link"/);
+  assert.doesNotMatch(nav,/id="primalbound-nav-link"/);
   assert.match(nav,/id="valley-legacy-nav" hidden/);
 });
 

@@ -144,8 +144,7 @@ function createApp() {
   app.locals.readiness = require('./services/readiness').installReadiness(
     app, () => db.prepare('SELECT id FROM users LIMIT 1').get(), 'hollow-valley-site');
   app.set("trust proxy", 1);
-  // Serve the independent browser game under the Hollow Valley domain before
-  // Hollow Valley JSON parsing/session middleware. Never forward Steam cookies.
+  // Primalbound now lives only at primalboundgame.com/web; old links redirect.
   app.use("/primalbound", createPrimalboundRouter());
   app.use("/api/stripe/webhook", stripeWebhookRouter);
   app.use(securityHeaders);

@@ -5,18 +5,9 @@ const path = require("node:path");
 
 const publicRoot = path.resolve(__dirname, "../public");
 
-test("Hollow Valley primary navigation exposes the Primalbound browser game for everyone", () => {
+test("Hollow Valley navigation no longer links to Primalbound (it lives on primalboundgame.com)", () => {
   const nav = fs.readFileSync(path.join(publicRoot, "partials/nav.html"), "utf8");
-  const match = nav.match(/<a\b[^>]*\bid="primalbound-nav-link"[^>]*>[\s\S]*?<\/a>/i);
-  assert.ok(match, "Expected a public Primalbound entry in shared navigation");
-  const anchor = match[0];
-  assert.ok(anchor.includes('href="/primalbound/"'));
-  assert.match(anchor, /target="_blank"/);
-  assert.match(anchor, /rel="[^"]*noopener[^"]*"/);
-  assert.match(anchor, /rel="[^"]*noreferrer[^"]*"/);
-  assert.match(anchor, /Primalbound/i);
-  assert.doesNotMatch(anchor, /hidden|admin-only|onclick/i);
-  assert.ok(nav.indexOf('id="primalbound-nav-link"') < nav.indexOf('id="admin-nav-group"'), "Game link should be outside admin-only controls");
+  assert.doesNotMatch(nav, /primalbound/i);
 });
 
 test("Home page loads the shared navigation and mobile menu retains external links", () => {
@@ -28,15 +19,14 @@ test("Home page loads the shared navigation and mobile menu retains external lin
   assert.match(mobileStyles, /\.snapshot-topbar \.main-nav\.open > a:not\(\[hidden\]\)/);
 });
 
-
-test("shared navigation always loads fresh Primalbound URL even if old partial is cached", () => {
+test("a stale cached nav partial cannot bring the Primalbound link back", () => {
   const common = fs.readFileSync(path.join(publicRoot, "assets/common.js"), "utf8");
   const home = fs.readFileSync(path.join(publicRoot, "index.html"), "utf8");
   const server = fs.readFileSync(path.resolve(__dirname, "../server/index.js"), "utf8");
   assert.match(common, /\/partials\/nav\.html\?v=liveplayers1/);
-  assert.match(common, /primalboundLink\.setAttribute\("href", "\/primalbound\/"\)/);
+  assert.match(common, /querySelector\("#primalbound-nav-link"\)\?\.remove\(\)/);
   const commonVersion = home.match(/\/assets\/common\.js\?v=(\d+)/);
-  assert.ok(commonVersion && Number(commonVersion[1]) >= 22, "Shared navigation must retain the cache invalidation introduced in version 22");
+  assert.ok(commonVersion && Number(commonVersion[1]) >= 22);
   assert.match(server, /app\.get\("\/partials\/nav\.html"/);
   assert.match(server, /no-store, max-age=0, must-revalidate/);
 });

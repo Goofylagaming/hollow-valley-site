@@ -36,7 +36,7 @@ test('all menu buttons have distinct, matching controlled submenu IDs', () => {
   assert.match(nav, /id="admin-nav-group" hidden/);
   assert.match(nav, /id="territory-admin-nav-link" hidden/);
   assert.match(nav, /id="valley-legacy-nav" hidden/);
-  assert.match(nav, /id="primalbound-nav-link"/);
+  assert.doesNotMatch(nav, /id="primalbound-nav-link"/);
   assert.match(nav, /noopener noreferrer/);
 });
 
