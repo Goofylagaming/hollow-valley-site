@@ -1,5 +1,5 @@
 .hv-group-main{min-height:78vh;padding:clamp(20px,4.4vw,66px);background:#07160f;color:#f1f2e4;}
-.hv-group-hero{padding:clamp(23px,4vw,46px);border:1px solid #547451;border-radius:14px;background:linear-gradient(130deg,#0a2d21ef,#1a3e28d9),url('/assets/images/hollow-valley-banner.png') center/cover;}
+.hv-group-hero{padding:clamp(23px,4vw,46px);border:1px solid #547451;border-radius:14px;background:linear-gradient(130deg,#0a2d21ef,#1a3e28d9),url('/assets/images/hollow-valley-banner.webp') center/cover;}
 .hv-group-eyebrow{color:#a6ddb2;font-size:12px;letter-spacing:.16em;font-weight:800;margin:0 0 12px;}
 .hv-group-hero h1{color:#f5dfb3;font:600 clamp(31px,4.3vw,54px)/1.15 Georgia,serif;margin:0 0 14px;}
 .hv-group-hero p{max-width:800px;line-height:1.8;color:#caddcb;font-size:14px;}

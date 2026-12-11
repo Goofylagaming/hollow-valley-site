@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://hollowvalleyisle.com/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://hollowvalleyisle.com/how-to/</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://hollowvalleyisle.com/rules</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://hollowvalleyisle.com/supporter</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://hollowvalleyisle.com/livemap</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://hollowvalleyisle.com/events</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://hollowvalleyisle.com/guides</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://hollowvalleyisle.com/help</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://hollowvalleyisle.com/marketplace</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
+  <url><loc>https://hollowvalleyisle.com/skins</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://hollowvalleyisle.com/leaderboard</loc><changefreq>daily</changefreq><priority>0.5</priority></url>
+  <url><loc>https://hollowvalleyisle.com/status</loc><changefreq>daily</changefreq><priority>0.5</priority></url>
+  <url><loc>https://hollowvalleyisle.com/streamers</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://hollowvalleyisle.com/gallery</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://hollowvalleyisle.com/voice</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://hollowvalleyisle.com/apply</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://hollowvalleyisle.com/merch</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+</urlset>

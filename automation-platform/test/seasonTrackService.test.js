@@ -43,3 +43,13 @@ test('maintenance scheduling is independent of tracking, single-instance and dis
   callback(); assert.deepEqual(service.maintain(), { skipped: true });
   service.stop(); assert.equal(cancelled, 1);
 });
+
+test('unavailable season jobs are logged once, then hourly', (t) => {
+  const service = require('../src/services/seasonTrackService');
+  t.mock.method(console, 'error', () => {});
+  const now = Date.parse('2026-12-11T10:00:00Z');
+  assert.equal(service.defaultReport('collection', now), true);
+  assert.equal(service.defaultReport('collection', now + 60000), false);
+  assert.equal(service.defaultReport('maintenance', now + 60000), true);
+  assert.equal(service.defaultReport('collection', now + 3600001), true);
+});

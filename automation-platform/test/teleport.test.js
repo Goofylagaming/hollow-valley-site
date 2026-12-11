@@ -183,3 +183,38 @@ test('teleport_to is routed to AdminActions with the target as its only argument
   const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'services', 'commandBridgeService.js'), 'utf8');
   assert.match(source, /teleport_to: 'AdminActions'/);
 });
+
+test('a timed-out teleport refunds later if the game refuses, and only once', async (t) => {
+  const { service, economy } = load(t);
+  fund(economy, STEAM, 1000);
+  const timedOutWithId = async () => {
+    const error = new Error('teleport_to timed out');
+    error.code = 'ADMIN_ACTION_COMMAND_TIMEOUT';
+    error.requestId = 'cmd-late-1';
+    throw error;
+  };
+  await assert.rejects(service.request(STEAM, TARGET, { env: ENV_ON, runCommand: timedOutWithId }), (e) => e.status === 504);
+  assert.equal(balance(economy, STEAM), 750);
+  const seen = [];
+  // No answer yet: nothing changes.
+  assert.deepEqual(await service.reconcileUnknown({ readOutcome: async (c) => { seen.push(c); return null; } }), { checked: 1, confirmed: 0, refunded: 0 });
+  assert.deepEqual(seen[0], { id: 'cmd-late-1', steam: STEAM, verb: 'teleport_to' });
+  const refused = await service.reconcileUnknown({ readOutcome: async () => ({ state: 'failed', message: 'expired_before_dispatch' }) });
+  assert.equal(refused.refunded, 1);
+  assert.equal(balance(economy, STEAM), 1000);
+  assert.equal(service.state(STEAM, { env: ENV_ON }).latest.status, 'failed');
+  assert.equal((await service.reconcileUnknown({ readOutcome: async () => ({ state: 'failed' }) })).checked, 0);
+  assert.equal(balance(economy, STEAM), 1000);
+});
+
+test('a timed-out teleport confirmed later keeps the charge', async (t) => {
+  const { service, economy } = load(t);
+  fund(economy, STEAM, 1000);
+  await assert.rejects(service.request(STEAM, TARGET, { env: ENV_ON, runCommand: async () => {
+    throw Object.assign(new Error('timed out'), { code: 'ADMIN_ACTION_COMMAND_TIMEOUT', requestId: 'cmd-late-2' });
+  } }), (e) => e.status === 504);
+  const result = await service.reconcileUnknown({ readOutcome: async () => ({ state: 'confirmed', message: 'moved' }) });
+  assert.equal(result.confirmed, 1);
+  assert.equal(balance(economy, STEAM), 750);
+  assert.equal(service.state(STEAM, { env: ENV_ON }).latest.status, 'confirmed');
+});

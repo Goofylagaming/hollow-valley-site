@@ -2,8 +2,15 @@
 
 // Private in-game messages: a line in one player's chat box (or an on-screen
 // notification), sent by the AdminActions game mod through CommandBridge.
-// This never uses RCON. Off unless INGAME_PRIVATE_MESSAGES_ENABLED=true; while
-// off, enqueue() stores nothing and nothing is sent.
+// Off unless INGAME_PRIVATE_MESSAGES_ENABLED=true; while off, enqueue() stores
+// nothing and nothing is sent.
+//
+// RCON fallback (opt-in): the current Evrima build has neither of the mod's chat
+// functions, so every message fails with "... not found". With
+// INGAME_PRIVATE_MESSAGE_RCON_FALLBACK=true (and the RCON direct-message write
+// gate open), a message the mod cannot send goes out as an RCON direct message
+// instead. After the mod reports that its functions are missing, it is skipped
+// for 30 minutes so messages don't wait on a round trip that cannot succeed.
 //
 // Messages wait in a queue until the player is seen online, are rate-limited
 // per player, and expire if the player does not come online in time.
@@ -103,6 +110,42 @@ function isOfflineError(error) {
 }
 
 let delivering = false;
+let modMissingUntil = 0;
+const MOD_MISSING_BACKOFF_MS = 30 * 60 * 1000;
+
+function rconFallbackEnabled(env = process.env) {
+  return env.INGAME_PRIVATE_MESSAGE_RCON_FALLBACK === 'true';
+}
+
+function isModMissingError(error) {
+  return /\bnot found\b/i.test(String(error?.message || '')) && !isOfflineError(error);
+}
+
+// Send through the game mod; when the mod has no chat function, fall back to
+// an RCON direct message if that is switched on. Exported for tests.
+async function sendWithFallback({ steamId, text, style }, {
+  env = process.env,
+  now = Date.now(),
+  mod = (args) => require('./adminActionsService').sendPrivateMessage(args),
+  rcon = require('./rconControlService'),
+} = {}) {
+  const canFallback = rconFallbackEnabled(env) && rcon.writeEnabled('directMessage') && rcon.getState().configured;
+  if (!canFallback || now >= modMissingUntil) {
+    try {
+      const result = await mod({ steamId, text, style });
+      modMissingUntil = 0;
+      return result;
+    } catch (error) {
+      if (!canFallback || !isModMissingError(error)) throw error;
+      modMissingUntil = now + MOD_MISSING_BACKOFF_MS;
+    }
+  }
+  const result = await rcon.execute('directMessage', { steamId, message: text });
+  if (result?.confirmed === false) throw new Error('RCON direct message was not confirmed');
+  return { outcome: { message: 'sent via rcon' } };
+}
+
+function resetFallbackForTest() { modMissingUntil = 0; }
 
 // Send what is due for the players who are online now. One message per player
 // per run, oldest first. A player who has gone offline keeps their message
@@ -110,7 +153,7 @@ let delivering = false;
 async function deliver(onlineSteamIds = [], {
   now = Date.now(),
   env = process.env,
-  send = (args) => require('./adminActionsService').sendPrivateMessage(args),
+  send = (args) => sendWithFallback(args, { env, now }),
 } = {}) {
   if (!enabled(env) || delivering) return { sent: 0, skipped: true };
   delivering = true;
@@ -164,6 +207,7 @@ function staffState({ limit = 30 } = {}) {
   return {
     enabled: enabled(),
     config: config(),
+    rconFallback: rconFallbackEnabled(),
     counts: Object.fromEntries(db.prepare(`SELECT status, COUNT(*) AS n FROM ingame_private_messages GROUP BY status`).all().map((r) => [r.status, Number(r.n)])),
     recent: db.prepare(`
       SELECT steam_id, kind, text, status, route, error, created_at, sent_at FROM ingame_private_messages
@@ -172,4 +216,4 @@ function staffState({ limit = 30 } = {}) {
   };
 }
 
-module.exports = { enabled, config, cleanText, toHex, enqueue, deliver, onPresence, staffState, MAX_TEXT };
+module.exports = { enabled, config, cleanText, toHex, enqueue, deliver, onPresence, staffState, sendWithFallback, resetFallbackForTest, MAX_TEXT };

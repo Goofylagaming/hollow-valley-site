@@ -173,7 +173,7 @@ test("DinoStorage and Live Map both include reset controls and their cache-buste
     assert.match(html,/prime-zone-reset\.css\?v=1/);
     assert.match(html,/prime-zone-reset\.js\?v=1/);
   }
-  assert.match(storage,/mydinos\.js\?v=15/);
+  assert.match(storage,/mydinos\.js\?v=16/);
   assert.match(map,/livemap-prime-summary\.js\?v=2/);
   assert.match(read("public/assets/mydinos.js"),/data-prime-zone-reset/);
   assert.match(read("public/assets/livemap-prime-summary.js"),/data-prime-zone-reset/);

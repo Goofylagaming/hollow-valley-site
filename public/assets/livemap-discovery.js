@@ -21,7 +21,9 @@
     const layer = get('tracker-discoveries');
     layer.replaceChildren();
     const map = window.HVLiveMapData;
-    const aligned = map?.mapVersion === data.mapVersion &&
+    // Markers are placed with the catalog's own bounds, so matching bounds is
+    // what matters; the map's source label can change between feeds.
+    const aligned = Boolean(map) &&
       ['minX', 'maxX', 'minY', 'maxY'].every(key => Number.isFinite(data.bounds?.[key]) && data.bounds[key] === map.bounds?.[key]);
     for (const point of aligned ? data.points : []) {
       const left = (point.y - data.bounds.minY) / (data.bounds.maxY - data.bounds.minY);

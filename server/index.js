@@ -16,6 +16,7 @@ const { getSkinStudioSafety, startSkinSharePolicySync } = require("./middleware/
 const authRouter = require("./auth");
 const authSteamRouter = require("./authSteam");
 const authOwnerRouter = require("./authOwner");
+const { createRateLimiter } = require("./middleware/rateLimit");
 const speciesRouter = require("./routes/species");
 const walletRouter = require("./routes/wallet");
 const questsRouter = require("./routes/quests");
@@ -143,11 +144,11 @@ function createApp() {
   app.locals.readiness = require('./services/readiness').installReadiness(
     app, () => db.prepare('SELECT id FROM users LIMIT 1').get(), 'hollow-valley-site');
   app.set("trust proxy", 1);
-  // Serve the independent browser game under the Hollow Valley domain before
-  // Hollow Valley JSON parsing/session middleware. Never forward Steam cookies.
+  // Primalbound now lives only at primalboundgame.com/web; old links redirect.
   app.use("/primalbound", createPrimalboundRouter());
   app.use("/api/stripe/webhook", stripeWebhookRouter);
   app.use(securityHeaders);
+  app.use(createRateLimiter());
   app.use(express.json());
 
   app.use(
@@ -558,6 +559,21 @@ function createApp() {
   });
   app.use(express.static(path.join(__dirname, "..", "public")));
 
+  // A GitHub webhook from the old self-hosted deploy still posts here on every
+  // push. Render deploys from GitHub directly now, so tell the sender it's gone
+  // (GitHub then shows the webhook as failing, a cue to delete it).
+  app.all(["/hooks/deploy", "/hooks/deploy/"], (_req, res) => {
+    res.status(410).json({ error: "This deploy webhook is retired. Delete it in GitHub repository settings.", code: "WEBHOOK_RETIRED" });
+  });
+
+  // Unknown API calls get a real 404 instead of the homepage, so a typo or a
+  // retired endpoint fails clearly and scanners probing /api/.env see nothing.
+  app.all(/^\/(api|auth)(\/|$)/, (_req, res) => {
+    res.status(404).json({ error: "Not found", code: "NOT_FOUND" });
+  });
+  // Dotfile probes (/.env, /.git/config, /wp/.htaccess) never show a page.
+  app.all(/(^|\/)\.(?!well-known(\/|$))[^/]*/, (_req, res) => res.status(404).type("text/plain").send("Not found"));
+
   app.get("*", (req, res) => {
     res.sendFile(path.join(__dirname, "..", "public", "index.html"));
   });
@@ -664,6 +680,8 @@ function startServer() {
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 25000).unref();
   });
+  // Each background job registers its own close handler (about a dozen).
+  server.setMaxListeners(40);
   return server;
 }
 

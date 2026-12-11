@@ -490,3 +490,38 @@ main .section-intro { font-size: 15px !important; line-height: 1.6 !important; c
 main select { min-width: 12ch; }
 main p .small-button { margin-left: 6px; vertical-align: middle; }
 @media (max-width: 640px) { .bodydrop-panel { padding: 20px 18px !important; } }
+
+/* Phones: tab/filter rows wrap instead of hiding the last tabs off-screen. */
+@media (max-width: 600px) {
+  main .filter-row { flex-wrap: wrap; overflow-x: visible; }
+}
+
+/* Readable small text on dark panels (WCAG AA 4.5:1). */
+main .summary-tile > span { color: #a8977f; }
+.empty-roster span { color: #a89a8e; }
+.map-credit { color: #9c8a7a; }
+
+/* Skin Studio: small labels and colour codes were 2.8-4.3:1 on the dark panels; lift them to 4.5:1+. */
+.skin-color-group .skin-color-control code,
+.skin-color-control code,
+.skin-fnf-control > span,
+.skin-color-group-heading span { color: #ab9d8b; }
+.skin-color-group .skin-color-control > span small,
+.skin-fnf-control > small,
+.skin-editor-actions > span,
+.skin-preview-meta small,
+.skin-share-result { color: #a3968a; }
+.skin-preview-meta-3d small { color: #93ab9e !important; }
+.skin-color-group-extended { opacity: 1; }
+.skin-color-group-extended .skin-color-control > span small,
+.skin-color-group-extended .skin-color-control code { color: #a3968a; }
+
+/* Busiest-times line (homepage) and chart (status page). */
+.hv-busy-line { margin: 12px 0 0; color: #b9c9bf; font-size: 14px; line-height: 1.5; }
+.hv-busy-chart { margin-top: 14px; }
+.hv-busy-bars { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; align-items: end; height: 120px; padding-bottom: 20px; position: relative; }
+.hv-busy-bar { position: relative; height: 100%; display: flex; align-items: flex-end; }
+.hv-busy-bar span { display: block; width: 100%; border-radius: 3px 3px 0 0; background: #3f6b52; }
+.hv-busy-bar.is-best span { background: #8fca4a; }
+.hv-busy-bar small { position: absolute; top: 100%; left: 0; margin-top: 4px; white-space: nowrap; color: #a8b8ae; font-size: 12px; }
+.hv-visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

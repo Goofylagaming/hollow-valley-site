@@ -234,3 +234,27 @@ test('activity trend buckets many raw samples into a bounded response', (t) => {
   assert.ok(trend.length > 0);
   assert.ok(trend.some((point) => point.peakPlayers > 0));
 });
+
+test('busy hours average players by Brisbane hour and pick the busiest', () => {
+  const { presence, cleanup } = loadPresence({ snapshot: { online: true, players: [] } });
+  try {
+    const nowMs = Date.parse('2026-12-11T12:00:00Z');
+    const fake = (n) => Array.from({ length: n }, (_, i) => ({ steamId: String(76561198000000000n + BigInt(i)), species: 'Rex' }));
+    for (let d = 1; d <= 4; d += 1) {
+      // 10:00Z is 8 PM in Brisbane; 02:00Z is noon.
+      presence.recordPresenceSample(fake(8 + d), new Date(Date.parse('2026-12-11T10:00:00Z') - d * 86400000).toISOString());
+      presence.recordPresenceSample(fake(2), new Date(Date.parse('2026-12-11T02:00:00Z') - d * 86400000).toISOString());
+    }
+    const result = presence.getBusyHours({ days: 7, nowMs });
+    assert.equal(result.timezone, 'Australia/Brisbane');
+    assert.equal(result.hours.length, 24);
+    assert.equal(result.hours[20].averagePlayers, 10.5);
+    assert.equal(result.hours[20].peakPlayers, 12);
+    assert.equal(result.hours[20].daysSeen, 4);
+    assert.equal(result.hours[12].averagePlayers, 2);
+    assert.equal(result.hours[3].averagePlayers, null);
+    assert.equal(result.busiestHour, 20);
+  } finally {
+    cleanup();
+  }
+});

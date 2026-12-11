@@ -5,11 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Gateway map with live Hollow Valley positions when available and verified activity history during downtime.">
   <title>Live map | Hollow Valley</title>
-  <link rel="stylesheet" href="assets/styles.css?v=38">
+  <link rel="canonical" href="https://hollowvalleyisle.com/livemap">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Hollow Valley Isle">
+  <meta property="og:locale" content="en_AU">
+  <meta property="og:title" content="Live map | Hollow Valley">
+  <meta property="og:description" content="Gateway map with live Hollow Valley positions when available and verified activity history during downtime.">
+  <meta property="og:url" content="https://hollowvalleyisle.com/livemap">
+  <meta property="og:image" content="https://hollowvalleyisle.com/assets/images/og-hollow-valley.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Hollow Valley Isle Server banner with dinosaurs">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Live map | Hollow Valley">
+  <meta name="twitter:description" content="Gateway map with live Hollow Valley positions when available and verified activity history during downtime.">
+  <meta name="twitter:image" content="https://hollowvalleyisle.com/assets/images/og-hollow-valley.jpg">
+  <meta name="theme-color" content="#0b2c21">
+  <link rel="stylesheet" href="assets/styles.css?v=46">
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/prime-zone-reset.css?v=1">
-  <link rel="stylesheet" href="/assets/snapshot-ui.css?v=4">
-  <link rel="stylesheet" href="assets/livemap-trail.css?v=3">
+  <link rel="stylesheet" href="/assets/snapshot-ui.css?v=8">
+  <link rel="stylesheet" href="assets/livemap-trail.css?v=4">
   <link rel="stylesheet" href="assets/territory-map-overlay.css?v=6">
   <link rel="stylesheet" href="assets/livemap-precision.css?v=3">
   <link rel="stylesheet" href="assets/livemap-navigation.css?v=1">
@@ -19,7 +35,7 @@
   <link rel="stylesheet" href="assets/livemap-wanted.css?v=1">
   <link rel="stylesheet" href="assets/livemap-loot.css?v=1">
   <link rel="stylesheet" href="assets/livemap-zones.css?v=1">
-  <link rel="stylesheet" href="/assets/hv-ui.css?v=1">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=3">
 </head>
 <body>
   <div class="app-shell">
@@ -74,9 +90,9 @@
                   <div class="map-layer" id="tracker-labels"></div>
                   <svg class="map-layer" id="tracker-trails" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
                   <div class="map-layer" id="tracker-markers"></div>
-                  <div class="map-layer" id="tracker-wanted" aria-label="Wanted players, rough regions"></div>
-                  <div class="map-layer" id="tracker-zones" aria-label="Safe zones and sanctuaries"></div>
-                  <div class="map-layer" id="tracker-loot" aria-label="Loot drops"></div>
+                  <div class="map-layer" id="tracker-wanted" role="group" aria-label="Wanted players, rough regions"></div>
+                  <div class="map-layer" id="tracker-zones" role="group" aria-label="Safe zones and sanctuaries"></div>
+                  <div class="map-layer" id="tracker-loot" role="group" aria-label="Loot drops"></div>
                   <div class="map-layer" id="tracker-target-pins"></div>
                   <div class="map-layer" id="map-navigation-layer" aria-hidden="true"></div>
                 </div>
@@ -161,17 +177,17 @@
     </main>
     <footer><span>&copy; 2026 Hollow Valley</span><span>ISLE SERVER</span><a href="/">Back to top ↑</a></footer>
   </div>
-  <script src="assets/common.js?v=2026112001"></script>
+  <script src="assets/common.js?v=2026121101"></script>
   <script src="assets/live-map-observation.js?v=1"></script>
-  <script src="assets/livemap.js?v=21"></script>
-  <script src="assets/territory-map-overlay.js?v=8"></script>
+  <script src="assets/livemap.js?v=22"></script>
+  <script src="assets/territory-map-overlay.js?v=9"></script>
   <script src="assets/livemap-precision.js?v=1"></script>
   <script src="assets/livemap-navigation.js?v=1"></script>
   <script src="assets/livemap-pins.js?v=1"></script>
   <script src="assets/livemap-heatmap.js?v=1"></script>
   <script src="assets/livemap-prime-summary.js?v=2"></script>
   <script src="assets/livemap-trail.js?v=2"></script>
-  <script src="assets/livemap-discovery.js?v=4"></script>
+  <script src="assets/livemap-discovery.js?v=5"></script>
   <link rel="stylesheet" href="/assets/livemap-discovery.css?v=1">
   <script src="assets/livemap-wanted.js?v=1"></script>
   <script src="assets/livemap-loot.js?v=1"></script>

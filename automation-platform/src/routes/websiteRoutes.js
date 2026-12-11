@@ -296,6 +296,14 @@ router.get('/map/activity', (req, res) => {
   }
 });
 
+router.get('/presence/busy-hours', (req, res) => {
+  try {
+    res.json(playerPresence.getBusyHours({ days: req.query.days }));
+  } catch (error) {
+    res.status(400).json({ error: error.message || 'Unable to read busy hours.' });
+  }
+});
+
 router.get('/leaderboards/combat', (req, res) => {
   try {
     const hours = Math.max(1, Math.min(24 * 31, Number(req.query.hours) || 24 * 31));
@@ -998,6 +1006,7 @@ router.get('/dinostorage/active-character/:steamId', async (req, res) => {
 router.get('/dinostorage/:steamId', async (req, res) => {
   try {
     const steamId = validateSteamId(req.params.steamId);
+    await dinoScrap.reconcilePendingScraps({ steamId }).catch(() => null);
     const dinos = (await dinoStorage.listStoredDinos(steamId)).map((dino) => ({
       ...dino,
       scrap: dinoScrap.quoteFromDino(dino),
@@ -1072,8 +1081,13 @@ router.post('/dinostorage/scrap', async (req, res) => {
       error.code === 'DINO_LISTED' ? 409 :
       error.code === 'DINO_SCRAP_DISABLED' ? 503 :
       error.code === 'DINO_SCRAP_UNAVAILABLE' ? 409 :
+      error.code === 'DINO_SCRAP_PENDING' ? 202 :
       error.code === 'DINOSTORAGE_COMMAND_TIMEOUT' ? 504 : 400;
-    res.status(status).json({ error: error.message || 'Unable to scrap parked dinosaur.', code: error.code || null });
+    res.status(status).json({
+      error: error.message || 'Unable to scrap parked dinosaur.',
+      code: error.code || null,
+      ...(error.code === 'DINO_SCRAP_PENDING' ? { pending: true, requestId: error.requestId || null } : {}),
+    });
   }
 });
 

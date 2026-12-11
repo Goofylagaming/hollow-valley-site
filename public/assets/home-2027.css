@@ -41,7 +41,7 @@ body.hv-home main.hv-home-main {
   background:
     radial-gradient(900px 420px at 85% 30%, rgba(52,227,155,.10), transparent 60%),
     linear-gradient(135deg, rgba(10,36,28,.96), rgba(5,20,15,.96)),
-    url('/assets/images/hollow-valley-banner.png') center / cover no-repeat;
+    url('/assets/images/hollow-valley-banner.webp') center / cover no-repeat;
   box-shadow: var(--hv-shadow);
   overflow: hidden;
 }

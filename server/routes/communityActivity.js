@@ -22,6 +22,23 @@ function errorResult(res,e) {
   return res.status(status).json({error:status===500?"Community activity unavailable.":e.message,
     code:status===500?"ACTIVITY_UNAVAILABLE":e.code});
 }
+// Public "when is the Valley busiest" chart (Brisbane time). Aggregate counts
+// only; cached for ten minutes so visitors never fan out to automation.
+let busyCache={at:0,value:null};
+router.get("/busy-hours",async(_req,res)=>{
+  res.set("Cache-Control","public, max-age=600");
+  if(busyCache.value&&Date.now()-busyCache.at<600000)return res.json(busyCache.value);
+  try{
+    const value=await require("../services/automationWebsiteClient").getBusyHours({days:14});
+    busyCache={at:Date.now(),value:{available:true,...value}};
+    return res.json(busyCache.value);
+  }catch{
+    if(busyCache.value)return res.json(busyCache.value);
+    res.set("Cache-Control","no-store");
+    return res.json({available:false});
+  }
+});
+router._resetBusyCacheForTest=()=>{busyCache={at:0,value:null};};
 router.use((_req,res,next)=>{res.set("Cache-Control","no-store");next();});
 router.get("/",async(req,res)=>{
   try{return res.json(await activity.overview({hours:req.query.hours}));}

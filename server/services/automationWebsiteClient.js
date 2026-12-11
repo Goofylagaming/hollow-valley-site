@@ -421,6 +421,11 @@ function getMapActivity({ hours = 24 } = {}) {
   return call(`/map/activity?hours=${safeHours}`);
 }
 
+function getBusyHours({ days = 14 } = {}) {
+  const safeDays = Math.max(1, Math.min(31, Math.floor(Number(days) || 14)));
+  return call(`/presence/busy-hours?days=${safeDays}`);
+}
+
 function getPlaytimeLeaderboard({ hours = 24 * 31 } = {}) {
   const safeHours = Math.max(1, Math.min(24 * 31, Number(hours) || 24 * 31));
   return call(`/leaderboards/playtime?hours=${safeHours}`);
@@ -1133,6 +1138,7 @@ module.exports = {
   getEventAttendance,
   setEventAttendance,
   getMapActivity,
+  getBusyHours,
   getPlaytimeLeaderboard,
   getCombatLeaderboard,
   getDiscordBridgeHealth,

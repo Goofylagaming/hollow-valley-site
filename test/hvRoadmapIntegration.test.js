@@ -73,7 +73,7 @@ test("consolidated website retains independent Wallet, Quests and Live Map short
     "/events","/supporter"]){
     assert.match(nav,new RegExp('href="'+href.replace("/","\\/")+'"'));
   }
-  assert.match(nav,/id="primalbound-nav-link"/);
+  assert.doesNotMatch(nav,/id="primalbound-nav-link"/);
   assert.match(nav,/id="valley-legacy-nav" hidden/);
 });
 
@@ -118,7 +118,7 @@ test("integrated homepage retains read-only status, releases and personal progre
   const release=read("public/assets/site-updates.js");
   assert.match(home,/href="\/status"/);
   assert.match(home,/home-updates-list/);
-  assert.match(home,/home-roadmap\.js\?v=20261210-companion14/);
+  assert.match(home,/home-roadmap\.js\?v=20261211-discovery1/);
   assert.match(client,/status\?\.online && !status\?\.stale/);
   assert.match(client,/home-profile-progress/);
   assert.doesNotMatch(release,/\.innerHTML\s*=/);

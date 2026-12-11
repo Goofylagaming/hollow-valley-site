@@ -2,6 +2,9 @@ const { api, escapeHtml } = window.HDS;
 
 const ACTIVE_REFRESH_MS = 3_000;
 const HIDDEN_REFRESH_MS = 30_000;
+// Signed-out visitors get a 401 on every poll; check again only once a minute.
+const SIGNED_OUT_REFRESH_MS = 60_000;
+let mapSignedOut = false;
 let mapRefreshTimer = null;
 let mapLoadInFlight = false;
 
@@ -713,6 +716,7 @@ async function loadMap() {
   const status = document.getElementById("tracker-status");
   try {
     const data = window.HVLiveMapObservation.current(await api("/api/map/positions"));
+    mapSignedOut = false;
     lastMapState = data;
     window.HVLiveMapState = data;
     window.dispatchEvent(new CustomEvent("hv:map-state", { detail: data }));
@@ -736,6 +740,7 @@ async function loadMap() {
     renderMe({connected:false,sourceStatus:'unavailable'});
 
     if (err && err.status === 401) {
+      mapSignedOut = true;
       if (status) status.textContent = "Sign in to see your character · no player positions are shown";
       const panel = document.getElementById("tracker-character");
       if (panel) {
@@ -761,7 +766,7 @@ async function loadMap() {
 
 function scheduleMapRefresh({ immediate = false } = {}) {
   if (mapRefreshTimer) clearTimeout(mapRefreshTimer);
-  const delay = document.hidden ? HIDDEN_REFRESH_MS : ACTIVE_REFRESH_MS;
+  const delay = mapSignedOut ? SIGNED_OUT_REFRESH_MS : document.hidden ? HIDDEN_REFRESH_MS : ACTIVE_REFRESH_MS;
   if (immediate) loadMap();
   mapRefreshTimer = setTimeout(async function refreshMapLoop() {
     await loadMap();

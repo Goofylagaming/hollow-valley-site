@@ -444,9 +444,8 @@ window.HDS = (function () {
       const response = await fetch("/partials/nav.html?v=liveplayers1", { cache: "no-store", credentials: "same-origin" });
       if (!response.ok) throw new Error(`Navigation returned HTTP ${response.status}`);
       slot.innerHTML = await response.text();
-      // Correct old PRIMALBOUND links even if a stale partial escapes an intermediary cache.
-      const primalboundLink = slot.querySelector("#primalbound-nav-link");
-      if (primalboundLink) primalboundLink.setAttribute("href", "/primalbound/");
+      // Primalbound moved to primalboundgame.com; drop the link from any stale cached partial.
+      slot.querySelector("#primalbound-nav-link")?.remove();
     } catch (err) {
       console.error("Failed to load nav partial", err);
       return;

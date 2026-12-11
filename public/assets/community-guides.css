@@ -7,7 +7,7 @@
 }
 .hv-guide-hero {
   padding:clamp(24px,4vw,48px);
-  background:linear-gradient(115deg,rgba(3,27,19,.96),rgba(20,61,43,.88)),url('/assets/images/hollow-valley-banner.png') center/cover;
+  background:linear-gradient(115deg,rgba(3,27,19,.96),rgba(20,61,43,.88)),url('/assets/images/hollow-valley-banner.webp') center/cover;
   border:1px solid rgba(121,172,115,.45);border-radius:14px;
 }
 .hv-guide-eyebrow {margin:0 0 12px;color:#9de4b2;font-size:12px;font-weight:800;letter-spacing:.17em;}

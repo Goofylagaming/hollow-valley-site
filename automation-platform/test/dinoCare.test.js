@@ -107,3 +107,18 @@ test('the game mods route and handle both Dino Care verbs', () => {
   const sources = require('../src/services/commandBridgeService');
   assert.ok(sources);
 });
+
+test('a timed-out Dino Care request refunds later if the game refuses', async (t) => {
+  const { service, economy } = load(t);
+  fund(economy, STEAM, 200);
+  await assert.rejects(service.request(STEAM, 'unstuck', { env: ENV_ON, runCommand: async () => {
+    throw Object.assign(new Error('timed out'), { code: 'ADMIN_ACTION_COMMAND_TIMEOUT', requestId: 'care-late-1' });
+  } }), (e) => e.status === 504);
+  assert.equal(balance(economy, STEAM), 50);
+  let asked = null;
+  const result = await service.reconcileUnknown({ readOutcome: async (c) => { asked = c; return { state: 'failed', message: 'no live dino' }; } });
+  assert.deepEqual(asked, { id: 'care-late-1', steam: STEAM, verb: 'unstuck' });
+  assert.equal(result.refunded, 1);
+  assert.equal(balance(economy, STEAM), 200);
+  assert.equal((await service.reconcileUnknown({ readOutcome: async () => ({ state: 'failed' }) })).checked, 0);
+});

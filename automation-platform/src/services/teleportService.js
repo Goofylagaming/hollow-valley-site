@@ -39,6 +39,14 @@ db.exec(`
     ON teleport_requests(steam_id, requested_at DESC);
 `);
 
+// Timed-out requests remember their game command so a later answer can settle
+// them: a refusal (or a command that expired before reaching the game) refunds.
+for (const [column, type] of [['command_id', 'TEXT'], ['pay_with', 'TEXT']]) {
+  if (!db.prepare('PRAGMA table_info(teleport_requests)').all().some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE teleport_requests ADD COLUMN ${column} ${type}`);
+  }
+}
+
 const PENDING_STALE_MS = 60 * 1000;
 
 function flag(value) {
@@ -274,6 +282,10 @@ async function request(steamIdInput, targetSteamIdInput, {
       // The game may still move the dinosaur, so the coins are not refunded
       // automatically. Staff can see the request and refund it if it never ran.
       finish('unknown', 'The game server did not confirm in time. It may still apply.');
+      if (error.requestId) {
+        db.prepare('UPDATE teleport_requests SET command_id = ?, pay_with = ? WHERE id = ?')
+          .run(String(error.requestId), usePoints ? 'points' : 'coins', id);
+      }
       throw serviceError(504, 'TELEPORT_TIMEOUT',
         'The game server did not confirm in time. Check in-game before trying again; contact staff if you were charged but not moved.',
         { requestId: id });
@@ -295,9 +307,56 @@ async function request(steamIdInput, targetSteamIdInput, {
   }
 }
 
+// Settles timed-out teleports once the game answers. Refunds use the same
+// idempotency keys as an immediate refund, so they can never pay twice.
+async function reconcileUnknown({ readOutcome = (command) => require('./commandBridgeService').readOutcome(command), maxAgeMs = 24 * 60 * 60 * 1000 } = {}) {
+  const since = new Date(Date.now() - maxAgeMs).toISOString();
+  const rows = db.prepare(`SELECT * FROM teleport_requests
+    WHERE status = 'unknown' AND command_id IS NOT NULL AND requested_at >= ? LIMIT 100`).all(since);
+  let confirmed = 0;
+  let refunded = 0;
+  for (const row of rows) {
+    let outcome = null;
+    try { outcome = await readOutcome({ id: row.command_id, steam: row.steam_id, verb: 'teleport_to' }); } catch { outcome = null; }
+    const done = (status, message, wasRefunded = false) => db.prepare(`UPDATE teleport_requests
+      SET status = ?, message = ?, refunded = ?, completed_at = ? WHERE id = ? AND status = 'unknown'`)
+      .run(status, String(message || '').slice(0, 300) || null, wasRefunded ? 1 : 0, new Date().toISOString(), row.id);
+    if (outcome?.state === 'confirmed') {
+      done('confirmed', outcome.message || 'Teleported (confirmed late).');
+      confirmed += 1;
+    } else if (outcome?.state === 'failed') {
+      if (row.cost > 0) {
+        if (row.pay_with === 'points') {
+          require('./valleyPointsService').refundSpend(row.steam_id, row.cost, { key: `teleport:${row.id}`, reason: 'Teleport refund: the game did not move your dinosaur' });
+        } else {
+          economy.applyWalletTransaction({
+            steamId: row.steam_id, amount: row.cost, kind: 'teleport_refund',
+            reason: 'Teleport refund: the game did not move your dinosaur',
+            idempotencyKey: `teleport-refund:${row.id}`, referenceType: 'teleport_request', referenceId: row.id,
+            metadata: { targetSteamId: row.target_steam_id, late: true },
+          });
+        }
+      }
+      done('failed', outcome.message || 'The game did not move your dinosaur.', row.cost > 0);
+      refunded += 1;
+    }
+  }
+  return { checked: rows.length, confirmed, refunded };
+}
+
+function startUnknownReconciler() {
+  const timer = setInterval(() => {
+    reconcileUnknown().catch((error) => console.warn('[teleport-reconcile]', error.message));
+  }, 30_000);
+  timer.unref?.();
+  return timer;
+}
+
 module.exports = {
   config,
   state,
   request,
+  reconcileUnknown,
+  startUnknownReconciler,
   _test: { db },
 };
