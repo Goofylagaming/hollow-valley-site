@@ -15,7 +15,7 @@
 // Off unless LOOT_DROPS_ENABLED=1.
 const { randomUUID } = require("node:crypto");
 const { db } = require("../db");
-const { REGIONS, toLatLong, fromRconLocation, project } = require("../evrimaMap");
+const { REGIONS, toLatLong, fromRconLocation, project, gridCell } = require("../evrimaMap");
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS loot_drops (
@@ -150,6 +150,16 @@ async function payPending(credit) {
   }
 }
 
+// In-game text for a new drop. Players can read Lat/Long on the in-game map,
+// so give the exact spot, not just the region name.
+function dropMessage(drop, cfg = config()) {
+  const lat = Math.round(drop.coords.lat), long = Math.round(drop.coords.long);
+  const cell = gridCell(lat * 1000, long * 1000);
+  const where = drop.region ? ` near ${drop.region}` : "";
+  return `LOOT DROP at ${cell ? cell + " " : ""}(Lat ${lat}, Long ${long})${where}! ` +
+    `${drop.coins} Valley Coin to the first dinosaur there. ${Math.round(cfg.minutes)} min to claim.`;
+}
+
 function start({ credit, announce, intervalMs = 15_000, env = process.env } = {}) {
   const cfg = config(env);
   if (!cfg.enabled) return null;
@@ -158,11 +168,14 @@ function start({ credit, announce, intervalMs = 15_000, env = process.env } = {}
   const timer = setInterval(async () => {
     try {
       const state = status.getState();
-      if (cfg.autoMinutes > 0 && state.online && Date.now() - lastAuto >= cfg.autoMinutes * 60_000) {
+      // Only drop loot when someone is on to chase it: a drop placed on an
+      // empty server just expires unseen.
+      const playersOn = Array.isArray(state.players) ? state.players.length : 0;
+      if (cfg.autoMinutes > 0 && state.online && playersOn > 0 && Date.now() - lastAuto >= cfg.autoMinutes * 60_000) {
         lastAuto = Date.now();
         try {
           const drop = place({ by: "system" }, { env });
-          if (cfg.announce && announce) announce(`Loot drop near ${drop.region}! ${drop.coins} Valley Coin to the first dinosaur there.`);
+          if (cfg.announce && announce) announce(dropMessage(drop, cfg));
         } catch (error) { if (error.status !== 409) console.warn("[loot]", error.message); }
       }
       const won = await tick({ characters: state.characters, env, credit });
@@ -173,4 +186,4 @@ function start({ credit, announce, intervalMs = 15_000, env = process.env } = {}
   return timer;
 }
 
-module.exports = { config, list, place, cancel, tick, start, publicDrop };
+module.exports = { config, list, place, cancel, tick, start, publicDrop, dropMessage };
