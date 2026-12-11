@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self'">
+<title>Hollow Valley Companion</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0c08; color: #ece3cb; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  .bar { height: 38px; display: flex; align-items: center; justify-content: space-between; padding-left: 14px; -webkit-app-region: drag; border-bottom: 1px solid #1f1c16; }
+  .bar b { font-size: 13px; letter-spacing: .08em; color: #a3d63a; }
+  .bar nav { display: flex; height: 100%; -webkit-app-region: no-drag; }
+  .bar button { width: 46px; height: 100%; border: 0; background: transparent; color: #ece3cb; font-size: 14px; cursor: pointer; }
+  .bar button:hover { background: #1f1c16; }
+  .bar button.x:hover { background: #a3322a; }
+  main { height: calc(100% - 38px); display: grid; place-items: center; padding: 24px; }
+  .card { max-width: 440px; text-align: center; }
+  h1 { margin: 0 0 8px; font-size: 22px; }
+  p { margin: 0 0 18px; color: #b5ad99; }
+  #detail { margin-top: 12px; font-size: 13px; color: #857e6c; min-height: 20px; }
+  .retry { background: #a3d63a; color: #14130f; border: 0; border-radius: 8px; padding: 10px 22px; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .retry:disabled { opacity: .6; cursor: default; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <b>HOLLOW VALLEY</b>
+    <nav>
+      <button type="button" id="min" title="Minimise">&#8211;</button>
+      <button type="button" id="max" title="Maximise">&#9633;</button>
+      <button type="button" id="close" class="x" title="Close">&#10005;</button>
+    </nav>
+  </div>
+  <main>
+    <div class="card">
+      <h1 id="title">Can't reach Hollow Valley</h1>
+      <p id="text">Check your internet connection. If it's working, the website may be restarting; it usually comes back within a minute.</p>
+      <button type="button" class="retry" id="retry">Try again</button>
+      <p id="detail"></p>
+    </div>
+  </main>
+  <script src="offline.js"></script>
+</body>
+</html>

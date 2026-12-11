@@ -580,6 +580,41 @@ router.post("/feature-announcement", async (req, res) => {
   }
 });
 
+// Owner console quick action: one message to the Discord channels ticked.
+// In-game delivery is a separate console job (RCON announce, 200 characters).
+router.post("/console-announcement", async (req, res) => {
+  if (!req.is("application/json")) return res.status(415).json({ error: "JSON is required." });
+  if (req.headers["sec-fetch-site"] === "cross-site") return res.status(403).json({ error: "Cross-site request rejected." });
+  const body = req.body || {};
+  const message = String(body.message || "").trim();
+  const title = String(body.title || "").trim();
+  if (!message || message.length > 1800 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(message)) {
+    return res.status(400).json({ error: "Write an announcement of 1–1,800 characters." });
+  }
+  if (title.length > 80 || /[\x00-\x1f\x7f]/.test(title)) {
+    return res.status(400).json({ error: "The title must be up to 80 characters on one line." });
+  }
+  const targets = body.targets;
+  if (!Array.isArray(targets) || targets.length < 1 || targets.length > 3 || new Set(targets).size !== targets.length ||
+      targets.some((t) => !["events", "announcements", "kill-feed"].includes(t))) {
+    return res.status(400).json({ error: "Choose at least one Discord channel." });
+  }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(body.requestId || ""))) {
+    return res.status(400).json({ error: "A valid announcement request ID is required." });
+  }
+  const actorSteamId = String(req.user?.steam_id || "").trim();
+  if (!/^\d{17}$/.test(actorSteamId)) return res.status(403).json({ error: "Steam-linked admin access is required." });
+  try {
+    res.set("Cache-Control", "no-store");
+    return res.status(202).json(await automation.queueAdminConsoleAnnouncement({
+      title, message, targets, requestId: String(body.requestId), actorSteamId,
+    }));
+  } catch (error) {
+    const mapped = mapAutomationError(error, "Could not queue the announcement.");
+    return res.status(mapped.status).json(mapped.body);
+  }
+});
+
 router.post("/corpse-wipe", async (req, res) => {
   if (String(req.body?.confirm || "") !== "WIPE CORPSES") {
     return res.status(400).json({ error: 'Type "WIPE CORPSES" exactly to confirm this action.' });

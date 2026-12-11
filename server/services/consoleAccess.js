@@ -71,6 +71,8 @@ const ACTION_PERMISSIONS = Object.freeze({
   aievent_stop: "ai.events",
   aievent_killall: "ai.events",
   ai_spawn: "ai.events",
+  ai_boss: "ai.events",
+  deino_land: "ai.events",
   backup_saves: "backups.manage",
   restore_saves: "backups.manage",
   sync_vips: "settings.edit",

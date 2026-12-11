@@ -74,7 +74,7 @@ kbd { display: inline-block; padding: 1px 7px; border: 1px solid var(--hvc-line)
 
 /* Main */
 .hvc-main { overflow-y: auto; padding: 30px 32px 40px; min-height: 0; }
-.hvc-head small, .hvc-card > small, .hvc-meters small { display: block; color: var(--hvc-muted); font: 500 11px Oswald, sans-serif; letter-spacing: .28em; }
+.hvc-head small, .hvc-card > small, .hvc-meters small, .hvc-coins small { display: block; color: var(--hvc-muted); font: 500 11px Oswald, sans-serif; letter-spacing: .28em; }
 .hvc-head h1 { margin: 6px 0 22px; color: var(--hvc-bone); font: 600 32px/1.1 Oswald, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
 .hvc-section { max-width: 1180px; }
 
@@ -235,3 +235,21 @@ body.in-app .browser-only { display: none; }
 .hvc-alert[data-kind="error"] { border-color: rgba(224, 97, 79, .5); background: rgba(224, 97, 79, .1); }
 .hvc-ext { opacity: .9; }
 .hvc-nav a.has-update::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--hvc-gold); box-shadow: 0 0 8px var(--hvc-gold); }
+
+/* Play button on the in-game card (app only). */
+.hvc-play { height: 40px; min-width: 0; padding: 0 16px; font-size: 14px; margin-right: 10px; }
+.hvc-play:disabled { opacity: .7; cursor: default; }
+
+/* Valley Coin and daily bonus (dashboard). */
+.hvc-col > .hvc-card + .hvc-coins { margin-top: 18px; }
+.hvc-coin-bonus { text-align: right; }
+.hvc-coin-bonus p { margin: 6px 0 0; color: var(--hvc-muted); font-size: 12.5px; }
+/* My Dinosaur and alert switches. */
+#section-dinos .hvc-card + .hvc-card { margin-top: 18px; }
+.hvc-care-confirm { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--hvc-gold); border-radius: 3px; }
+.hvc-care-confirm p { margin: 0; }
+.hvc-alert-kinds { margin: 4px 0 0 26px; }
+.hvc-alert-kinds[data-off="1"] { opacity: .5; }
+.hvc-item .hvc-button { margin-top: 8px; }
+button.hvc-button { cursor: pointer; font-family: inherit; }
+button.hvc-button:disabled { opacity: .5; cursor: default; }

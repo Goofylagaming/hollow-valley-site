@@ -61,7 +61,11 @@ test("saved points need the staff member's own live dinosaur and keep its real h
   const p = world.savePointHere({ kind: "spawn", name: "Meadow", staffSteamId: STAFF, characters: [ch(STAFF, "Rex", 1, at(-100, 200, 5432))] });
   assert.equal(p.coords.lat, -100);
   assert.equal(world.listPoints("spawn", { staff: true })[0].game.z, 5432);
-  assert.equal(JSON.stringify(world.listPoints()).includes("5432"), false, "public list has no game heights");
+  // Check the fields, not the text: a random point id can contain "5432".
+  for (const point of world.listPoints()) {
+    assert.equal(point.game, undefined, "public list has no game coordinates");
+    assert.equal(JSON.stringify({ ...point, id: null }).includes("5432"), false, "public list has no game heights");
+  }
   world.savePointHere({ kind: "arena", name: "Pit 1", staffSteamId: STAFF, characters: [ch(STAFF, "Rex", 1, at(0, 0))] });
   world.savePointHere({ kind: "arena", name: "Pit 2", staffSteamId: STAFF, characters: [ch(STAFF, "Rex", 1, at(0, 0))] });
   assert.deepEqual(world.listPoints("arena").map((x) => x.name), ["Pit 2"], "only one arena spot at a time");
