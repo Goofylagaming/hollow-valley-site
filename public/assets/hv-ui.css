@@ -500,3 +500,18 @@ main p .small-button { margin-left: 6px; vertical-align: middle; }
 main .summary-tile > span { color: #a8977f; }
 .empty-roster span { color: #a89a8e; }
 .map-credit { color: #9c8a7a; }
+
+/* Skin Studio: small labels and colour codes were 2.8-4.3:1 on the dark panels; lift them to 4.5:1+. */
+.skin-color-group .skin-color-control code,
+.skin-color-control code,
+.skin-fnf-control > span,
+.skin-color-group-heading span { color: #ab9d8b; }
+.skin-color-group .skin-color-control > span small,
+.skin-fnf-control > small,
+.skin-editor-actions > span,
+.skin-preview-meta small,
+.skin-share-result { color: #a3968a; }
+.skin-preview-meta-3d small { color: #93ab9e !important; }
+.skin-color-group-extended { opacity: 1; }
+.skin-color-group-extended .skin-color-control > span small,
+.skin-color-group-extended .skin-color-control code { color: #a3968a; }
