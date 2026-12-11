@@ -3,6 +3,7 @@ const { randomBytes, scrypt: scryptCallback, timingSafeEqual } = require("node:c
 const { promisify } = require("node:util");
 const { db } = require("./db");
 const totp = require("./services/totp");
+const { visitorKey } = require("./middleware/rateLimit");
 
 const router = express.Router();
 const scrypt = promisify(scryptCallback);
@@ -23,7 +24,7 @@ function sameOrigin(req) {
 }
 
 function keyFor(req) {
-  return String(req.ip || req.socket.remoteAddress || "unknown");
+  return visitorKey(req);
 }
 
 function isBlocked(key) {

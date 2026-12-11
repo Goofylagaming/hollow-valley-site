@@ -16,6 +16,7 @@ const { getSkinStudioSafety, startSkinSharePolicySync } = require("./middleware/
 const authRouter = require("./auth");
 const authSteamRouter = require("./authSteam");
 const authOwnerRouter = require("./authOwner");
+const { createRateLimiter } = require("./middleware/rateLimit");
 const speciesRouter = require("./routes/species");
 const walletRouter = require("./routes/wallet");
 const questsRouter = require("./routes/quests");
@@ -148,6 +149,7 @@ function createApp() {
   app.use("/primalbound", createPrimalboundRouter());
   app.use("/api/stripe/webhook", stripeWebhookRouter);
   app.use(securityHeaders);
+  app.use(createRateLimiter());
   app.use(express.json());
 
   app.use(
@@ -557,6 +559,14 @@ function createApp() {
     res.sendFile(path.join(__dirname, "..", "public", "partials", "nav.html"));
   });
   app.use(express.static(path.join(__dirname, "..", "public")));
+
+  // Unknown API calls get a real 404 instead of the homepage, so a typo or a
+  // retired endpoint fails clearly and scanners probing /api/.env see nothing.
+  app.all(/^\/(api|auth)(\/|$)/, (_req, res) => {
+    res.status(404).json({ error: "Not found", code: "NOT_FOUND" });
+  });
+  // Dotfile probes (/.env, /.git/config, /wp/.htaccess) never show a page.
+  app.all(/(^|\/)\.(?!well-known(\/|$))[^/]*/, (_req, res) => res.status(404).type("text/plain").send("Not found"));
 
   app.get("*", (req, res) => {
     res.sendFile(path.join(__dirname, "..", "public", "index.html"));
