@@ -6,7 +6,7 @@
   justify-content:space-between; flex-wrap:wrap; gap:15px 22px;
   padding:22px clamp(20px,4vw,54px);
   border:1px solid rgba(97,170,113,.3); border-radius:12px;
-  background:linear-gradient(110deg,#071e19ed,#0b2c21d9),url('/assets/images/hollow-valley-banner.png') center/cover;
+  background:linear-gradient(110deg,#071e19ed,#0b2c21d9),url('/assets/images/hollow-valley-banner.webp') center/cover;
 }
 .snapshot-welcome.home-hub-welcome::before { display:none; }
 .snapshot-welcome.home-hub-welcome h1 { margin:0; font:600 clamp(25px,2.7vw,40px)/1.18 Georgia,serif; color:#f5ecce; }

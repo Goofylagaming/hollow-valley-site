@@ -3,7 +3,7 @@
 .hv-updates-eyebrow { margin:0 0 11px; color:#9fdfb0; font:800 12px Manrope,Arial,sans-serif; letter-spacing:.17em; }
 .hv-updates-hero {
   border:1px solid #416c50; border-radius:13px; padding:clamp(22px,4vw,46px);
-  background:linear-gradient(105deg,#071f18f0,#1d432ee0),url('/assets/images/hollow-valley-banner.png') center/cover;
+  background:linear-gradient(105deg,#071f18f0,#1d432ee0),url('/assets/images/hollow-valley-banner.webp') center/cover;
 }
 .hv-updates-hero h1 { font:600 clamp(32px,4.4vw,59px)/1.1 Georgia,serif; margin:0 0 14px; color:#f4e5b8; }
 .hv-updates-hero > p:not(.hv-updates-eyebrow) { max-width:790px; color:#c9dacf; font-size:14px; line-height:1.7; }

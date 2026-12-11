@@ -674,6 +674,8 @@ function startServer() {
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 25000).unref();
   });
+  // Each background job registers its own close handler (about a dozen).
+  server.setMaxListeners(40);
   return server;
 }
 
