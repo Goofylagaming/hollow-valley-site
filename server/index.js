@@ -581,7 +581,8 @@ function startServer() {
       try { require("./services/serverManagement").queueConsoleAction({ action: "announce", params: { message }, system: true }); }
       catch (error) { console.warn("[announce]", error.message); }
     };
-    const lootTimer = require("./services/lootDrops").start({ credit: rewardCredit, announce: systemAnnounce });
+    const lootTimer = require("./services/lootDrops").start({ credit: rewardCredit, announce: systemAnnounce,
+      queueAction: (job) => require("./services/serverManagement").queueConsoleAction(job) });
     server.once("close", () => { if (lootTimer) clearInterval(lootTimer); });
     const queueSkipTimer = require("./services/supporterQueueSkip").start({
       queue: (job) => require("./services/serverManagement").queueConsoleAction(job),

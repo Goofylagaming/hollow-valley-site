@@ -309,3 +309,22 @@ test("loot drop message gives the grid cell and exact Lat/Long", () => {
   assert.match(msg, /^LOOT DROP at [A-T]\d{1,2} \(Lat -345, Long 353\) near North Plains! 500 Valley Coin/);
   assert.ok(msg.length <= 200, msg.length);
 });
+
+test("loot drop carcass job targets the drop spot with an allowed species", () => {
+  const { carcassJob, CARCASS_SPECIES } = require("../server/services/lootDrops");
+  const job = carcassJob({ coords: { lat: -345, long: 353 } }, () => 0);
+  assert.equal(job.action, "loot_carcass");
+  assert.equal(job.system, true);
+  assert.deepEqual(job.params, { x: -345000, y: 353000, species: CARCASS_SPECIES[0], growth: 1 });
+  const clean = management.CONSOLE_ACTIONS.loot_carcass.params(job.params);
+  assert.deepEqual(clean, job.params);
+  assert.throws(() => management.CONSOLE_ACTIONS.loot_carcass.params({ ...job.params, species: "Tyrannosaurus" }), /allowlist/);
+  assert.throws(() => management.CONSOLE_ACTIONS.loot_carcass.params({ ...job.params, growth: 0.2 }), /Growth/);
+});
+
+test("loot drop guard job targets the drop spot", () => {
+  const { guardJob } = require("../server/services/lootDrops");
+  const job = guardJob({ coords: { lat: -277.9, long: 229.3 } });
+  assert.deepEqual(job, { action: "loot_guard", params: { x: -277900, y: 229300 }, system: true });
+  assert.deepEqual(management.CONSOLE_ACTIONS.loot_guard.params(job.params), job.params);
+});
