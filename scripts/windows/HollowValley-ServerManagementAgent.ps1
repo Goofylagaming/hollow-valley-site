@@ -1,4 +1,4 @@
-# Hollow Valley owner management agent v0.9
+# Hollow Valley owner management agent v0.9.1
 # Outbound HTTPS only. No inbound RDP, RCON, WinRM or arbitrary shell endpoint.
 # v0.3 adds the owner console actions. Every action is a fixed, named operation
 # with re-validated parameters: local RCON on 127.0.0.1, four allowlisted
@@ -690,6 +690,43 @@ try {
     # AdminActions mod (v009+) reads one JSON line per call; fixed verbs only.
     # HerbiCare player messages (v0.8.1). The mod can't reach the chat box
     # itself, so it leaves {"steam":"...","text":"..."} lines for the agent.
+    # v0.9.1: boss Rex appeared / died lines from EventAI pack 9.4 (ModsEventAISavedoss_events.ndjson).
+    # Each fresh line (under 2 minutes old) is announced in game with the RCON announcement (0x10) and posted
+    # to the website (/boss-events) for the Discord alert and rewards. Only known fields are forwarded.
+    function Send-BossEvents {
+        $outbox = Join-Path $EventAiSaved 'boss_events.ndjson'
+        $stash = $outbox + '.sending'
+        if (-not (Test-Path -LiteralPath $stash)) {
+            if (-not (Test-Path -LiteralPath $outbox)) { return 0 }
+            Move-Item -LiteralPath $outbox -Destination $stash -Force
+        }
+        $lines = @(Get-Content -LiteralPath $stash -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -match 'S' })
+        $events = New-Object System.Collections.Generic.List[object]
+        foreach ($line in ($lines | Select-Object -Last 10)) {
+            try {
+                $m = $line | ConvertFrom-Json
+                $type = [string]$m.type
+                if ($type -notin @('appeared', 'died')) { continue }
+                if ([string]$m.id -notmatch '^[w-]{3,40}$') { continue }
+                $at = 0L
+                if (-not [long]::TryParse([string]$m.at, [ref]$at)) { continue }
+                if (([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - $at) -gt 120) { continue }
+                $nearby = @(@($m.nearby) | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^d{17}$' } | Select-Object -First 20)
+                $events.Add(@{ type = $type; id = [string]$m.id; at = $at; x = [double]$m.x; y = [double]$m.y; lived = [int]$m.lived; nearby = $nearby })
+                $text = if ($type -eq 'appeared') { 'BOSS REX HAS APPEARED! The Inferno Tyrant is hunting - bring friends.' } else { 'BOSS REX HAS FALLEN! Rewards go to everyone who was close.' }
+                try { $null = Invoke-HVRcon -Code 0x10 -Arguments $text } catch { Write-Warning ('Boss announce failed: ' + $_.Exception.GetType().Name) }
+            } catch {
+                Write-Warning ('Boss event skipped: ' + $_.Exception.GetType().Name)
+            }
+        }
+        # the stash is removed before posting, so an announcement is never repeated if the website is down
+        Remove-Item -LiteralPath $stash -Force -ErrorAction SilentlyContinue
+        if ($events.Count -gt 0) {
+            $null = Send-Json -Path '/boss-events' -Body @{ events = @($events) }
+        }
+        return $events.Count
+    }
+
     function Send-HerbiCareMessages {
         $outbox = Join-Path $ModsDir 'HerbiCare\Saved\outbox.ndjson'
         $stash = $outbox + '.sending'
@@ -989,6 +1026,11 @@ try {
                 $null = Send-HerbiCareMessages
             } catch {
                 Write-Warning ("HerbiCare outbox failed: " + $_.Exception.GetType().Name)
+            }
+            try {
+                $null = Send-BossEvents
+            } catch {
+                Write-Warning ("Boss events failed: " + $_.Exception.GetType().Name)
             }
             for ($jobRound = 0; $jobRound -lt 5; $jobRound++) {
                 $next = Invoke-RestMethod -Uri ($apiBase + '/next') -Method Get -Headers $headers -TimeoutSec 15
