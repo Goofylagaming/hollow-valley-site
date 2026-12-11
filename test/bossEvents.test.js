@@ -47,7 +47,7 @@ test("boss events: failed rewards are retried, webhook and rewards can be off", 
 
 test("agent relays boss events: announce once, post known fields only", () => {
   const script = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
-  const fn = script.slice(script.indexOf("function Send-BossEvents"), script.indexOf("function Invoke-AdminActions"));
+  const fn = script.slice(script.indexOf("function Send-BossEvents"), script.indexOf("function Send-HerbiCareMessages"));
   assert.match(fn, /Invoke-HVRcon -Code 0x10/);
   assert.match(fn, /-gt 120/, "stale lines are dropped");
   assert.ok(fn.indexOf("Remove-Item -LiteralPath $stash") < fn.indexOf("Send-Json -Path '/boss-events'"), "stash removed before posting");

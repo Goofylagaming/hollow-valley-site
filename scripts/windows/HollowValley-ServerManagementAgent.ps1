@@ -690,39 +690,6 @@ try {
     # AdminActions mod (v009+) reads one JSON line per call; fixed verbs only.
     # HerbiCare player messages (v0.8.1). The mod can't reach the chat box
     # itself, so it leaves {"steam":"...","text":"..."} lines for the agent.
-    function Send-HerbiCareMessages {
-        $outbox = Join-Path $ModsDir 'HerbiCare\Saved\outbox.ndjson'
-        $stash = $outbox + '.sending'
-        if (-not (Test-Path -LiteralPath $stash)) {
-            if (-not (Test-Path -LiteralPath $outbox)) { return 0 }
-            Move-Item -LiteralPath $outbox -Destination $stash -Force
-        }
-        $lines = @(Get-Content -LiteralPath $stash -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '\S' })
-        Remove-Item -LiteralPath $stash -Force -ErrorAction SilentlyContinue
-        $sent = 0
-        foreach ($line in ($lines | Select-Object -Last 10)) {
-            try {
-                $m = $line | ConvertFrom-Json
-                $steam = [string]$m.steam
-                if ($steam -notmatch '^\d{17}$') { continue }
-                # drop stale lines (e.g. left while the agent was stopped)
-                $ts = 0L
-                if ($null -ne $m.ts -and [long]::TryParse([string]$m.ts, [ref]$ts)) {
-                    if (([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - $ts) -gt 120) { continue }
-                }
-                $text = ([string]$m.text) -replace '[\x00-\x1f\x7f]', ' ' -replace ',', ' -' -replace '\s+', ' '
-                $text = $text.Trim()
-                if (-not $text) { continue }
-                if ($text.Length -gt 180) { $text = $text.Substring(0, 180) }
-                $null = Invoke-HVRcon -Code 0x11 -Arguments "$steam,$text"
-                $sent++
-            } catch {
-                Write-Warning ("HerbiCare message failed: " + $_.Exception.GetType().Name)
-            }
-        }
-        return $sent
-    }
-
     # v0.9.1: boss Rex appeared / died lines from EventAI pack 9.4 (ModsEventAISavedoss_events.ndjson).
     # Each fresh line (under 2 minutes old) is announced in game with the RCON announcement (0x10) and posted
     # to the website (/boss-events) for the Discord alert and rewards. Only known fields are forwarded.
@@ -758,6 +725,39 @@ try {
             $null = Send-Json -Path '/boss-events' -Body @{ events = @($events) }
         }
         return $events.Count
+    }
+
+    function Send-HerbiCareMessages {
+        $outbox = Join-Path $ModsDir 'HerbiCare\Saved\outbox.ndjson'
+        $stash = $outbox + '.sending'
+        if (-not (Test-Path -LiteralPath $stash)) {
+            if (-not (Test-Path -LiteralPath $outbox)) { return 0 }
+            Move-Item -LiteralPath $outbox -Destination $stash -Force
+        }
+        $lines = @(Get-Content -LiteralPath $stash -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '\S' })
+        Remove-Item -LiteralPath $stash -Force -ErrorAction SilentlyContinue
+        $sent = 0
+        foreach ($line in ($lines | Select-Object -Last 10)) {
+            try {
+                $m = $line | ConvertFrom-Json
+                $steam = [string]$m.steam
+                if ($steam -notmatch '^\d{17}$') { continue }
+                # drop stale lines (e.g. left while the agent was stopped)
+                $ts = 0L
+                if ($null -ne $m.ts -and [long]::TryParse([string]$m.ts, [ref]$ts)) {
+                    if (([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - $ts) -gt 120) { continue }
+                }
+                $text = ([string]$m.text) -replace '[\x00-\x1f\x7f]', ' ' -replace ',', ' -' -replace '\s+', ' '
+                $text = $text.Trim()
+                if (-not $text) { continue }
+                if ($text.Length -gt 180) { $text = $text.Substring(0, 180) }
+                $null = Invoke-HVRcon -Code 0x11 -Arguments "$steam,$text"
+                $sent++
+            } catch {
+                Write-Warning ("HerbiCare message failed: " + $_.Exception.GetType().Name)
+            }
+        }
+        return $sent
     }
 
     function Invoke-AdminActions {
