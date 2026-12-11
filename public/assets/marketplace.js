@@ -500,16 +500,36 @@ async function init() {
     marketplaceState = { officialWritesEnabled: false, p2pWritesEnabled: false, p2pBuyEnabled: false };
   }
   renderMarketplaceState();
-  await loadMyListingIds();
-  catalog = await api("/api/marketplace/catalog");
-  renderShopExtras();
-  renderCatalog();
+  await settle(loadMyListingIds);
   ["tier-select", "sale-only"].forEach((id) => document.getElementById(id)?.addEventListener("change", renderCatalog));
   document.getElementById("shop-search")?.addEventListener("input", renderCatalog);
-  await loadDealsAdmin();
-  await loadListings();
-  await loadMyOrders();
-  await loadMyListings();
+  await loadCatalogSection();
+  // Each section loads on its own: one slow service never blanks the rest.
+  await settle(loadDealsAdmin);
+  await settle(loadListings);
+  await settle(loadMyOrders);
+  await settle(loadMyListings);
 }
 
-init();
+async function settle(load) {
+  try { await load(); } catch (error) { console.warn("[marketplace]", error?.message || error); }
+}
+
+async function loadCatalogSection() {
+  const grid = document.getElementById("catalog-grid");
+  try {
+    catalog = await api("/api/marketplace/catalog");
+    renderShopExtras();
+    renderCatalog();
+  } catch (error) {
+    catalog = [];
+    if (!grid) return;
+    grid.innerHTML = `<div class="empty-roster"><strong>The shop is reconnecting</strong><span>The dinosaur catalog could not load just now. Please try again in a moment.</span><button type="button" class="secondary-button" id="catalog-retry">Try again</button></div>`;
+    document.getElementById("catalog-retry")?.addEventListener("click", () => {
+      grid.innerHTML = `<div class="empty-roster"><strong>Loading…</strong></div>`;
+      loadCatalogSection();
+    });
+  }
+}
+
+init().catch((error) => console.warn("[marketplace] init", error?.message || error));
