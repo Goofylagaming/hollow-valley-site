@@ -127,7 +127,8 @@ agentRouter.post("/boss-events", async (req, res) => {
     if (JSON.stringify(req.body || {}).length > 20_000) return res.status(413).json({ error: "Boss event payload too large." });
     const bossEvents = require("../services/bossEvents");
     const credit = (args) => require("../services/automationWebsiteClient").creditReward(args);
-    const result = await bossEvents.receive(req.body?.events, { credit });
+    const announce = (args) => require("../services/automationWebsiteClient").queueEventAiAlert(args);
+    const result = await bossEvents.receive(req.body?.events, { credit, announce });
     res.json({ ok: true, ...result });
   } catch (e) { rejectError(res, e); }
 });

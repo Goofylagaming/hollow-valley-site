@@ -53,3 +53,39 @@ test("agent relays boss events: announce once, post known fields only", () => {
   assert.ok(fn.indexOf("Remove-Item -LiteralPath $stash") < fn.indexOf("Send-Json -Path '/boss-events'"), "stash removed before posting");
   assert.match(script, /\$null = Send-BossEvents/);
 });
+
+test("wild AI packs: events channel via HerbyBot, no rewards, bad fields dropped", async () => {
+  const sent = [], credits = [];
+  const announce = async (a) => { sent.push(a); };
+  const credit = async (a) => { credits.push(a); };
+  const pack = { type: "wildgroup", id: "1900-sq3", at: 3, x: -277000, y: 230000, species: "Rex", count: 4, sizes: "100/88/60/40", nearby: [A] };
+  const bad = [{ ...pack, id: "1900-sq4", species: "<@1>" }, { ...pack, id: "1900-sq5", count: 40 }, { ...pack, id: "1900-sq6", sizes: "1;2" }];
+  let r = await boss.receive([pack, ...bad], { env: {}, announce, credit });
+  assert.deepEqual(r, { handled: 1, posted: 1, paid: 0 });
+  assert.equal(sent[0].kind, "wildgroup");
+  assert.equal(sent[0].id, "1900-sq3");
+  assert.match(sent[0].message, /Wild pack spotted.*4 Rex \(100\/88\/60\/40% growth\)/);
+  assert.equal(credits.length, 0);
+  r = await boss.receive([pack], { env: {}, announce, credit });
+  assert.equal(r.handled, 0, "retries do not post twice");
+  r = await boss.receive([{ ...pack, id: "1900-sq9" }], { env: { EVENTAI_DISCORD_ALERTS: "0" }, announce, credit });
+  assert.deepEqual(r, { handled: 1, posted: 0, paid: 0 }, "EVENTAI_DISCORD_ALERTS=0 stops HerbyBot posts");
+});
+
+test("agent relays wild pack lines with fixed regexes", () => {
+  const script = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
+  const fn = script.slice(script.indexOf("function Send-BossEvents"), script.indexOf("function Send-HerbiCareMessages"));
+  assert.match(fn, /'appeared', 'died', 'wildgroup'/);
+  assert.ok(fn.includes(String.raw`$_ -match '\S'`), "blank-line filter keeps JSON lines");
+  assert.ok(fn.includes(String.raw`'^[\w-]{3,40}$'`), "id regex");
+  assert.ok(fn.includes(String.raw`'^\d{17}$'`), "steam regex");
+  assert.match(fn, /WILD PACK SPOTTED/);
+});
+
+test("automation route queues EventAI alerts for the events channel without mentions", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "automation-platform/src/routes/adminRoutes.js"), "utf8");
+  const route = src.slice(src.indexOf("router.post('/eventai/alert'"), src.indexOf("router.post('/discord/announce'"));
+  assert.match(route, /destination: 'event-announcement'/);
+  assert.match(route, /@\(everyone\|here\)/);
+  assert.match(route, /nonce: \('eventai-'/);
+});

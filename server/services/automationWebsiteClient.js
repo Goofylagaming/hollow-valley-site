@@ -1025,6 +1025,11 @@ function syncAdminDiscordStatus() {
   return callAdmin('/discord/sync-status', { method: 'POST' });
 }
 
+// EventAI alert -> HerbyBot events channel (boss Rex, wild AI packs).
+function queueEventAiAlert({ id, kind, message }) {
+  return callAdmin('/eventai/alert', { method: 'POST', body: { id: String(id || ''), kind: String(kind || ''), message: String(message || '') } });
+}
+
 function sendAdminDiscordAnnouncement(message) {
   return callAdmin('/discord/announce', {
     method: 'POST',

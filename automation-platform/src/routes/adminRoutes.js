@@ -627,6 +627,29 @@ router.post('/discord/sync-status', async (_req, res) => {
   }
 });
 
+// EventAI alerts (boss Rex appeared/fallen, wild AI pack spotted) for the
+// Discord events channel. The website builds the text; one row per event id
+// and kind (the outbox nonce is unique, so retries never post twice). Never pings.
+router.post('/eventai/alert', (req, res) => {
+  const id = String(req.body?.id || '');
+  const kind = String(req.body?.kind || '');
+  const message = String(req.body?.message || '').trim();
+  if (!/^[\w-]{3,40}$/.test(id) || !['appeared', 'died', 'wildgroup'].includes(kind)) {
+    return res.status(400).json({ error: 'A valid EventAI alert id and kind are required.' });
+  }
+  if (!message || message.length > 500 || /@(everyone|here)|<@[&!]?\d+>/i.test(message)) {
+    return res.status(400).json({ error: 'The alert must be 1-500 characters with no mentions.' });
+  }
+  try {
+    const event = require('../services/herbyBotOutboxService').queueMessage({
+      destination: 'event-announcement', message, nonce: ('eventai-' + kind + '-' + id).slice(0, 128),
+    });
+    return res.status(202).json({ ok: true, outboxEventId: event?.id || null });
+  } catch (error) {
+    return res.status(400).json({ error: error.message || 'Unable to queue the EventAI alert.' });
+  }
+});
+
 router.post('/discord/announce', async (req, res) => {
   const message = String(req.body?.message || '');
   try {

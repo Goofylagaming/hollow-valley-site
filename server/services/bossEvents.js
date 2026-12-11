@@ -2,10 +2,13 @@
 
 // Boss Rex alerts and rewards (EventAI pack 9.4).
 //
-// EventAI writes one line when the boss Rex appears and one when it dies. The
-// VPS agent announces each line in game (RCON) and posts it here. This service:
-//  - posts "appeared" and "fallen" messages to BOSS_DISCORD_WEBHOOK_URL (off
-//    unless that is a Discord webhook URL);
+// EventAI writes one line when the boss Rex appears, one when it dies and (pack
+// 9.5) one when a wild AI pack spawns. The VPS agent announces each line in game
+// (RCON) and posts it here. This service:
+//  - queues each message for HerbyBot's Discord events channel (the same channel
+//    as the weekend coin events), and also posts it to BOSS_DISCORD_WEBHOOK_URL
+//    when that is set to a Discord webhook URL. EVENTAI_DISCORD_ALERTS=0 stops
+//    the HerbyBot posts;
 //  - on "died", pays BOSS_REWARD_COINS (default 1000) Valley Coin once to each
 //    player EventAI saw within 60 m of the boss (at most 20), reward key
 //    loot:boss-<event>-<steam>. Set BOSS_REWARDS_ENABLED=0 to stop paying.
@@ -39,6 +42,7 @@ function config(env = process.env) {
   const coins = Number(env.BOSS_REWARD_COINS || 1000);
   return {
     webhook: WEBHOOK.test(url) ? url : null,
+    herbyBot: env.EVENTAI_DISCORD_ALERTS !== "0",
     rewards: env.BOSS_REWARDS_ENABLED !== "0" && Number.isSafeInteger(coins) && coins > 0 && coins <= 100000,
     coins: Number.isSafeInteger(coins) && coins > 0 && coins <= 100000 ? coins : 1000,
   };
@@ -48,10 +52,17 @@ function config(env = process.env) {
 function clean(e) {
   if (!e || typeof e !== "object") return null;
   const type = String(e.type || "");
-  if (type !== "appeared" && type !== "died") return null;
+  if (type !== "appeared" && type !== "died" && type !== "wildgroup") return null;
   const id = String(e.id || "");
   if (!/^[\w-]{3,40}$/.test(id)) return null;
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+  if (type === "wildgroup") {
+    const species = String(e.species || "");
+    const sizes = String(e.sizes || "");
+    const count = num(e.count);
+    if (!/^[A-Za-z ]{2,30}$/.test(species) || !/^\d{1,3}(?:\/\d{1,3}){0,5}$/.test(sizes) || !Number.isInteger(count) || count < 1 || count > 6) return null;
+    return { type, id, at: num(e.at), x: num(e.x), y: num(e.y), species, count, sizes, nearby: [] };
+  }
   const nearby = [...new Set((Array.isArray(e.nearby) ? e.nearby : []).map(String))]
     .filter((s) => /^\d{17}$/.test(s)).slice(0, MAX_REWARDED);
   return { type, id, at: num(e.at), x: num(e.x), y: num(e.y), lived: num(e.lived), nearby };
@@ -66,6 +77,7 @@ function where(e) {
 }
 
 function message(e, cfg) {
+  if (e.type === "wildgroup") return `🦖 **Wild pack spotted**${where(e)}: ${e.count} ${e.species} (${e.sizes}% growth) are hunting players and other AI. Stay alert!`;
   if (e.type === "appeared") return `🔥 **Boss Rex has appeared**${where(e)}! The Inferno Tyrant is hunting. Bring friends.`;
   const mins = e.lived != null ? Math.max(0, Math.round(e.lived / 6) / 10) : null;
   const who = e.nearby.length ? `${e.nearby.length} player${e.nearby.length === 1 ? "" : "s"} nearby` : "nobody nearby";
@@ -100,7 +112,7 @@ async function payRewards(e, cfg, credit) {
   return paid;
 }
 
-async function receive(events, { env = process.env, fetchImpl = globalThis.fetch, credit, now = Date.now() } = {}) {
+async function receive(events, { env = process.env, fetchImpl = globalThis.fetch, credit, announce, now = Date.now() } = {}) {
   const cfg = config(env);
   const list = (Array.isArray(events) ? events : []).slice(0, 10).map(clean).filter(Boolean);
   let handled = 0, posted = 0, paid = 0;
@@ -109,8 +121,13 @@ async function receive(events, { env = process.env, fetchImpl = globalThis.fetch
       .run(e.id, e.type, now, JSON.stringify(e)).changes === 1;
     if (fresh) {
       handled++;
+      const text = message(e, cfg);
+      if (cfg.herbyBot && typeof announce === "function") {
+        try { await announce({ id: e.id, kind: e.type, message: text }); posted++; }
+        catch (error) { console.warn("[boss] events channel:", error?.message); }
+      }
       if (cfg.webhook) {
-        try { await postDiscord(cfg.webhook, message(e, cfg), fetchImpl); posted++; }
+        try { await postDiscord(cfg.webhook, text, fetchImpl); posted++; }
         catch (error) { console.warn("[boss] discord:", error?.message); }
       }
     }
