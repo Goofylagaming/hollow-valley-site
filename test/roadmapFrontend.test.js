@@ -37,7 +37,7 @@ test("shared navigation exposes Wallet and Quests as separate tabs", () => {
   assert.equal(nav.includes('href="/">Command</a>'), false);
   assert.equal(nav.includes('href="/#join">How to join</a>'), false);
   assert.equal(nav.includes('href="/wallet">Wallet<'), true);
-  assert.equal(nav.includes('href="/quests">Quests<'), true);
+  assert.equal(nav.includes('href="/quests">Quests '), true);
   assert.equal(nav.includes('href="/profile"'), true);
   assert.equal(nav.includes('href="/leaderboard?tab=levels"'), true);
   assert.equal(nav.includes('href="/#wallet"'), false);

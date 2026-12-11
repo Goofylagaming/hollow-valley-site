@@ -9,14 +9,13 @@ const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
 test("Dino Storage and Dino History stay accessible inside My Stuff while Wallet remains separate", () => {
   const nav = read("public/partials/nav.html");
   const group = nav.match(/id="my-stuff-nav-group"[\s\S]*?<\/div>\s*<\/div>/)?.[0] || "";
-  // Dec 2026 simplification: "My dinos" groups history, storage and body drop.
-  assert.match(group, /href="\/mydinos">My dinos/);
-  assert.match(group, /href="\/mydinos">History/);
-  assert.match(group, /href="\/dinostorage\/">Storage/);
+  // Dec 2026: Dino Storage and Body Drop are pinned in the top bar; history stays in My Valley.
+  assert.match(group, /href="\/mydinos">Dino history/);
+  assert.match(nav, /<a href="\/dinostorage\/"[^>]*>Dino Storage<\/a>/);
+  assert.match(nav, /<a href="\/bodydrop">Body Drop<\/a>/);
   assert.match(group, /href="\/profile"/);
-  // Wallet and Quests stay one click away under "Coins and rewards".
   assert.match(group, /href="\/wallet">Wallet/);
-  assert.match(group, /href="\/quests">Quests/);
+  assert.match(nav, /href="\/quests">Quests /);
 });
 
 test("Dino Storage page shows its restored Prime tracker and keeps survivor listings in Marketplace", () => {

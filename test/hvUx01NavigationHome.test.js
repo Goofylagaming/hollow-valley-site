@@ -14,10 +14,10 @@ test('HV-UX01 groups the navigation without losing wallet, quests and Live Map',
   assert.match(nav, /id="my-stuff-nav-group"/);
   assert.match(nav, /id="marketplace-nav-group"/);
   assert.match(nav, /id="community-nav-group"/);
-  assert.match(nav, /id="play-nav-group"/);
-  assert.match(nav, /href="\/wallet">Wallet</);
-  assert.match(nav, /href="\/quests">Quests</);
-  assert.match(nav, /href="\/livemap">Live Map </);
+  assert.match(nav, /id="earn-nav-group"/);
+  assert.match(nav, /href="\/wallet">Wallet /);
+  assert.match(nav, /href="\/quests">Quests /);
+  assert.match(nav, /href="\/livemap">Live Map<\/a>/);
   assert.match(nav, /href="\/supporter"[^>]*>Become a supporter /);
   for (const route of ['/profile','/mydinos','/dinostorage/','/skins','/friends','/bodydrop',
     '/marketplace','/marketplace-official.html','/marketplace-players.html',
@@ -29,7 +29,7 @@ test('HV-UX01 groups the navigation without losing wallet, quests and Live Map',
 
 test('all menu buttons have distinct, matching controlled submenu IDs', () => {
   const groupButtons = Array.from(nav.matchAll(/<button\b[^>]*aria-expanded="false"[^>]*aria-controls="([^"]+)"[^>]*>/g));
-  assert.equal(groupButtons.length, 5, 'Play, My Valley, Shop, Community and Admin');
+  assert.equal(groupButtons.length, 5, 'Earn Coins, My Valley, Shop, More and Admin');
   const ids = groupButtons.map(match => match[1]);
   assert.equal(new Set(ids).size, ids.length);
   for (const id of ids) assert.match(nav, new RegExp('id="' + id + '"'));

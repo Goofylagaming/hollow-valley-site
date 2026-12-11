@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/assets/navigation-layout.css?v=2">
 <link rel="stylesheet" href="/assets/navigation-hub.css?v=1">
-<link rel="stylesheet" href="/assets/hv-ui.css?v=4">
+<link rel="stylesheet" href="/assets/hv-ui.css?v=5">
 <a class="hv-skip-link" href="#main-content">Skip to content</a>
 <header class="topbar snapshot-topbar hv-topbar" data-ui="snapshot">
   <a class="brand" href="/" aria-label="HOLLOW VALLEY home">
@@ -12,15 +12,21 @@
   </button>
 
   <nav class="main-nav" id="primary-nav" aria-label="Primary navigation">
-    <div class="nav-group" id="play-nav-group">
-      <button type="button" aria-expanded="false" aria-controls="play-submenu">Play <span aria-hidden="true">▾</span></button>
-      <div class="mega-menu hv-menu-items" id="play-submenu">
-        <div class="hv-menu-item"><a href="/how-to/">How to join <small>Find the server and start playing in 3 steps</small></a></div>
-        <div class="hv-menu-item"><a href="/livemap">Live Map <small>Watch Gateway in real time</small></a></div>
-        <div class="hv-menu-item"><a href="/rules">Rules and pack limits <small>What's allowed and group sizes</small></a>
-          <span class="hv-menu-sub"><a href="/rules">Rules</a><a href="/packs">Pack limits</a></span></div>
-        <div class="hv-menu-item"><a href="/help">Help and support <small>Guides, server status and staff help</small></a>
-          <span class="hv-menu-sub"><a href="/help">Help centre</a><a href="/status">Server status</a><a href="/support">Support ticket</a><a href="/reports">Report a player</a><a href="https://discord.gg/hollowvalley" target="_blank" rel="noopener noreferrer">Ask on Discord ↗</a></span></div>
+    <a href="/livemap">Live Map</a>
+    <a href="/dinostorage/" title="Park and retrieve dinosaurs">Dino Storage</a>
+    <a href="/bodydrop">Body Drop</a>
+    <a href="/skins" id="skin-studio-nav">Skins</a>
+    <a href="/voice" id="voice-nav-link" hidden>Voice</a>
+
+    <div class="nav-group" id="earn-nav-group">
+      <button type="button" aria-expanded="false" aria-controls="earn-submenu">Earn Coins <span aria-hidden="true">▾</span></button>
+      <div class="mega-menu hv-menu-items" id="earn-submenu">
+        <div class="hv-menu-item"><a href="/quests">Quests <small>Daily and weekly quests for Valley Coins</small></a></div>
+        <div class="hv-menu-item"><a href="/supporter#daily-rewards">Daily reward <small>Claim free coins every day</small></a></div>
+        <div class="hv-menu-item"><a href="/arcade">Valley Arcade <small>Free games for coins and crates</small></a></div>
+        <div class="hv-menu-item"><a href="/bounties">Bounty Board <small>Claim bounties and kill streaks</small></a></div>
+        <div class="hv-menu-item"><a href="/events">Events <small>Sign up and win event rewards</small></a></div>
+        <div class="hv-menu-item"><a href="/wallet">Wallet <small>Your balance and coin history</small></a></div>
       </div>
     </div>
 
@@ -28,12 +34,9 @@
       <button type="button" aria-expanded="false" aria-controls="my-stuff-submenu">My Valley <span aria-hidden="true">▾</span></button>
       <div class="mega-menu hv-menu-items" id="my-stuff-submenu">
         <div class="hv-menu-item"><a href="/profile" aria-label="My Valley: My profile">Profile <small>Account, XP, achievements and settings</small></a></div>
-        <div class="hv-menu-item"><a href="/mydinos">My dinos <small>Every dino you've played, stored or dropped</small></a>
-          <span class="hv-menu-sub"><a href="/mydinos">History</a><a href="/dinostorage/">Storage</a><a href="/bodydrop">Body drop</a></span></div>
-        <div class="hv-menu-item"><a href="/wallet">Coins and rewards <small>Valley Coins, quests and daily rewards</small></a>
-          <span class="hv-menu-sub"><a href="/wallet">Wallet</a><a href="/quests">Quests</a><a href="/supporter#daily-rewards">Daily reward</a><a href="/events">Event sign-ups</a></span></div>
-        <div class="hv-menu-item"><a href="/skins" id="skin-studio-nav">Skins <small>Design, wear and collect skins</small></a>
-          <span class="hv-menu-sub"><a href="/skins">Skin Studio</a><a href="/skins?tab=mine">My skins</a><a href="/inventory">Inventory</a></span></div>
+        <div class="hv-menu-item"><a href="/mydinos">Dino history <small>Every dinosaur you have played</small></a></div>
+        <div class="hv-menu-item"><a href="/inventory">Inventory <small>Everything you own, skins included</small></a>
+          <span class="hv-menu-sub"><a href="/inventory">Inventory</a><a href="/skins?tab=mine">My skins</a><a href="/wallet">Wallet</a></span></div>
         <div class="hv-menu-item"><a href="/friends">Friends and groups <small>Your friends, clans and invites</small></a>
           <span class="hv-menu-sub"><a href="/friends">Friends</a><a href="/groups">Groups</a></span></div>
       </div>
@@ -50,19 +53,20 @@
     </div>
 
     <div class="nav-group" id="community-nav-group">
-      <button type="button" aria-expanded="false" aria-controls="community-submenu">Community <span aria-hidden="true">▾</span></button>
+      <button type="button" aria-expanded="false" aria-controls="community-submenu">More <span aria-hidden="true">▾</span></button>
       <div class="mega-menu hv-menu-items" id="community-submenu">
-        <div class="hv-menu-item"><a href="/leaderboard?tab=levels">Leaderboards <small>Records, rankings and the Bounty Board</small></a>
-          <span class="hv-menu-sub"><a href="/leaderboard?tab=levels">Leaderboards</a><a href="/bounties">Bounty Board</a><a href="/world">This week</a></span></div>
-        <div class="hv-menu-item"><a href="/arcade">Valley Arcade <small>Free games for coins and crates</small></a></div>
-        <div class="hv-menu-item"><a href="/#roadmap">Roadmap and voting <small>Vote on what we build next</small></a></div>
+        <div class="hv-menu-item"><a href="/how-to/">How to join <small>Find the server and start playing in 3 steps</small></a></div>
+        <div class="hv-menu-item"><a href="/rules">Rules and pack limits <small>What's allowed and group sizes</small></a>
+          <span class="hv-menu-sub"><a href="/rules">Rules</a><a href="/packs">Pack limits</a></span></div>
+        <div class="hv-menu-item"><a href="/help">Help and support <small>Guides, server status and staff help</small></a>
+          <span class="hv-menu-sub"><a href="/help">Help centre</a><a href="/status">Server status</a><a href="/support">Support ticket</a><a href="/reports">Report a player</a></span></div>
+        <div class="hv-menu-item"><a href="/leaderboard?tab=levels">Leaderboards <small>Records, rankings and this week in the Valley</small></a>
+          <span class="hv-menu-sub"><a href="/leaderboard?tab=levels">Leaderboards</a><a href="/world">This week</a><a href="/#roadmap">Roadmap and voting</a></span></div>
         <div class="hv-menu-item"><a href="https://discord.gg/hollowvalley" target="_blank" rel="noopener noreferrer">On our Discord ↗ <small>Find a group, events, news and results</small></a>
           <span class="hv-menu-sub"><a href="/discord/find-a-group" target="_blank" rel="noopener noreferrer">Find a group ↗</a><a href="/discord/events" target="_blank" rel="noopener noreferrer">Events ↗</a></span></div>
         <a href="/legacy" id="valley-legacy-nav" hidden>Valley Legacy <small>Mastery, family trees and nests</small></a>
       </div>
     </div>
-
-    <a href="/voice" id="voice-nav-link" hidden>Voice</a>
 
     <div class="nav-group" id="admin-nav-group" hidden>
       <button type="button" aria-expanded="false" aria-controls="admin-submenu">Admin <span aria-hidden="true">▾</span></button>

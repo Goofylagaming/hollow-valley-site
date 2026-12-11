@@ -297,11 +297,11 @@ window.HDS = (function () {
 
   // Simplified My Valley bar (Dec 2026): five tabs, each covering related pages.
   const RAIL_ITEMS = [
-    ["/profile", "♟", "Profile", ["/profile"]],
-    ["/mydinos", "✣", "My dinos", ["/mydinos", "/dinostorage", "/bodydrop"]],
-    ["/wallet", "◈", "Coins and rewards", ["/wallet", "/quests", "/arcade"]],
+    ["/dinostorage/", "▣", "Dino Storage", ["/dinostorage"]],
+    ["/bodydrop", "◉", "Body Drop", ["/bodydrop"]],
     ["/skins", "◆", "Skins", ["/skins", "/inventory"]],
-    ["/friends", "☺", "Friends and groups", ["/friends", "/groups"]],
+    ["/wallet", "◈", "Earn Coins", ["/wallet", "/quests", "/arcade"]],
+    ["/profile", "♟", "Profile", ["/profile", "/mydinos", "/friends", "/groups"]],
   ];
 
   function railEnabled(path) {
@@ -425,7 +425,7 @@ window.HDS = (function () {
     const slot = document.getElementById("nav-slot");
     if (!slot) return;
     try {
-      const response = await fetch("/partials/nav.html?v=simplify1", { cache: "no-store", credentials: "same-origin" });
+      const response = await fetch("/partials/nav.html?v=simplify2", { cache: "no-store", credentials: "same-origin" });
       if (!response.ok) throw new Error(`Navigation returned HTTP ${response.status}`);
       slot.innerHTML = await response.text();
       // Primalbound moved to primalboundgame.com; drop the link from any stale cached partial.
