@@ -50,6 +50,8 @@ function config(env = process.env) {
     autoMinutes: num(env.LOOT_DROPS_AUTO_MINUTES, 0, 0, 1440),
     maxActive: Math.round(num(env.LOOT_DROPS_MAX_ACTIVE, 3, 1, 10)),
     announce: env.LOOT_DROPS_ANNOUNCE === "1",
+    // LOOT_DROP_CARCASS=1: also leave a real carcass at the spot (VPS agent + BodyDrop).
+    carcass: env.LOOT_DROP_CARCASS === "1",
   };
 }
 
@@ -160,7 +162,23 @@ function dropMessage(drop, cfg = config()) {
     `${drop.coins} Valley Coin to the first dinosaur there. ${Math.round(cfg.minutes)} min to claim.`;
 }
 
-function start({ credit, announce, intervalMs = 15_000, env = process.env } = {}) {
+const CARCASS_SPECIES = ["Triceratops", "Stegosaurus", "Maiasaura", "Tenontosaurus", "Diabloceratops", "Pachycephalosaurus"];
+
+// The console job that puts a carcass at a drop. Lat/Long are world units / 1000.
+function carcassJob(drop, random = Math.random) {
+  return {
+    action: "loot_carcass",
+    params: {
+      x: Math.round(drop.coords.lat * 1000),
+      y: Math.round(drop.coords.long * 1000),
+      species: CARCASS_SPECIES[Math.floor(random() * CARCASS_SPECIES.length)],
+      growth: 1,
+    },
+    system: true,
+  };
+}
+
+function start({ credit, announce, queueAction, intervalMs = 15_000, env = process.env } = {}) {
   const cfg = config(env);
   if (!cfg.enabled) return null;
   const status = require("./serverStatus");
@@ -176,6 +194,9 @@ function start({ credit, announce, intervalMs = 15_000, env = process.env } = {}
         try {
           const drop = place({ by: "system" }, { env });
           if (cfg.announce && announce) announce(dropMessage(drop, cfg));
+          if (cfg.carcass && queueAction) {
+            try { queueAction(carcassJob(drop)); } catch (error) { console.warn("[loot] carcass:", error.message); }
+          }
         } catch (error) { if (error.status !== 409) console.warn("[loot]", error.message); }
       }
       const won = await tick({ characters: state.characters, env, credit });
@@ -186,4 +207,4 @@ function start({ credit, announce, intervalMs = 15_000, env = process.env } = {}
   return timer;
 }
 
-module.exports = { config, list, place, cancel, tick, start, publicDrop, dropMessage };
+module.exports = { config, list, place, cancel, tick, start, publicDrop, dropMessage, carcassJob, CARCASS_SPECIES };
