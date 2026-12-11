@@ -296,6 +296,14 @@ router.get('/map/activity', (req, res) => {
   }
 });
 
+router.get('/presence/busy-hours', (req, res) => {
+  try {
+    res.json(playerPresence.getBusyHours({ days: req.query.days }));
+  } catch (error) {
+    res.status(400).json({ error: error.message || 'Unable to read busy hours.' });
+  }
+});
+
 router.get('/leaderboards/combat', (req, res) => {
   try {
     const hours = Math.max(1, Math.min(24 * 31, Number(req.query.hours) || 24 * 31));

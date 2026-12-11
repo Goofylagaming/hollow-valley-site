@@ -89,6 +89,12 @@
           <small id="status-discord-time">No timestamped bridge contact observed</small>
         </article>
       </section>
+      <section class="hv-status-notes" aria-labelledby="status-busy-heading" data-hv-busy-section hidden>
+        <h2 id="status-busy-heading">When is the Valley busiest?</h2>
+        <p>Average players online for each hour over the last two weeks, in Brisbane time (AEST).</p>
+        <p class="hv-busy-line" data-hv-busy-line hidden></p>
+        <div class="hv-busy-chart" data-hv-busy-chart hidden></div>
+      </section>
       <section class="hv-status-notes" aria-labelledby="status-notes-heading">
         <h2 id="status-notes-heading">What this page can verify</h2>
         <p><strong>Website process</strong> means the website answered its liveness check. <strong>Website readiness</strong> checks local storage and draining state. <strong>Game server</strong> uses a server snapshot; its last update is shown so delayed data is never mistaken for live player presence.</p>
@@ -109,5 +115,6 @@
   <script src="/assets/status-page.js?v=1"></script>
   <script src="/assets/status-incidents.js?v=1"></script>
   <script src="/assets/status-components.js?v=6"></script>
+  <script src="/assets/busy-hours.js?v=1" defer></script>
 </body>
 </html>

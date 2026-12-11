@@ -515,3 +515,13 @@ main .summary-tile > span { color: #a8977f; }
 .skin-color-group-extended { opacity: 1; }
 .skin-color-group-extended .skin-color-control > span small,
 .skin-color-group-extended .skin-color-control code { color: #a3968a; }
+
+/* Busiest-times line (homepage) and chart (status page). */
+.hv-busy-line { margin: 12px 0 0; color: #b9c9bf; font-size: 14px; line-height: 1.5; }
+.hv-busy-chart { margin-top: 14px; }
+.hv-busy-bars { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; align-items: end; height: 120px; padding-bottom: 20px; position: relative; }
+.hv-busy-bar { position: relative; height: 100%; display: flex; align-items: flex-end; }
+.hv-busy-bar span { display: block; width: 100%; border-radius: 3px 3px 0 0; background: #3f6b52; }
+.hv-busy-bar.is-best span { background: #8fca4a; }
+.hv-busy-bar small { position: absolute; top: 100%; left: 0; margin-top: 4px; white-space: nowrap; color: #a8b8ae; font-size: 12px; }
+.hv-visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

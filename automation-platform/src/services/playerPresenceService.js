@@ -188,6 +188,41 @@ function listPresenceSamples({ hours = 24, nowMs = Date.now(), limit = 5000 } = 
   });
 }
 
+// Average players online for each hour of the day in Brisbane time (UTC+10, no
+// daylight saving), over recent days. Public and aggregate only: no names.
+function getBusyHours({ days = 14, nowMs = Date.now() } = {}) {
+  const safeDays = Math.max(1, Math.min(31, Math.floor(Number(days) || 14)));
+  const startIso = new Date(nowMs - safeDays * 86400000).toISOString();
+  const rows = db.prepare(`
+    SELECT CAST(strftime('%H', sampled_at, '+10 hours') AS INTEGER) AS hour,
+           AVG(player_count) AS avg_players, MAX(player_count) AS peak_players,
+           COUNT(*) AS samples, COUNT(DISTINCT substr(datetime(sampled_at, '+10 hours'), 1, 10)) AS days_seen
+    FROM player_presence_samples
+    WHERE sampled_at >= ?
+    GROUP BY hour
+    ORDER BY hour
+  `).all(startIso);
+  const byHour = new Map(rows.map((row) => [Number(row.hour), row]));
+  const hours = Array.from({ length: 24 }, (_, hour) => {
+    const row = byHour.get(hour);
+    return {
+      hour,
+      averagePlayers: row ? Math.round(Number(row.avg_players) * 10) / 10 : null,
+      peakPlayers: row ? Number(row.peak_players) : null,
+      daysSeen: row ? Number(row.days_seen) : 0,
+    };
+  });
+  const known = hours.filter((h) => h.averagePlayers !== null && h.daysSeen >= Math.min(3, safeDays));
+  const best = known.length ? known.reduce((a, b) => (b.averagePlayers > a.averagePlayers ? b : a)) : null;
+  return {
+    timezone: 'Australia/Brisbane',
+    days: safeDays,
+    sampleCount: rows.reduce((total, row) => total + Number(row.samples), 0),
+    hours,
+    busiestHour: best && best.averagePlayers > 0 ? best.hour : null,
+  };
+}
+
 function prunePresenceSamples({ retentionHours = 24 * 31, nowIso = new Date().toISOString() } = {}) {
   const hours = Math.max(24, Math.min(24 * 365, Number(retentionHours) || 24 * 31));
   return db.prepare(`
@@ -818,6 +853,7 @@ module.exports = {
   speciesCounts,
   recordPresenceSample,
   listPresenceSamples,
+  getBusyHours,
   prunePresenceSamples,
   buildActivityTrend,
   reconcilePresence,
