@@ -288,8 +288,11 @@
     return `${url.pathname}${url.search}`;
   }
 
-  async function refresh(){
+  // A signed-out visitor gets 401 every time; wait a minute before asking again.
+  let signedOutUntil=0;
+  async function refresh(force){
     if(refreshInFlight) return;
+    if(force!==true&&(document.hidden||Date.now()<signedOutUntil)) return;
     refreshInFlight=true;
     try{
       const response=await fetch(requestUrl(),{
@@ -299,6 +302,7 @@
       });
       if(!response.ok){
         if(response.status===401){
+          signedOutUntil=Date.now()+60000;
           adminPreviewAvailable=false;
           if(adminTools) adminTools.hidden=true;
           clearOverlay();
@@ -306,6 +310,7 @@
         }
         throw new Error(`HTTP ${response.status}`);
       }
+      signedOutUntil=0;
       render(await response.json());
     }catch(err){
       console.warn("[territory-map-overlay]",err);
@@ -323,20 +328,21 @@
   layerToggle.addEventListener("change",()=>{
     storageSet(LAYER_KEY,layerToggle.checked?"1":"0");
     if(!layerToggle.checked) clearOverlay();
-    else refresh();
+    else refresh(true);
   });
 
   previewToggle?.addEventListener("change",()=>{
     storageSet(PREVIEW_KEY,previewToggle.checked?"1":"0");
-    refresh();
+    refresh(true);
   });
 
   previewSelect?.addEventListener("change",()=>{
     storageSet(PREVIEW_TERRITORY_KEY,previewSelect.value);
-    if(previewEnabled()) refresh();
+    if(previewEnabled()) refresh(true);
   });
 
-  refresh();
+  refresh(true);
+  document.addEventListener("visibilitychange",()=>{ if(!document.hidden) refresh(); });
   setInterval(renderTimer,200);
   setInterval(refresh,2000);
 })();
