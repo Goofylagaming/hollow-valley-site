@@ -1,7 +1,7 @@
 {
   "name": "hollow-valley-companion",
   "productName": "Hollow Valley Companion",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "description": "Player companion for the Hollow Valley Isle server: status, events, friends and voice.",
   "main": "src/main.js",
   "private": true,
@@ -33,6 +33,10 @@
         "provider": "generic",
         "url": "https://github.com/Goofylagaming/hollow-valley-site/releases/download/companion-latest"
       }
+    ],
+    "npmRebuild": false,
+    "asarUnpack": [
+      "node_modules/uiohook-napi/**"
     ]
   },
   "devDependencies": {
@@ -40,6 +44,7 @@
     "electron-builder": "^26.18.0"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "uiohook-napi": "^1.5.5"
   }
 }

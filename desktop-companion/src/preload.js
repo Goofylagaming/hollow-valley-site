@@ -53,6 +53,15 @@ if (onSite()) {
         onState: (fn) => listen("hv:overlay:state", fn),
       },
       signOut: () => ipcRenderer.invoke("hv:sign-out"),
+      game: {
+        get: () => ipcRenderer.invoke("hv:game:get"),
+        launch: () => ipcRenderer.invoke("hv:game:launch"),
+        onState: (fn) => listen("hv:game", fn),
+      },
+      diagnostics: {
+        copy: () => ipcRenderer.invoke("hv:diagnostics:copy"),
+        openFolder: () => ipcRenderer.invoke("hv:diagnostics:open"),
+      },
       update: {
         get: () => ipcRenderer.invoke("hv:update:get"),
         check: () => ipcRenderer.invoke("hv:update:check"),
@@ -74,4 +83,13 @@ if (onSite()) {
   }
 
   contextBridge.exposeInMainWorld("hvCompanion", Object.freeze(api));
+}
+
+// The app's own "Can't reach Hollow Valley" screen (src/offline.html) gets only
+// Retry and the window buttons.
+if (ROLE === "main" && window.location.protocol === "file:" && /\/offline\.html$/.test(window.location.pathname)) {
+  contextBridge.exposeInMainWorld("hvOffline", Object.freeze({
+    retry: () => ipcRenderer.send("hv:offline", "retry"),
+    window: (action) => ipcRenderer.send("hv:offline", action),
+  }));
 }

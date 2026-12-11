@@ -302,3 +302,10 @@ test("console permissions: new community permissions are in the role presets", (
   assert.ok(!access.ROLES.helper.includes("events.loot"));
   assert.ok(access.ROLES.admin.includes("applications.review"));
 });
+
+test("loot drop message gives the grid cell and exact Lat/Long", () => {
+  const { dropMessage } = require("../server/services/lootDrops");
+  const msg = dropMessage({ region: "North Plains", coords: { lat: -345, long: 353 }, coins: 500 }, { minutes: 60 });
+  assert.match(msg, /^LOOT DROP at [A-T]\d{1,2} \(Lat -345, Long 353\) near North Plains! 500 Valley Coin/);
+  assert.ok(msg.length <= 200, msg.length);
+});

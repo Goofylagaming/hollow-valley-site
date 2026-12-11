@@ -429,11 +429,16 @@ function createApp() {
   app.use("/api/dinostorage", legacyDirectGameApiRetired);
   app.all(["/api/park", "/api/playerdata", "/api/redeem", "/api/parked", "/api/admin"], legacyDirectGameApiRetired);
 
-  const PAGE_ROUTES = ["inventory", "world", "live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch", "death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery"];
+  const PAGE_ROUTES = ["inventory", "world", "live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch", "death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery", "bounties", "auctions"];
   // Player companion page (#30): hidden until COMPANION_ENABLED=1.
   app.get("/companion", (req, res, next) => {
     if (process.env.COMPANION_ENABLED !== "1") return next();
     res.sendFile(path.join(__dirname, "..", "public", "companion.html"));
+  });
+  // Companion download page: shown with the companion, not linked in the menu yet.
+  app.get("/download", (req, res, next) => {
+    if (process.env.COMPANION_ENABLED !== "1") return next();
+    res.sendFile(path.join(__dirname, "..", "public", "download.html"));
   });
   // Personal invite links (#48): the page reads the code from the address.
   app.get("/join/:code", (req, res) => {
