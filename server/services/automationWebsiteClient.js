@@ -998,6 +998,13 @@ function queueAdminFeatureAnnouncement(payload) {
   });
 }
 
+function queueAdminConsoleAnnouncement(payload) {
+  return callAdmin('/console-announcements', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
 function wipeAdminCorpses(confirm) {
   if (String(confirm || '') !== 'WIPE CORPSES') {
     throw new Error('Corpse wipe requires the exact confirmation WIPE CORPSES');
@@ -1133,6 +1140,7 @@ module.exports = {
   getMarketplaceHealth,
   getPublicKillFeed,
   getStaffKillFeed,
+  queueAdminConsoleAnnouncement,
   listMarketplaceCatalog,
   updateMarketplaceCatalogItem,
   listMarketplaceOrders,
