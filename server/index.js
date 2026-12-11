@@ -560,6 +560,13 @@ function createApp() {
   });
   app.use(express.static(path.join(__dirname, "..", "public")));
 
+  // A GitHub webhook from the old self-hosted deploy still posts here on every
+  // push. Render deploys from GitHub directly now, so tell the sender it's gone
+  // (GitHub then shows the webhook as failing, a cue to delete it).
+  app.all(["/hooks/deploy", "/hooks/deploy/"], (_req, res) => {
+    res.status(410).json({ error: "This deploy webhook is retired. Delete it in GitHub repository settings.", code: "WEBHOOK_RETIRED" });
+  });
+
   // Unknown API calls get a real 404 instead of the homepage, so a typo or a
   // retired endpoint fails clearly and scanners probing /api/.env see nothing.
   app.all(/^\/(api|auth)(\/|$)/, (_req, res) => {

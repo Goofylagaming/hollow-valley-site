@@ -66,3 +66,13 @@ test("unknown API paths and dotfile probes are 404, pages still fall back to hom
   assert.equal((await fetch(`${base}/.git/config`)).status, 404);
   assert.equal((await fetch(`${base}/some/page`)).status, 200);
 });
+
+test("the retired /hooks/deploy webhook answers 410", async (t) => {
+  process.env.DB_PATH = ":memory:";
+  const { createApp } = require("../server/index");
+  const server = createApp().listen(0);
+  t.after(() => server.close());
+  await new Promise((resolve) => server.once("listening", resolve));
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/hooks/deploy`, { method: "POST" });
+  assert.equal(response.status, 410);
+});
