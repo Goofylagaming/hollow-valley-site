@@ -998,6 +998,7 @@ router.get('/dinostorage/active-character/:steamId', async (req, res) => {
 router.get('/dinostorage/:steamId', async (req, res) => {
   try {
     const steamId = validateSteamId(req.params.steamId);
+    await dinoScrap.reconcilePendingScraps({ steamId }).catch(() => null);
     const dinos = (await dinoStorage.listStoredDinos(steamId)).map((dino) => ({
       ...dino,
       scrap: dinoScrap.quoteFromDino(dino),
@@ -1072,8 +1073,13 @@ router.post('/dinostorage/scrap', async (req, res) => {
       error.code === 'DINO_LISTED' ? 409 :
       error.code === 'DINO_SCRAP_DISABLED' ? 503 :
       error.code === 'DINO_SCRAP_UNAVAILABLE' ? 409 :
+      error.code === 'DINO_SCRAP_PENDING' ? 202 :
       error.code === 'DINOSTORAGE_COMMAND_TIMEOUT' ? 504 : 400;
-    res.status(status).json({ error: error.message || 'Unable to scrap parked dinosaur.', code: error.code || null });
+    res.status(status).json({
+      error: error.message || 'Unable to scrap parked dinosaur.',
+      code: error.code || null,
+      ...(error.code === 'DINO_SCRAP_PENDING' ? { pending: true, requestId: error.requestId || null } : {}),
+    });
   }
 });
 
