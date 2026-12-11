@@ -1,6 +1,6 @@
 const { api, escapeHtml } = window.HDS;
 
-const ACTIVE_REFRESH_MS = 5_000;
+const ACTIVE_REFRESH_MS = 3_000;
 const HIDDEN_REFRESH_MS = 30_000;
 let mapRefreshTimer = null;
 let mapLoadInFlight = false;
