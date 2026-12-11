@@ -321,3 +321,10 @@ test("loot drop carcass job targets the drop spot with an allowed species", () =
   assert.throws(() => management.CONSOLE_ACTIONS.loot_carcass.params({ ...job.params, species: "Tyrannosaurus" }), /allowlist/);
   assert.throws(() => management.CONSOLE_ACTIONS.loot_carcass.params({ ...job.params, growth: 0.2 }), /Growth/);
 });
+
+test("loot drop guard job targets the drop spot", () => {
+  const { guardJob } = require("../server/services/lootDrops");
+  const job = guardJob({ coords: { lat: -277.9, long: 229.3 } });
+  assert.deepEqual(job, { action: "loot_guard", params: { x: -277900, y: 229300 }, system: true });
+  assert.deepEqual(management.CONSOLE_ACTIONS.loot_guard.params(job.params), job.params);
+});

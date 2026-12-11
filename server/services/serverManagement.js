@@ -137,6 +137,12 @@ const CONSOLE_ACTIONS = Object.freeze({
         growth: consoleNumber(p.growth ?? 1, "Growth", 0.5, 1, { step: 0.05 }),
       };
     } },
+  // EventAI 0.2.32+ "lootguard": one wild AI pack guarding the drop (agent v0.9.3+). x/y are world units.
+  loot_guard: { label: "Loot drop guards", cooldownMs: 5_000,
+    params: (p) => ({
+      x: Math.round(consoleNumber(p.x, "X", -1e7, 1e7)),
+      y: Math.round(consoleNumber(p.y, "Y", -1e7, 1e7)),
+    }) },
   aievent_start: { label: "Start AI event", cooldownMs: 10_000,
     params: (p) => ({
       minutes: consoleNumber(p.minutes, "Event length", 5, 10, { integer: true }),

@@ -52,6 +52,8 @@ function config(env = process.env) {
     announce: env.LOOT_DROPS_ANNOUNCE === "1",
     // LOOT_DROP_CARCASS=1: also leave a real carcass at the spot (VPS agent + BodyDrop).
     carcass: env.LOOT_DROP_CARCASS === "1",
+    // LOOT_DROP_GUARDS=1: also spawn a wild AI pack guarding the spot (EventAI lootguard).
+    guards: env.LOOT_DROP_GUARDS === "1",
   };
 }
 
@@ -178,6 +180,10 @@ function carcassJob(drop, random = Math.random) {
   };
 }
 
+function guardJob(drop) {
+  return { action: "loot_guard", params: { x: Math.round(drop.coords.lat * 1000), y: Math.round(drop.coords.long * 1000) }, system: true };
+}
+
 function start({ credit, announce, queueAction, intervalMs = 15_000, env = process.env } = {}) {
   const cfg = config(env);
   if (!cfg.enabled) return null;
@@ -197,6 +203,9 @@ function start({ credit, announce, queueAction, intervalMs = 15_000, env = proce
           if (cfg.carcass && queueAction) {
             try { queueAction(carcassJob(drop)); } catch (error) { console.warn("[loot] carcass:", error.message); }
           }
+          if (cfg.guards && queueAction) {
+            try { queueAction(guardJob(drop)); } catch (error) { console.warn("[loot] guards:", error.message); }
+          }
         } catch (error) { if (error.status !== 409) console.warn("[loot]", error.message); }
       }
       const won = await tick({ characters: state.characters, env, credit });
@@ -207,4 +216,4 @@ function start({ credit, announce, queueAction, intervalMs = 15_000, env = proce
   return timer;
 }
 
-module.exports = { config, list, place, cancel, tick, start, publicDrop, dropMessage, carcassJob, CARCASS_SPECIES };
+module.exports = { config, list, place, cancel, tick, start, publicDrop, dropMessage, carcassJob, guardJob, CARCASS_SPECIES };
