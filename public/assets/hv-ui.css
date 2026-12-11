@@ -490,3 +490,8 @@ main .section-intro { font-size: 15px !important; line-height: 1.6 !important; c
 main select { min-width: 12ch; }
 main p .small-button { margin-left: 6px; vertical-align: middle; }
 @media (max-width: 640px) { .bodydrop-panel { padding: 20px 18px !important; } }
+
+/* Phones: tab/filter rows wrap instead of hiding the last tabs off-screen. */
+@media (max-width: 600px) {
+  main .filter-row { flex-wrap: wrap; overflow-x: visible; }
+}
