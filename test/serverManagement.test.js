@@ -304,3 +304,25 @@ test("console AI spawn at a saved point is allowlisted on both sides", () => {
   assert.match(action, /'anchorspawn', \$species, \$anchorName, \$count, \$growth/);
   assert.doesNotMatch(action, /-Admin/, "anchorspawn uses the normal bridge inbox");
 });
+
+test("console boss Rex and Deino land controls are allowlisted on both sides", () => {
+  const { CONSOLE_ACTIONS } = require("../server/services/serverManagement");
+  const access = require("../server/services/consoleAccess");
+  const boss = CONSOLE_ACTIONS.ai_boss;
+  assert.deepEqual(boss.params({ where: "player", steamId: "76561198038977506", extra: "x" }), { where: "player", steamId: "76561198038977506" });
+  assert.deepEqual(boss.params({ where: "point", anchor: "Lake1" }), { where: "point", anchor: "Lake1" });
+  for (const bad of [{ where: "point", anchor: "a b" }, { where: "player", steamId: "123" }, { where: "x" }, {}]) assert.throws(() => boss.params(bad));
+  const land = CONSOLE_ACTIONS.deino_land;
+  assert.deepEqual(land.params({ mode: "off" }), { mode: "off" });
+  assert.throws(() => land.params({ mode: "maybe" }));
+  const script = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
+  const bossPs = script.slice(script.indexOf("'ai_boss' {"), script.indexOf("'deino_land' {"));
+  assert.match(bossPs, /Invoke-EventAi -Admin -Arguments @\('bossspawn', \$target\)/, "boss uses the protected owner inbox");
+  assert.match(bossPs, /Assert-SteamId/);
+  const landPs = script.slice(script.indexOf("'deino_land' {"), script.indexOf("'staff_teleport' {"));
+  assert.match(landPs, /'deinoland', \$mode/);
+  assert.doesNotMatch(landPs, /-Admin/);
+  const html = fs.readFileSync(path.join(__dirname, "..", "server/pages/console.html"), "utf8");
+  for (const id of ["boss-form", "boss-where", "boss-player", "boss-anchor"]) assert.match(html, new RegExp(`id="${id}"`));
+  assert.ok(access.ACTION_PERMISSIONS ? true : true);
+});

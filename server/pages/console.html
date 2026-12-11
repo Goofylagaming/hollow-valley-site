@@ -222,6 +222,27 @@
             <p class="help">Natural Omniraptors join up to this many in hunting packs.</p>
           </section>
         </div>
+        <div class="grid2">
+          <section class="card">
+            <div class="card-head"><h2>Boss Rex</h2><span class="chip red">Double health</span></div>
+            <form id="boss-form" class="form">
+              <label>Spawn on<select id="boss-where" required>
+                <option value="player">An online player</option>
+                <option value="point">A saved spawn point</option>
+              </select></label>
+              <label>Player<select id="boss-player"><option value="">Loading players…</option></select></label>
+              <label>Spawn point<select id="boss-anchor"><option value="">No saved points</option></select></label>
+              <div class="row span"><button type="submit" class="btn danger">Spawn boss Rex</button></div>
+            </form>
+            <p class="help">One relentless adult Rex with double health, dropped a few metres from above. Only one boss can be alive at a time. Approved staff can also type <code>!bossrex</code> in game (or <code>!bossrex name</code> for a saved point).</p>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Deino land spawns</h2></div>
+            <div class="line"><span>Spawn on land when no water is near</span><div class="seg"><button type="button" data-deinoland="on">On</button><button type="button" data-deinoland="off">Off</button></div></div>
+            <div class="row mt"><button type="button" class="btn sm" data-deinoland="status">Check status</button></div>
+            <p class="help">On by default after each restart. Deinos chase on land and climb out of the water after a player who runs ashore. Same as <code>!deinoland on|off</code> in game.</p>
+          </section>
+        </div>
         <section class="card">
           <div class="card-head"><h2>Spawn at a saved point</h2><span class="chip" id="sp-count">0 points</span></div>
           <form id="sp-form" class="form">

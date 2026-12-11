@@ -817,7 +817,38 @@
     for (const p of livePlayers) anchor.add(new Option(`${p.name || p.steamId} (${p.species || "?"})`, p.steamId));
     if (keep && [...anchor.options].some((o) => o.value === keep)) anchor.value = keep;
     renderSpawnPoints(ev.anchors || []);
+    renderBoss(ev.anchors || []);
   }
+  function renderBoss(points) {
+    const who = $("boss-player");
+    const keepWho = who.value || selected || "";
+    who.textContent = "";
+    who.add(new Option(livePlayers.length ? "Choose a player" : "No players online", ""));
+    for (const p of livePlayers) who.add(new Option(`${p.name || p.steamId} (${p.species || "?"})`, p.steamId));
+    if (keepWho && [...who.options].some((o) => o.value === keepWho)) who.value = keepWho;
+    const at = $("boss-anchor");
+    const keepAt = at.value;
+    at.textContent = "";
+    if (!points.length) at.add(new Option("No saved points", ""));
+    for (const name of points) at.add(new Option(name, name));
+    if (keepAt && points.includes(keepAt)) at.value = keepAt;
+    const point = $("boss-where").value === "point";
+    who.closest("label").hidden = point;
+    at.closest("label").hidden = !point;
+  }
+  $("boss-where").addEventListener("change", () => renderBoss([...$("boss-anchor").options].map((o) => o.value).filter(Boolean)));
+  $("boss-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const where = $("boss-where").value;
+    const params = where === "point" ? { where, anchor: $("boss-anchor").value } : { where, steamId: $("boss-player").value };
+    if (where === "point" && !params.anchor) { toast("Save a spawn point in game first with !aianchor add name.", "bad"); return; }
+    if (where === "player" && !params.steamId) { toast("Pick an online player for the boss Rex.", "bad"); return; }
+    const label = where === "point" ? `spawn point "${params.anchor}"` : (livePlayers.find((p) => p.steamId === params.steamId)?.name || params.steamId);
+    const ok = await ask({ title: "Spawn the boss Rex?",
+      body: `One relentless Rex with double health on ${label}. Only one boss can be alive at a time.`,
+      ok: "Spawn boss", danger: true });
+    if (ok) runAction("ai_boss", params);
+  });
   function renderSpawnPoints(points) {
     text($("sp-count"), points.length + (points.length === 1 ? " point" : " points"));
     const sel = $("sp-anchor");
@@ -926,6 +957,8 @@
     if (btn && !btn.disabled) { e.preventDefault(); runAction(btn.dataset.action); return; }
     const wild = t.closest("[data-wild]");
     if (wild && !wild.disabled) { runAction("wild_ai", { mode: wild.dataset.wild }); return; }
+    const deinoLand = t.closest("[data-deinoland]");
+    if (deinoLand && !deinoLand.disabled) { runAction("deino_land", { mode: deinoLand.dataset.deinoland }); return; }
     const flank = t.closest("[data-flank]");
     if (flank && !flank.disabled) runAction("wild_ai", { mode: "flank", enabled: flank.dataset.flank === "true" });
   });
