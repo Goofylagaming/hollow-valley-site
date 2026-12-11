@@ -52,13 +52,13 @@
       { id: "growth-ai", label: "Growth & AI", view: "v-growth-ai", perm: "settings.edit" },
       { id: "growth-tools", label: "Growth test tools", url: "/adminoperations#growth-controls" },
       { id: "bodydrop", label: "Body drop", url: "/adminoperations#ops-global-bodydrop-toggle" },
-      { id: "world-rules", label: "World rules & fair play", url: "/console/world", perm: "*" },
+      { id: "world-rules", label: "World rules & fair play", url: "/console/world", perm: "*", keep: true },
     ] },
     { id: "s-events", label: "Events", icon: "events", pages: [
       { id: "ai-event", label: "AI event", view: "v-ai-event", perm: "ai.events" },
       { id: "species-events", label: "Species coin events", url: "/adminoperations#species-events" },
       { id: "event-rewards", label: "Event rewards", url: "/events#event-admin-panel" },
-      { id: "territory", label: "Territory Wars", url: "/adminterritorywars" },
+      { id: "territory", label: "Territory Wars", url: "/adminterritorywars", keep: true },
     ] },
     { id: "s-fun", label: "Arcade & skins", icon: "fun", pages: [
       { id: "arcade", label: "Valley Arcade", url: "/admin/arcade" },
@@ -88,16 +88,17 @@
   ];
   // The console's own tools come first. Pages that just show the website's
   // admin screens move into one "Website pages" section at the bottom, so the
-  // console isn't a mirror of the site, but nothing is lost.
+  // console isn't a mirror of the site, but nothing is lost. Pages marked
+  // keep stay in their own section (Goofy's choice).
   {
     const web = [];
     for (const s of SECTIONS) {
       if (!s.pages) continue;
-      const framed = s.pages.filter((p) => p.url);
+      const framed = s.pages.filter((p) => p.url && !p.keep);
       if (!framed.length) continue;
       const solo = framed.length === 1 && framed[0].label === s.label;
       for (const p of framed) web.push({ ...p, label: solo ? p.label : `${s.label}: ${p.label}` });
-      s.pages = s.pages.filter((p) => !p.url);
+      s.pages = s.pages.filter((p) => !p.url || p.keep);
     }
     for (let i = SECTIONS.length - 1; i >= 0; i -= 1) if (SECTIONS[i].pages && !SECTIONS[i].pages.length) SECTIONS.splice(i, 1);
     for (let i = SECTIONS.length - 1; i >= 0; i -= 1) {

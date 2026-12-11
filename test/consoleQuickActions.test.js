@@ -48,6 +48,8 @@ test('console opens on Quick actions with coin boost and announce, website pages
   assert.match(js, /id: "quick", label: "Quick actions", view: "v-quick"/);
   assert.match(js, /PAGES\.has\("quick"\) \? "quick" : "overview"/);
   assert.match(js, /label: "Website pages"/);
+  assert.match(js, /id: "world-rules"[^}]*keep: true/);
+  assert.match(js, /id: "territory"[^}]*keep: true/);
   assert.match(js, /scheduleMode: "range", timezone: "Australia\/Brisbane"/);
   assert.match(js, /\/api\/admin-operations\/console-announcement/);
 });
