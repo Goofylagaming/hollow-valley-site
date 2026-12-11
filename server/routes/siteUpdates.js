@@ -3,6 +3,7 @@ const express = require("express");
 const { timingSafeEqual } = require("node:crypto");
 const { requireAdmin } = require("../middleware/requireAuth");
 const updates = require("../services/siteUpdates");
+const communityDiscord = require("../services/communityDiscord");
 
 const router=express.Router();
 function sameOriginJson(req,res,next) {
@@ -67,7 +68,12 @@ router.put("/admin/:id",requireAdmin,sameOriginJson,(req,res)=>{
 });
 router.post("/admin/:id/publish",requireAdmin,sameOriginJson,(req,res)=>{
   res.set("Cache-Control","private, no-store");
-  try {return res.json({update:updates.publishDraft(req.user,req.params.id,req.body)});}
+  try {
+    const update=updates.publishDraft(req.user,req.params.id,req.body);
+    // News moved to Discord: HerbyBot posts it in the announcements channel.
+    communityDiscord.postNews(update,String(req.user?.steam_id||""));
+    return res.json({update});
+  }
   catch(error){return mapError(res,error);}
 });
 // Server-to-server only. The user session never authorizes a LIVE label.

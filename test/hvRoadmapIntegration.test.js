@@ -29,9 +29,13 @@ const adminPages = [
 test("integrated public routes are registered once and serve the real existing HTML assets",()=>{
   const app=read("server/index.js");
   const routes=app.match(/const PAGE_ROUTES = \[([^\]]+)\]/)?.[1]||"";
+  const moved=require("../server/services/communityDiscord").MOVED_PAGES;
   for(const [route,html] of routeNames){
     const simple=route.slice(1);
-    assert.match(routes,new RegExp('"'+simple+'"'),"Missing public route "+route);
+    // Community sections moved to Discord (Dec 2026) redirect there, but keep
+    // their HTML so COMMUNITY_ON_DISCORD=0 restores them.
+    if(Object.hasOwn(moved,simple)) assert.doesNotMatch(routes,new RegExp('"'+simple+'"'),"Moved route still in PAGE_ROUTES "+route);
+    else assert.match(routes,new RegExp('"'+simple+'"'),"Missing public route "+route);
     assert.ok(fs.existsSync(path.join(base,"public",html)),"Missing route HTML "+html);
   }
   for(const route of ["/api/admin-incidents","/api/reports","/api/community-guides",
@@ -57,8 +61,12 @@ test("every new admin page retains a server-side authentication gate and never r
 
 test("consolidated website retains independent Wallet, Quests and Live Map shortcuts and all feature navigation",()=>{
   const nav=read("public/partials/nav.html");
+  const moved=require("../server/services/communityDiscord").MOVED_PAGES;
   for(const [href] of routeNames){
-    assert.match(nav,new RegExp('href="'+href+'"'),href+" should be discoverable");
+    const target=moved[href.slice(1)];
+    if(target==="find-a-group") assert.match(nav,/href="\/discord\/find-a-group"/,href+" should point to Discord");
+    else if(target) assert.match(nav,/href="\/discord\/events"/,href+" should point to Discord");
+    else assert.match(nav,new RegExp('href="'+href+'"'),href+" should be discoverable");
   }
   for(const href of ["/wallet","/quests","/livemap","/dinostorage/",
     "/marketplace","/mydinos","/skins","/friends","/groups",

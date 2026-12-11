@@ -295,9 +295,10 @@ test("public and admin pages, homepage preview and workflows are properly wired 
   const css=read("public/assets/site-updates.css");
   const workflow=read(".github/workflows/hv-verified-site-updates.yml");
   assert.match(app,/app\.use\("\/api\/site-updates", siteUpdatesRouter\)/);
-  assert.match(app,/"packs", "updates"/);
+  // News moved to Discord (Dec 2026): /updates redirects, publishing posts there.
+  assert.equal(require("../server/services/communityDiscord").MOVED_PAGES.updates,"news");
   assert.match(app,/adminupdates: "adminupdates\.html"/);
-  assert.match(nav,/href="\/updates"/);
+  assert.match(nav,/href="\/discord\/events"/);
   assert.match(nav,/href="\/adminupdates"/);
   assert.match(nav,/id="admin-nav-group" hidden/);
   assert.match(home,/id="home-updates-list"/);

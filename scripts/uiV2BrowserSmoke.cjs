@@ -429,6 +429,10 @@ async function checkMembershipSkinVoteFixture(browser, origin, size, label) {
 async function main() {
   assert.ok(process.env.DB_PATH, "Must set DB_PATH to isolated staging SQLite file");
   assert.ok(!process.env.DB_PATH.startsWith("/app/data"), "Never use Render persistent disk");
+  // Community, Find a group, News and Activity moved to Discord (Dec 2026) and
+  // redirect there. Keep checking the restorable pages behind the switch;
+  // the redirects are covered by test/communityDiscord.test.js.
+  if (process.env.COMMUNITY_ON_DISCORD === undefined) process.env.COMMUNITY_ON_DISCORD = "0";
   const app = createApp();
   const server = await new Promise((resolve) => {
     const handle = app.listen(0, "127.0.0.1", () => resolve(handle));
