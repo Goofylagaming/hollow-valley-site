@@ -2,7 +2,7 @@
 import { websiteEnquiry, websiteSetupCheckout } from './studio-conversion.mjs';
 export const studioNav = `<a href="/">Home</a>
 <details class="nav-group"><summary>Services</summary><div class="nav-menu"><a href="/websites/">Websites for Businesses</a><a href="/websites/#management">Website Management</a><a href="/#digital">AI / Business Tools</a></div></details>
-<details class="nav-group"><summary>Projects</summary><div class="nav-menu"><a href="/#games">Games by HVS</a><a href="https://hollowvalleyisle.com/">Hollow Valley Isle ↗</a><a href="https://primalboundgame.com/">Primalbound ↗</a><a href="/#demos">Business Solutions / Demos</a><a href="/merch/">Merch</a></div></details>
+<details class="nav-group"><summary>Projects</summary><div class="nav-menu"><a href="/#games">Games by HVS</a><a href="https://hollowvalleyisle.com/">Hollow Valley Isle ↗</a><a href="https://primalboundgame.com/">Primalbound ↗</a><a href="/#demos">Business Solutions / Demos</a><a href="/merch/">Merch</a><a href="https://vh3y7t-a0.myshopify.com/">Shop ↗</a></div></details>
 <a href="/#studio">About</a><a href="/#contact">Contact</a>`;
 
 export const studioStyles = `
