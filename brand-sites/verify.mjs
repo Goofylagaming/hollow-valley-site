@@ -176,6 +176,7 @@ assert.ok(notesJs.includes('normalizeWeb')&&notesJs.includes('normalizeWorld'),'
 assert.ok(notesCss.includes('.release-card'),'Patch note styles missing');
 const merchHome=await readFile(join(root,'hollow-valley','index.html'),'utf8');
 assert.match(merchHome,/href="\/merch\/"/,'Studios navigation must link to /merch/');
+assert.equal((merchHome.match(/href="https:\/\/vh3y7t-a0\.myshopify\.com\/"/g)||[]).length,2,'Studios menu and footer must both link to the printables shop');
 const merchHtml=await readFile(join(root,'hollow-valley','merch','index.html'),'utf8');
 assert.match(merchHtml,/HOLLOW VALLEY/);
 assert.match(merchHtml,/Primalbound/i);
