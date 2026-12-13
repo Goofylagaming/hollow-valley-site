@@ -1,0 +1,15 @@
+# Hollow Valley Isle — Australian The Isle: Evrima server
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /auth/
+Disallow: /admin
+Disallow: /console
+Disallow: /owner-login
+Disallow: /wallet
+Disallow: /profile
+Disallow: /mydinos
+Disallow: /dinostorage
+Disallow: /overlay
+
+Sitemap: https://hollowvalleyisle.com/sitemap.xml

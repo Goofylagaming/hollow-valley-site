@@ -76,7 +76,7 @@ test("the shop page carries filters, deal display and the staff panel", () => {
   assert.match(html, /id="tier-select"/);
   assert.match(html, /id="shop-search"/);
   assert.match(html, /id="shop-deals-admin" class="bodydrop-panel" hidden/);
-  assert.match(html, /marketplace\.js\?v=16/);
+  assert.match(html, /marketplace\.js\?v=17/);
   assert.match(js, /function shopSoldOut/);
   assert.match(js, /if \(!state\.enabled\) return;/);
 });

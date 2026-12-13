@@ -1,6 +1,6 @@
 /* Hollow Valley private support portal */
 .hv-support-main{min-height:80vh;padding:clamp(20px,4vw,62px);color:#f2ebd5;background:#07160e;}
-.hv-support-hero{border:1px solid #436948;border-radius:14px;padding:clamp(23px,4vw,46px);background:linear-gradient(110deg,#092419ef,#153724d8),url('/assets/images/hollow-valley-banner.png') center/cover;}
+.hv-support-hero{border:1px solid #436948;border-radius:14px;padding:clamp(23px,4vw,46px);background:linear-gradient(110deg,#092419ef,#153724d8),url('/assets/images/hollow-valley-banner.webp') center/cover;}
 .hv-support-eyebrow{color:#a9ddb5;letter-spacing:.16em;font:800 12px Manrope,Arial,sans-serif;margin:0 0 12px;}
 .hv-support-hero h1{margin:0 0 16px;font:600 clamp(30px,4.5vw,55px)/1.15 Georgia,serif;color:#f3e1b5;}
 .hv-support-hero p{max-width:860px;color:#cad8ca;line-height:1.7;font-size:14px;}

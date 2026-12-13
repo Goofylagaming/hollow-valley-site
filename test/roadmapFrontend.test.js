@@ -36,7 +36,7 @@ test("shared navigation exposes Wallet and Quests as separate tabs", () => {
   const nav = read("public/partials/nav.html");
   assert.equal(nav.includes('href="/">Command</a>'), false);
   assert.equal(nav.includes('href="/#join">How to join</a>'), false);
-  assert.equal(nav.includes('href="/wallet">Wallet '), true);
+  assert.equal(nav.includes('href="/wallet">Wallet<'), true);
   assert.equal(nav.includes('href="/quests">Quests '), true);
   assert.equal(nav.includes('href="/profile"'), true);
   assert.equal(nav.includes('href="/leaderboard?tab=levels"'), true);
@@ -247,7 +247,7 @@ test("Live Map keeps offline history separate from live coordinates", () => {
   assert.match(js, /\/api\/map\/activity\?hours=24/);
   assert.match(js, /renderMarkers\(null\)/);
   assert.match(js, /no player positions are shown/);
-  assert.match(js, /ACTIVE_REFRESH_MS = 5_000/);
+  assert.match(js, /ACTIVE_REFRESH_MS = 3_000/);
   assert.match(js, /HIDDEN_REFRESH_MS = 30_000/);
   assert.match(js, /visibilitychange/);
   assert.match(route, /router\.get\("\/activity"/);

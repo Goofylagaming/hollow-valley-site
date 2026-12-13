@@ -6,6 +6,8 @@
 //
 //   events        -> outbox "event-announcement" (event start/finish channel)
 //   announcements -> outbox "announcement" (Community Announcements)
+//   results       -> outbox "event-results" (#event-results; event results
+//                    moved from the website's Activity page, Dec 2026)
 //   kill-feed     -> outbox "kill-feed" as a notice card. HerbyBot renders
 //                    kill-feed rows only from a known card type, never as text.
 //
@@ -17,6 +19,7 @@ const TARGETS = Object.freeze({
   events: 'event-announcement',
   announcements: 'announcement',
   'kill-feed': 'kill-feed',
+  results: 'event-results',
 });
 const NOTICE_TYPE = 'hollow-valley-notice';
 // Mirrors HerbyBot's kill-feed refusal rule so a card is refused here, with a

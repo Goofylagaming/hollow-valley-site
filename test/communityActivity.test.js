@@ -246,9 +246,10 @@ test("UX06 UI and routes preserve the existing game/wallet safety boundary",()=>
   const index=read("server/index.js");
   const nav=read("public/partials/nav.html");
   assert.match(index,/app\.use\("\/api\/community-activity", communityActivityRouter\)/);
-  assert.match(index,/"activity"/);
+  // Activity and results moved to Discord (Dec 2026); /activity redirects.
+  assert.equal(require("../server/services/communityDiscord").MOVED_PAGES.activity,"results");
   assert.match(index,/adminactivity: "adminactivity\.html"/);
-  assert.match(nav,/href="\/activity"/);
+  assert.match(nav,/href="\/discord\/events"/);
   assert.match(nav,/href="\/adminactivity"/);
   assert.match(read("public/activity.html"),/in-game Evrima parties are separate/);
   assert.match(read("public/adminactivity.html"),/noindex, nofollow/);

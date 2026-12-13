@@ -185,6 +185,17 @@ db.exec(`
   }
 })();
 
+// Optional authenticator-app code for the owner email login.
+(function ensureOwnerTwoFactor() {
+  const columns = db.prepare("PRAGMA table_info(owner_logins)").all();
+  if (!columns.some((column) => column.name === "totp_secret")) {
+    db.exec("ALTER TABLE owner_logins ADD COLUMN totp_secret TEXT;");
+  }
+  if (!columns.some((column) => column.name === "totp_last_step")) {
+    db.exec("ALTER TABLE owner_logins ADD COLUMN totp_last_step INTEGER NOT NULL DEFAULT 0;");
+  }
+})();
+
 (function ensurePlayerStatsSchema() {
   const columns = db.prepare("PRAGMA table_info(player_stats)").all();
   if (!columns.some((column) => column.name === "playtime_seconds")) {

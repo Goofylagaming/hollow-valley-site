@@ -373,12 +373,15 @@ async function editStoredDino({ steamId, slot, mode, values = {}, trackMutation 
   return result;
 }
 
-async function deleteStoredDino({ steamId, slot }) {
+async function deleteStoredDino({ steamId, slot, beforePublish = null }) {
   const steam = validateSteamId(steamId);
   const selectedSlot = validateSlot(slot);
-  const result = await runImmediateCommand({ verb: 'dino_delete', steamId: steam, tokens: [selectedSlot] });
-  invalidateStoredDinoCache(steam);
-  return result;
+  try {
+    return await runImmediateCommand({ verb: 'dino_delete', steamId: steam, tokens: [selectedSlot], beforePublish });
+  } finally {
+    // A timed-out delete may still happen in game: never show a stale list.
+    invalidateStoredDinoCache(steam);
+  }
 }
 
 async function grantLivePrime({ steamId }) {

@@ -78,6 +78,9 @@ function consoleNumber(value, label, min, max, { integer = false, step = null } 
 // allo stay out until EventAI enables them for packs).
 const AI_SPAWN_SPECIES = Object.freeze(["rex", "deino", "omni", "rexpack", "raptors", "carnopack", "mix"]);
 
+// Big herbivores a loot drop can leave as a carcass (BodyDrop species names).
+const LOOT_CARCASS_SPECIES = Object.freeze(["Triceratops", "Stegosaurus", "Maiasaura", "Tenontosaurus", "Diabloceratops", "Pachycephalosaurus"]);
+
 // The only things the console can ask the VPS agent to do. The agent keeps its
 // own matching allowlist and re-validates every parameter before acting.
 const CONSOLE_ACTIONS = Object.freeze({
@@ -121,6 +124,25 @@ const CONSOLE_ACTIONS = Object.freeze({
       }
       return reject("Unsupported wild AI setting.");
     } },
+  // Physical loot drops: BodyDrop's existing "spawn <Species> x y z growth"
+  // verb leaves a carcass at the drop spot (agent v0.9.3+). x/y are world units.
+  loot_carcass: { label: "Loot drop carcass", cooldownMs: 5_000,
+    params: (p) => {
+      const species = String(p.species || "");
+      if (!LOOT_CARCASS_SPECIES.includes(species)) reject("Carcass species is not in the allowlist.");
+      return {
+        x: Math.round(consoleNumber(p.x, "X", -1e7, 1e7)),
+        y: Math.round(consoleNumber(p.y, "Y", -1e7, 1e7)),
+        species,
+        growth: consoleNumber(p.growth ?? 1, "Growth", 0.5, 1, { step: 0.05 }),
+      };
+    } },
+  // EventAI 0.2.32+ "lootguard": one wild AI pack guarding the drop (agent v0.9.3+). x/y are world units.
+  loot_guard: { label: "Loot drop guards", cooldownMs: 5_000,
+    params: (p) => ({
+      x: Math.round(consoleNumber(p.x, "X", -1e7, 1e7)),
+      y: Math.round(consoleNumber(p.y, "Y", -1e7, 1e7)),
+    }) },
   aievent_start: { label: "Start AI event", cooldownMs: 10_000,
     params: (p) => ({
       minutes: consoleNumber(p.minutes, "Event length", 5, 10, { integer: true }),

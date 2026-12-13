@@ -31,8 +31,10 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
       await page.getByText('1 of 2 locations discovered. Discovery recording is off.', { exact: true }).waitFor();
       assert.equal(await page.locator('#tracker-discoveries img').count(), 0); assert.ok((await page.locator('#discovery-regions').textContent()).includes('1 of 2')); assert.equal(await page.locator('#discovery-regions img').count(),0);
       assert.equal(await page.locator('#tracker-discoveries .poi').count(), 1);
+      // The map feed's version label (network vs local fallback) can differ;
+      // markers stay while the bounds match.
       await page.evaluate(() => { window.HVLiveMapData.mapVersion='other'; window.dispatchEvent(new Event('hv:mapdata')); });
-      assert.equal(await page.locator('#tracker-discoveries .poi').count(), 0);
+      assert.equal(await page.locator('#tracker-discoveries .poi').count(), 1);
       await page.evaluate(() => { window.HVLiveMapData.mapVersion='Gateway_v0.21';window.HVLiveMapData.bounds.maxX=200; window.dispatchEvent(new Event('hv:mapdata')); });
       assert.equal(await page.locator('#tracker-discoveries .poi').count(), 0);
       await page.evaluate(() => { window.HVLiveMapData.bounds.maxX=100; window.dispatchEvent(new Event('hv:mapdata')); });

@@ -144,10 +144,13 @@ test('while off, nothing is queued and the game mod is never called', async (t) 
   assert.equal(called, false);
 });
 
-test('private messages go through the game mod, hex-encoded, never RCON', async () => {
+test('private messages go through the game mod, hex-encoded; RCON only behind its opt-in fallback switch', async () => {
   const src = fs.readFileSync(path.join(__dirname, '../src/services/adminActionsService.js'), 'utf8');
   assert.match(src, /verb: 'private_message'/);
   assert.match(src, /toString\('hex'\)/);
   const svc = fs.readFileSync(path.join(__dirname, '../src/services/privateMessageService.js'), 'utf8');
-  assert.doesNotMatch(svc, /rconControlService|directMessage/);
+  // RCON is used only when INGAME_PRIVATE_MESSAGE_RCON_FALLBACK=true and the
+  // mod reports its chat functions are missing (see privateMessageFallback.test.js).
+  assert.match(svc, /env\.INGAME_PRIVATE_MESSAGE_RCON_FALLBACK === 'true'/);
+  assert.match(svc, /if \(!canFallback \|\| !isModMissingError\(error\)\) throw error;/);
 });

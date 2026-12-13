@@ -14,11 +14,11 @@ test('HV-UX01 groups the navigation without losing wallet, quests and Live Map',
   assert.match(nav, /id="my-stuff-nav-group"/);
   assert.match(nav, /id="marketplace-nav-group"/);
   assert.match(nav, /id="community-nav-group"/);
-  assert.match(nav, /id="help-nav-group"/);
+  assert.match(nav, /id="earn-nav-group"/);
   assert.match(nav, /href="\/wallet">Wallet /);
   assert.match(nav, /href="\/quests">Quests /);
   assert.match(nav, /href="\/livemap">Live Map<\/a>/);
-  assert.match(nav, /href="\/supporter"[^>]*>Supporter<\/a>/);
+  assert.match(nav, /href="\/supporter"[^>]*>Become a supporter /);
   for (const route of ['/profile','/mydinos','/dinostorage/','/skins','/friends','/bodydrop',
     '/marketplace','/marketplace-official.html','/marketplace-players.html',
     '/groups','/events','/leaderboard?tab=levels','/help']) {
@@ -29,14 +29,14 @@ test('HV-UX01 groups the navigation without losing wallet, quests and Live Map',
 
 test('all menu buttons have distinct, matching controlled submenu IDs', () => {
   const groupButtons = Array.from(nav.matchAll(/<button\b[^>]*aria-expanded="false"[^>]*aria-controls="([^"]+)"[^>]*>/g));
-  assert.equal(groupButtons.length, 5, 'My Stuff, Marketplace, Community, Help and Admin');
+  assert.equal(groupButtons.length, 5, 'Earn Coins, My Valley, Shop, More and Admin');
   const ids = groupButtons.map(match => match[1]);
   assert.equal(new Set(ids).size, ids.length);
   for (const id of ids) assert.match(nav, new RegExp('id="' + id + '"'));
   assert.match(nav, /id="admin-nav-group" hidden/);
   assert.match(nav, /id="territory-admin-nav-link" hidden/);
   assert.match(nav, /id="valley-legacy-nav" hidden/);
-  assert.match(nav, /id="primalbound-nav-link"/);
+  assert.doesNotMatch(nav, /id="primalbound-nav-link"/);
   assert.match(nav, /noopener noreferrer/);
 });
 
@@ -73,8 +73,8 @@ test('homepage shows the server, player tools and community before the full 31-f
   assert.match(home, /id="home-server-state"/);
   assert.match(home, /id="home-profile-progress"/);
   assert.match(home, /\/assets\/home-hub\.css\?v=\d+"/);
-  assert.match(home, /\/assets\/home-v2\.js\?v=4/);
-  assert.match(home, /\/assets\/home-roadmap\.js\?v=20261210-companion14/);
+  assert.match(home, /\/assets\/home-v2\.js\?v=5/);
+  assert.match(home, /\/assets\/home-roadmap\.js\?v=20261211-discovery1/);
   assert.match(home, /\/assets\/roadmap-voting\.js\?v=3/);
   for (const id of ['home-dino-count','home-player-label','home-wallet-balance','home-roadmap-stages']) {
     assert.equal((home.match(new RegExp('id="' + id + '"','g')) || []).length,1, 'duplicate or missing #' + id);
