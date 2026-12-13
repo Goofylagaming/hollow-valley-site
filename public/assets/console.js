@@ -52,13 +52,13 @@
       { id: "growth-ai", label: "Growth & AI", view: "v-growth-ai", perm: "settings.edit" },
       { id: "growth-tools", label: "Growth test tools", url: "/adminoperations#growth-controls" },
       { id: "bodydrop", label: "Body drop", url: "/adminoperations#ops-global-bodydrop-toggle" },
-      { id: "world-rules", label: "World rules & fair play", url: "/console/world", perm: "*" },
+      { id: "world-rules", label: "World rules & fair play", url: "/console/world", perm: "*", keep: true },
     ] },
     { id: "s-events", label: "Events", icon: "events", pages: [
       { id: "ai-event", label: "AI event", view: "v-ai-event", perm: "ai.events" },
       { id: "species-events", label: "Species coin events", url: "/adminoperations#species-events" },
       { id: "event-rewards", label: "Event rewards", url: "/events#event-admin-panel" },
-      { id: "territory", label: "Territory Wars", url: "/adminterritorywars" },
+      { id: "territory", label: "Territory Wars", url: "/adminterritorywars", keep: true },
     ] },
     { id: "s-fun", label: "Arcade & skins", icon: "fun", pages: [
       { id: "arcade", label: "Valley Arcade", url: "/admin/arcade" },
@@ -88,16 +88,17 @@
   ];
   // The console's own tools come first. Pages that just show the website's
   // admin screens move into one "Website pages" section at the bottom, so the
-  // console isn't a mirror of the site, but nothing is lost.
+  // console isn't a mirror of the site, but nothing is lost. Pages marked
+  // keep stay in their own section (Goofy's choice).
   {
     const web = [];
     for (const s of SECTIONS) {
       if (!s.pages) continue;
-      const framed = s.pages.filter((p) => p.url);
+      const framed = s.pages.filter((p) => p.url && !p.keep);
       if (!framed.length) continue;
       const solo = framed.length === 1 && framed[0].label === s.label;
       for (const p of framed) web.push({ ...p, label: solo ? p.label : `${s.label}: ${p.label}` });
-      s.pages = s.pages.filter((p) => !p.url);
+      s.pages = s.pages.filter((p) => !p.url || p.keep);
     }
     for (let i = SECTIONS.length - 1; i >= 0; i -= 1) if (SECTIONS[i].pages && !SECTIONS[i].pages.length) SECTIONS.splice(i, 1);
     for (let i = SECTIONS.length - 1; i >= 0; i -= 1) {
@@ -140,7 +141,9 @@
   }
   buildNav();
   // Ask who is signed in; for staff, drop pages they can't use and rebuild.
-  fetch("/api/console/me", { credentials: "same-origin", cache: "no-store" })
+  // The first status refresh waits for this, so staff never hit the owner-only
+  // route (which answers 404) before their role is known.
+  const whoReady = fetch("/api/console/me", { credentials: "same-origin", cache: "no-store" })
     .then((r) => (r.ok ? r.json() : null))
     .then((who) => {
       if (!who || who.owner) return;
@@ -482,15 +485,19 @@
   const setDot = (id, state) => { const d = $(id); if (d) d.className = "dot" + (state ? " " + state : ""); };
 
   let loading = false;
+  let mgmtSignedOut = false;
   async function refresh(manual) {
     if (loading) return;
     loading = true;
     $("refresh-btn").classList.add("spin");
+    await whoReady;
     const [l, m] = await Promise.allSettled([getJson("/api/admin-operations/live-players"), getJson(me.owner ? "/api/admin/server-management" : "/api/console/overview")]);
     loading = false;
     $("refresh-btn").classList.remove("spin");
     live = l.status === "fulfilled" ? l.value : null;
     mgmt = m.status === "fulfilled" ? m.value : null;
+    // Owner-only routes answer 404 to anyone else, including an expired owner sign-in.
+    mgmtSignedOut = m.status === "rejected" && / 40[134]$/.test(String(m.reason?.message || ""));
     livePlayers = Array.isArray(live?.players) ? live.players : [];
     render();
     if (manual) toast("Refreshed.");
@@ -503,6 +510,7 @@
   }
 
   function blockedReason() {
+    if (!mgmt && mgmtSignedOut) return me.owner ? "Your owner sign-in has expired or this is not the owner Steam account. Sign in again to use these controls." : "Your staff role can't see server status.";
     if (!mgmt) return "Console status is unavailable. Press refresh.";
     if (!mgmt.featureEnabled) return "Server management is switched off on the website (HV_MANAGEMENT_ENABLED).";
     if (!mgmt.connected) return "The VPS agent is offline, so actions can't be sent. Check the \"Hollow Valley Server Management Agent - Production\" task on the VPS.";

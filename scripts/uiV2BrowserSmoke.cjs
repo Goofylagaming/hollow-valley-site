@@ -96,8 +96,8 @@ async function checkPage(browser, origin, route, size, name, opts = {}) {
       await myStuff.click();
       assert.equal(await myStuff.getAttribute("aria-expanded"), "true",
         "Desktop My Stuff dropdown must open");
-      assert.equal(await page.locator('#my-stuff-submenu a[href="/dinostorage/"]').isVisible(), true,
-        "Dino Storage must be visible in the desktop submenu");
+      assert.equal(await page.locator('#my-stuff-submenu a[href="/mydinos"]').first().isVisible(), true,
+        "Dino history must be visible in the desktop submenu");
       // Click a non-link "why" tile below the open menu so the outside-click
       // check does not follow a link off the homepage.
       await page.locator(".hv-why-grid li").last().click();
@@ -113,7 +113,7 @@ async function checkPage(browser, origin, route, size, name, opts = {}) {
       // UI 2027: Wallet lives in the My Valley group of the mobile drawer.
       const myValley = page.locator("#my-stuff-nav-group > button");
       await myValley.click();
-      assert.equal(await page.locator('.main-nav a[href="/wallet"]').isVisible(), true, name + " Wallet hidden in mobile menu");
+      assert.equal(await page.locator('#my-stuff-submenu a[href="/wallet"]').first().isVisible(), true, name + " Wallet hidden in mobile menu");
       await page.keyboard.press("Escape");
       assert.equal(await myValley.getAttribute("aria-expanded"), "false", name + " Escape must close My Valley");
       if (route === "/") {
@@ -121,8 +121,8 @@ async function checkPage(browser, origin, route, size, name, opts = {}) {
         await communityButton.click();
         assert.equal(await communityButton.getAttribute("aria-expanded"), "true",
           "Community mobile submenu must open");
-        assert.equal(await page.locator('#community-submenu a[href="/groups"]').isVisible(), true,
-          "Groups must be accessible in the mobile submenu");
+        assert.equal(await page.locator('#community-submenu a[href="/rules"]').first().isVisible(), true,
+          "Rules must be accessible in the mobile submenu");
         await page.keyboard.press("Escape");
         assert.equal(await communityButton.getAttribute("aria-expanded"), "false",
           "Escape must close the open mobile submenu");
@@ -429,6 +429,10 @@ async function checkMembershipSkinVoteFixture(browser, origin, size, label) {
 async function main() {
   assert.ok(process.env.DB_PATH, "Must set DB_PATH to isolated staging SQLite file");
   assert.ok(!process.env.DB_PATH.startsWith("/app/data"), "Never use Render persistent disk");
+  // Community, Find a group, News and Activity moved to Discord (Dec 2026) and
+  // redirect there. Keep checking the restorable pages behind the switch;
+  // the redirects are covered by test/communityDiscord.test.js.
+  if (process.env.COMMUNITY_ON_DISCORD === undefined) process.env.COMMUNITY_ON_DISCORD = "0";
   const app = createApp();
   const server = await new Promise((resolve) => {
     const handle = app.listen(0, "127.0.0.1", () => resolve(handle));

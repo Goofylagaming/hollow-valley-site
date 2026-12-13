@@ -640,6 +640,11 @@ function wireStorageActions(grid) {
       button.textContent = "Scrapping...";
       try {
         const result = await api(`/api/mydinos/stored/${encodeURIComponent(slot)}/scrap`, { method: "POST" });
+        if (result.pending) {
+          alert(result.error || "The game is slow to confirm. Your coins will be added as soon as it confirms the scrap.");
+          await refresh();
+          return;
+        }
         const balance = Number(result.wallet?.balance);
         alert(`${result.species || dino.species} scrapped for ${Number(result.payout || payout).toLocaleString()} Valley Coin.${Number.isFinite(balance) ? `\nNew balance: ${balance.toLocaleString()} VC` : ""}`);
         await refresh();

@@ -3,6 +3,12 @@ const { requireAuth } = require("../middleware/requireAuth");
 const serverStatus = require("../services/serverStatus");
 const automation = require("../services/automationWebsiteClient");
 const projection = require("../services/liveMapProjection");
+const positionFeed = require("../services/voicePositionFeed");
+
+// Fast feed state (about 1 s old) or null when missing/stale.
+function fastFeed() {
+  try { return positionFeed.freshState({ maxAgeMs: positionFeed.feedMaxAgeMs() }); } catch { return null; }
+}
 
 const router = express.Router();
 
@@ -29,7 +35,7 @@ router.get("/activity", async (req, res) => {
 
 router.get("/positions", requireAuth, (req, res) => {
   res.set("Cache-Control", "private, no-store");
-  try { return res.json(projection.positions(serverStatus.getState(), req.user)); }
+  try { return res.json(projection.positions(projection.withFastPositions(serverStatus.getState(), fastFeed()), req.user)); }
   catch { return res.status(503).json({error:"Live map data is unavailable",connected:false,me:null,others:[]}); }
 });
 

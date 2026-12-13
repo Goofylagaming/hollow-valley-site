@@ -31,4 +31,18 @@ function health(state,now=Date.now()){
  for(const character of state.characters)if(!character||!position(character).position)return {...base,code:'unprojectable'};
  return {...base,code:'usable'};
 }
-module.exports={positions,health,position,detailed,MAX_AGE_MS};
+// The VPS position feed posts X/Y/Z about once a second; the server snapshot only
+// every 15-30 s. While the snapshot is fresh and the feed is fresh, use the feed's
+// location for each dinosaur the snapshot already lists (species, growth and stats
+// still come from the snapshot). A player the feed doesn't list keeps the snapshot
+// position. Visibility rules are unchanged: positions() decides who sees what.
+function withFastPositions(state,feed){
+ if(!state||!feed||!Array.isArray(state.characters)||!Array.isArray(feed.characters))return state;
+ const fast=new Map(feed.characters.map(c=>[String(c?.steamId),c?.location]));
+ let hits=0;
+ const characters=state.characters.map(c=>{const loc=c&&fast.get(String(c.steamId));if(!loc)return c;hits++;return {...c,location:{...loc}};});
+ if(!hits)return state;
+ const at=sourceTime(feed.voiceSampledAt);
+ return {...state,characters,lastChecked:at===null?state.lastChecked:new Date(at).toISOString()};
+}
+module.exports={positions,health,position,detailed,withFastPositions,MAX_AGE_MS};

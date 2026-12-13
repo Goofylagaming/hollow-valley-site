@@ -84,6 +84,11 @@ function createLegacyStore(db, { now = Date.now, autoHatch = () => process.env.V
   }});
   const discoveries = require('./discoveryVisitStore').createDiscoveryVisitStore(db,{now});
   const discoveryCatalogs = require('./discoveryCatalog').createDiscoveryCatalogStore(db);
+  const discoveryDefaults = require('./discoveryDefaultCatalog');
+  // The built-in Gateway landmark catalog is always registered (idempotent),
+  // so discovery works without a hand-loaded catalog.
+  try { discoveryCatalogs.register(discoveryDefaults.DEFAULT_DISCOVERY_CATALOG); }
+  catch (error) { console.warn('[discovery] built-in catalog not registered:', error.message); }
   const challenges = require('./dynamicChallengeStore').createDynamicChallengeStore(db,{now});
   const initial = now();
   db.prepare("INSERT OR IGNORE INTO vl_state VALUES ('started', ?)").run(
@@ -279,7 +284,7 @@ function createLegacyStore(db, { now = Date.now, autoHatch = () => process.env.V
       }
       journeys.prune();
       discoveries.prune();
-      const discoveryVersion=process.env.POI_DISCOVERY_CATALOG_VERSION;
+      const discoveryVersion=discoveryDefaults.activeDiscoveryVersion();
       const discoveryActive=process.env.POI_DISCOVERY_ENABLED==='1' && discoveryVersion && discoveryCatalogs.get(discoveryVersion);
       for(const row of db.prepare('SELECT id,steam_id,location FROM vl_lives WHERE last_at=? AND ended_at IS NULL').all(at)) {
         journeys.record({steamId:row.steam_id,lifeId:row.id,at,location:JSON.parse(row.location||'null')});

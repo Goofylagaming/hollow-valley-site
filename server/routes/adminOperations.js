@@ -595,8 +595,8 @@ router.post("/console-announcement", async (req, res) => {
     return res.status(400).json({ error: "The title must be up to 80 characters on one line." });
   }
   const targets = body.targets;
-  if (!Array.isArray(targets) || targets.length < 1 || targets.length > 3 || new Set(targets).size !== targets.length ||
-      targets.some((t) => !["events", "announcements", "kill-feed"].includes(t))) {
+  if (!Array.isArray(targets) || targets.length < 1 || targets.length > 4 || new Set(targets).size !== targets.length ||
+      targets.some((t) => !["events", "announcements", "kill-feed", "results"].includes(t))) {
     return res.status(400).json({ error: "Choose at least one Discord channel." });
   }
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(body.requestId || ""))) {

@@ -16,6 +16,7 @@ const { getSkinStudioSafety, startSkinSharePolicySync } = require("./middleware/
 const authRouter = require("./auth");
 const authSteamRouter = require("./authSteam");
 const authOwnerRouter = require("./authOwner");
+const { createRateLimiter } = require("./middleware/rateLimit");
 const speciesRouter = require("./routes/species");
 const walletRouter = require("./routes/wallet");
 const questsRouter = require("./routes/quests");
@@ -48,6 +49,7 @@ const siteUpdatesRouter = require("./routes/siteUpdates");
 const supportTicketsRouter = require("./routes/supportTickets");
 const groupRecruitmentRouter = require("./routes/groupRecruitment");
 const communityActivityRouter = require("./routes/communityActivity");
+const communityDiscord = require("./services/communityDiscord");
 const groupsRouter = require("./routes/groups");
 const mapdataRouter = require("./routes/mapdata");
 const supporterInternalRouter = require("./routes/supporterInternal");
@@ -142,11 +144,11 @@ function createApp() {
   app.locals.readiness = require('./services/readiness').installReadiness(
     app, () => db.prepare('SELECT id FROM users LIMIT 1').get(), 'hollow-valley-site');
   app.set("trust proxy", 1);
-  // Serve the independent browser game under the Hollow Valley domain before
-  // Hollow Valley JSON parsing/session middleware. Never forward Steam cookies.
+  // Primalbound now lives only at primalboundgame.com/web; old links redirect.
   app.use("/primalbound", createPrimalboundRouter());
   app.use("/api/stripe/webhook", stripeWebhookRouter);
   app.use(securityHeaders);
+  app.use(createRateLimiter());
   app.use(express.json());
 
   app.use(
@@ -429,7 +431,25 @@ function createApp() {
   app.use("/api/dinostorage", legacyDirectGameApiRetired);
   app.all(["/api/park", "/api/playerdata", "/api/redeem", "/api/parked", "/api/admin"], legacyDirectGameApiRetired);
 
-  const PAGE_ROUTES = ["inventory", "world", "live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "updates", "support", "community", "recruitment", "activity", "status", "reports", "merch", "death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery", "bounties", "auctions"];
+  // Community sections moved to Discord (Dec 2026). /discord/<name> sends
+  // players to the channel; the old pages follow it. COMMUNITY_ON_DISCORD=0
+  // restores the old pages.
+  app.get("/discord/:name", (req, res, next) => {
+    const url = communityDiscord.linkFor(String(req.params.name));
+    if (!url) return next();
+    res.set("Cache-Control", "no-store");
+    return res.redirect(302, url);
+  });
+  for (const [page, target] of Object.entries(communityDiscord.MOVED_PAGES)) {
+    app.get([`/${page}`, `/${page}.html`], (req, res) => {
+      if (!communityDiscord.enabled()) {
+        return res.sendFile(path.join(__dirname, "..", "public", `${page}.html`));
+      }
+      res.set("Cache-Control", "no-store");
+      return res.redirect(302, `/discord/${target}`);
+    });
+  }
+  const PAGE_ROUTES = ["inventory", "world", "live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "support", "status", "reports", "merch", "death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery", "bounties", "auctions"];
   // Player companion page (#30): hidden until COMPANION_ENABLED=1.
   app.get("/companion", (req, res, next) => {
     if (process.env.COMPANION_ENABLED !== "1") return next();
@@ -539,6 +559,21 @@ function createApp() {
   });
   app.use(express.static(path.join(__dirname, "..", "public")));
 
+  // A GitHub webhook from the old self-hosted deploy still posts here on every
+  // push. Render deploys from GitHub directly now, so tell the sender it's gone
+  // (GitHub then shows the webhook as failing, a cue to delete it).
+  app.all(["/hooks/deploy", "/hooks/deploy/"], (_req, res) => {
+    res.status(410).json({ error: "This deploy webhook is retired. Delete it in GitHub repository settings.", code: "WEBHOOK_RETIRED" });
+  });
+
+  // Unknown API calls get a real 404 instead of the homepage, so a typo or a
+  // retired endpoint fails clearly and scanners probing /api/.env see nothing.
+  app.all(/^\/(api|auth)(\/|$)/, (_req, res) => {
+    res.status(404).json({ error: "Not found", code: "NOT_FOUND" });
+  });
+  // Dotfile probes (/.env, /.git/config, /wp/.htaccess) never show a page.
+  app.all(/(^|\/)\.(?!well-known(\/|$))[^/]*/, (_req, res) => res.status(404).type("text/plain").send("Not found"));
+
   app.get("*", (req, res) => {
     res.sendFile(path.join(__dirname, "..", "public", "index.html"));
   });
@@ -581,7 +616,8 @@ function startServer() {
       try { require("./services/serverManagement").queueConsoleAction({ action: "announce", params: { message }, system: true }); }
       catch (error) { console.warn("[announce]", error.message); }
     };
-    const lootTimer = require("./services/lootDrops").start({ credit: rewardCredit, announce: systemAnnounce });
+    const lootTimer = require("./services/lootDrops").start({ credit: rewardCredit, announce: systemAnnounce,
+      queueAction: (job) => require("./services/serverManagement").queueConsoleAction(job) });
     server.once("close", () => { if (lootTimer) clearInterval(lootTimer); });
     const queueSkipTimer = require("./services/supporterQueueSkip").start({
       queue: (job) => require("./services/serverManagement").queueConsoleAction(job),
@@ -644,6 +680,8 @@ function startServer() {
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 25000).unref();
   });
+  // Each background job registers its own close handler (about a dozen).
+  server.setMaxListeners(40);
   return server;
 }
 

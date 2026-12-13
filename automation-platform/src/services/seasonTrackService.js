@@ -30,7 +30,17 @@ function collect() {
   return open().collect();
 }
 let timer = null, cancelTimer = clearInterval;
-function start({ schedule = setInterval, cancel = clearInterval, report = area => console.error('[season-track]',area==='collection'?'progress collection is unavailable':'retention cleanup is unavailable') } = {}) {
+// The jobs run every minute; when the tables were never initialised the same
+// line was logged twice a minute forever. Log the first failure, then at most
+// once an hour per area.
+const lastReported = new Map();
+function defaultReport(area, now = Date.now()) {
+  if (now - (lastReported.get(area) || 0) < 3600000) return false;
+  lastReported.set(area, now);
+  console.error('[season-track]', area === 'collection' ? 'progress collection is unavailable' : 'retention cleanup is unavailable', '(repeats are logged hourly)');
+  return true;
+}
+function start({ schedule = setInterval, cancel = clearInterval, report = area => defaultReport(area) } = {}) {
   if (timer !== null || (process.env.SEASON_TRACK_MAINTENANCE_ENABLED !== '1' && process.env.SEASON_TRACK_COLLECTION_ENABLED !== '1')) return timer;
   const run = () => {
     try { const result = maintain(); if (result.unavailable) report('maintenance'); } catch { report('maintenance'); }
@@ -39,4 +49,4 @@ function start({ schedule = setInterval, cancel = clearInterval, report = area =
   run(); cancelTimer = cancel; timer = schedule(run, 60000); timer.unref?.(); return timer;
 }
 function stop() { if (timer !== null) cancelTimer(timer); timer = null; }
-module.exports = { get, enabled, available, maintain, collect, start, stop };
+module.exports = { get, enabled, available, maintain, collect, start, stop, defaultReport };

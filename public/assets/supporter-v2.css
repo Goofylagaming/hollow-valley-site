@@ -4,7 +4,7 @@
 .supporter-v2 [hidden] { display: none !important; }
 
 /* Hero */
-.supporter-v2 .sp-hero { position: relative; overflow: hidden; margin: 0 0 22px; padding: clamp(32px, 5vw, 72px) clamp(24px, 4vw, 56px); border: 1px solid var(--hv-line); border-radius: var(--hv-radius-xl); background: linear-gradient(90deg, rgba(5,22,15,.97) 0%, rgba(5,22,15,.88) 45%, rgba(5,22,15,.45) 100%), url('/assets/images/hollow-valley-banner.png') center 50% / auto 190% no-repeat, #05160f; box-shadow: var(--hv-shadow-soft); }
+.supporter-v2 .sp-hero { position: relative; overflow: hidden; margin: 0 0 22px; padding: clamp(32px, 5vw, 72px) clamp(24px, 4vw, 56px); border: 1px solid var(--hv-line); border-radius: var(--hv-radius-xl); background: linear-gradient(90deg, rgba(5,22,15,.97) 0%, rgba(5,22,15,.88) 45%, rgba(5,22,15,.45) 100%), url('/assets/images/hollow-valley-banner.webp') center 50% / auto 190% no-repeat, #05160f; box-shadow: var(--hv-shadow-soft); }
 .supporter-v2 .sp-hero-copy { max-width: 720px; }
 .supporter-v2 .sp-hero .overline { margin: 0 0 8px; font-size: 13.5px; font-weight: 800; letter-spacing: .14em; }
 .supporter-v2 .sp-hero h1 { margin: 0 0 14px; color: #f6f9f6; font-size: clamp(36px, 5vw, 66px); line-height: 1; letter-spacing: -.01em; }

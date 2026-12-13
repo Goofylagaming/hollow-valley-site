@@ -135,9 +135,11 @@ test("community and recruitment pages preserve privacy and never claim in-game g
   const read=f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8");
   const app=read("server/index.js"),nav=read("public/partials/nav.html");
   assert.match(app,/app\.use\("\/api\/group-recruitment", groupRecruitmentRouter\)/);
-  assert.match(app,/"community", "recruitment"/);
-  assert.match(nav,/href="\/recruitment"/);
-  assert.match(nav,/href="\/community"/);
+  // Find a group moved to a Discord forum (Dec 2026); the old pages redirect.
+  const moved=require("../server/services/communityDiscord").MOVED_PAGES;
+  assert.equal(moved.community,"find-a-group");
+  assert.equal(moved.recruitment,"find-a-group");
+  assert.match(nav,/href="\/discord\/find-a-group"/);
   assert.match(read("public/community.html"),/WEBSITE-ONLY|website community features/i);
   assert.match(read("public/recruitment.html"),/don't send an invitation/i);
   for(const f of ["public/assets/group-recruitment.js","public/assets/community-hub.js"]){

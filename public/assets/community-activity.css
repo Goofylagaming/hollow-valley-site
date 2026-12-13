@@ -1,6 +1,6 @@
 /* Read-only community activity and staff-confirmed results. */
 .hv-activity-main{min-height:80vh;padding:clamp(20px,4.5vw,68px);background:#07180f;color:#f4ecda;}
-.hv-activity-hero{padding:clamp(23px,4vw,45px);border:1px solid #456b50;border-radius:13px;background:linear-gradient(125deg,#0a2b1cf0,#17442bdd),url('/assets/images/hollow-valley-banner.png') center/cover;}
+.hv-activity-hero{padding:clamp(23px,4vw,45px);border:1px solid #456b50;border-radius:13px;background:linear-gradient(125deg,#0a2b1cf0,#17442bdd),url('/assets/images/hollow-valley-banner.webp') center/cover;}
 .hv-activity-eyebrow{color:#a4dbb1;font:800 12px Manrope,Arial,sans-serif;letter-spacing:.17em;margin:0 0 12px;}
 .hv-activity-hero h1{color:#f4e2b8;font:600 clamp(31px,4.3vw,55px)/1.16 Georgia,serif;margin:0 0 17px;}
 .hv-activity-hero p{max-width:890px;color:#c5d4ca;font-size:14px;line-height:1.7;}

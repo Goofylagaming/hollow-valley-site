@@ -325,7 +325,8 @@ test('voice page, navigation, and server entry stay off the map position feed', 
   assert.match(index, /app\.use\("\/api\/voice", voiceRouter\)/);
   assert.match(index, /voiceEnabled: process\.env\.VOICE_ENABLED === "1"/);
   assert.match(index, /"voice"/);
-  assert.match(nav, /href="\/livemap">Live Map<\/a>\s*<a href="\/voice" id="voice-nav-link" hidden>Voice<\/a>/);
+  assert.match(nav, /href="\/livemap">Live Map<\/a>/);
+  assert.match(nav, /<a href="\/voice" id="voice-nav-link" hidden>Voice<\/a>/);
   assert.match(common, /voice-nav-link/);
   assert.match(common, /voiceLink\.hidden = !me\.voiceEnabled/);
   assert.match(read('render.yaml'), /key: VOICE_ENABLED\n\s+sync: false/);

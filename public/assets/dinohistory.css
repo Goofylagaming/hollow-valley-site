@@ -1,0 +1,94 @@
+/* Dino history: compact "Recent dino lives" dropdown with per-life info box. */
+.dh-lives {
+  margin-top: 12px;
+  border: 1px solid var(--hv-line, rgba(126,196,160,.16));
+  border-radius: var(--hv-radius-sm, 9px);
+  background: var(--hv-surface, #0a1f19);
+}
+.dh-lives > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.dh-lives > summary::-webkit-details-marker,
+.dh-life > summary::-webkit-details-marker { display: none; }
+.dh-lives-title { color: var(--hv-text, #f1f7f4); font-weight: 700; font-size: 13px; letter-spacing: .04em; }
+.dh-lives > summary small { color: var(--hv-faint, #8fa49a); font-size: 12px; }
+.dh-lives-toggle { margin-left: auto; color: var(--hv-mint, #34e39b); font-size: 12px; font-weight: 700; }
+.dh-lives-toggle::after { content: "Show ▾"; }
+.dh-lives[open] .dh-lives-toggle::after { content: "Hide ▴"; }
+.dh-lives > summary:focus-visible,
+.dh-life > summary:focus-visible { outline: 2px solid var(--hv-mint, #34e39b); outline-offset: -2px; }
+
+.dh-lives-list {
+  max-height: 340px;
+  overflow-y: auto;
+  border-top: 1px solid var(--hv-line, rgba(126,196,160,.16));
+  padding: 4px;
+}
+.dh-life { border-radius: 7px; }
+.dh-life + .dh-life { margin-top: 2px; }
+.dh-life > summary {
+  display: grid;
+  grid-template-columns: 78px minmax(0,1fr) 46px 58px 14px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.dh-life > summary:hover,
+.dh-life[open] > summary { background: var(--hv-surface-2, #0e2a21); }
+.dh-life-state {
+  justify-self: start;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: var(--hv-muted, #b5c5bd);
+  background: rgba(255,255,255,.06);
+}
+.dh-life[data-state="active"] .dh-life-state { color: var(--hv-mint-ink, #04241a); background: var(--hv-mint, #34e39b); }
+.dh-life[data-state="parked"] .dh-life-state { color: #04241a; background: #7cc7e8; }
+.dh-life[data-state="entombed"] .dh-life-state { color: #2a1e04; background: var(--hv-gold, #e9b949); }
+.dh-life[data-state="dead"] .dh-life-state { color: #fff; background: var(--hv-red, #ef5c65); }
+.dh-life-species { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hv-text, #f1f7f4); font-weight: 600; }
+.dh-life-growth { text-align: right; color: var(--hv-muted, #b5c5bd); font-variant-numeric: tabular-nums; }
+.dh-life-when { text-align: right; color: var(--hv-faint, #8fa49a); font-size: 12px; }
+.dh-life-chevron::after { content: "▸"; color: var(--hv-faint, #8fa49a); }
+.dh-life[open] .dh-life-chevron::after { content: "▾"; color: var(--hv-mint, #34e39b); }
+
+.dh-life-info {
+  margin: 4px 6px 8px 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--hv-line-strong, rgba(126,196,160,.30));
+  border-radius: 8px;
+  background: var(--hv-surface-3, #133429);
+}
+.dh-life-info dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+}
+.dh-life-info dt { color: var(--hv-faint, #8fa49a); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.dh-life-info dd { margin: 2px 0 0; color: var(--hv-text, #f1f7f4); font-size: 13px; }
+.dh-life-info p { margin: 9px 0 0; color: var(--hv-muted, #b5c5bd); font-size: 12px; line-height: 1.45; }
+
+@media (max-width: 560px) {
+  .dh-life > summary { grid-template-columns: 70px minmax(0,1fr) 40px 14px; }
+  .dh-life-when { display: none; }
+  .dh-lives > summary small { display: none; }
+}
+@media (max-width: 560px) {
+  .dh-life-info dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #dinohistory-card .prime-tracker-note { display: block; }
+  #dinohistory-card .prime-tracker-note span { display: block; margin-top: 6px; }
+}

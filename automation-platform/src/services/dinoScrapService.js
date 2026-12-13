@@ -1,5 +1,15 @@
 const store = require('./economyStore');
 const dinoStorage = require('./dinoStorageService');
+const requests = require('./automationStore');
+const commandBridge = require('./commandBridgeService');
+
+// A scrap whose delete the game has not confirmed yet. The coins are paid
+// once the delete is confirmed, or once the dino is gone from storage.
+const PENDING_KIND = 'dino_scrap';
+const PENDING_STATUSES = Object.freeze(['queued', 'unknown']);
+// After this long without a game answer, storage itself decides: dino gone
+// means it was deleted (pay), dino still there means it never happened.
+const SETTLE_BY_STORAGE_AFTER_MS = 10 * 60 * 1000;
 
 const ACTIVE_LISTING_STATUSES = Object.freeze([
   'escrowing',
@@ -101,6 +111,16 @@ async function scrapStoredDino({ steamId, slot }) {
   const selectedSlot = dinoStorage.validateSlot(slot);
   assertNotListed(steam, selectedSlot);
 
+  await reconcilePendingScraps({ steamId: steam }).catch(() => null);
+  const waiting = requests.listRequests({ kind: PENDING_KIND, statuses: [...PENDING_STATUSES], limit: 200 })
+    .find((request) => request.steam_id === steam && request.details?.payment?.slot === selectedSlot);
+  if (waiting) {
+    const error = new Error('This dinosaur is already being scrapped. Your coins will be added as soon as the game confirms.');
+    error.code = 'DINO_SCRAP_PENDING';
+    error.requestId = waiting.id;
+    throw error;
+  }
+
   const dino = await dinoStorage.getStoredDino(steam, selectedSlot);
   const quote = quoteFromDino(dino);
   if (!quote.enabled || quote.payout <= 0) {
@@ -109,18 +129,12 @@ async function scrapStoredDino({ steamId, slot }) {
     throw error;
   }
 
-  await dinoStorage.deleteStoredDino({ steamId: steam, slot: selectedSlot });
-
   const capturedAt = Math.max(0, Math.floor(Number(dino.capturedAt) || 0));
-  const ledgerKey = `dino-scrap:${steam}:${selectedSlot}:${capturedAt}`;
-  const walletResult = store.applyWalletTransaction({
-    steamId: steam,
-    amount: quote.payout,
-    kind: 'dino_scrap',
-    reason: `Scrapped parked ${dino.species || 'dinosaur'}`,
-    idempotencyKey: ledgerKey,
-    referenceType: 'dinostorage_slot',
-    referenceId: selectedSlot,
+  const payment = {
+    slot: selectedSlot,
+    payout: quote.payout,
+    ledgerKey: `dino-scrap:${steam}:${selectedSlot}:${capturedAt}`,
+    species: dino.species || null,
     metadata: {
       species: dino.species || null,
       growth: Number(dino.growth) || 0,
@@ -131,7 +145,47 @@ async function scrapStoredDino({ steamId, slot }) {
       catalogId: quote.catalogId || null,
       tier: quote.tier || null,
     },
-  });
+  };
+
+  // Record the scrap (with its game command) before the delete is sent, so a
+  // slow game answer can never delete the dino without paying for it.
+  let pendingId = null;
+  try {
+    await dinoStorage.deleteStoredDino({
+      steamId: steam,
+      slot: selectedSlot,
+      beforePublish: (command) => {
+        pendingId = command.id;
+        requests.createRequest({
+          id: command.id,
+          kind: PENDING_KIND,
+          steamId: steam,
+          status: 'queued',
+          commandId: command.id,
+          details: { command, payment },
+          message: 'Waiting for the game to confirm the scrap.',
+        });
+      },
+    });
+  } catch (error) {
+    if (pendingId && error.code === 'DINOSTORAGE_COMMAND_TIMEOUT') {
+      requests.updateRequest(pendingId, {
+        status: 'unknown',
+        message: 'The game has not confirmed the delete yet. Coins are paid when it does.',
+      });
+      const pending = new Error('The game is slow to confirm. Your coins will be added as soon as it confirms the scrap, so please don\'t scrap it again.');
+      pending.code = 'DINO_SCRAP_PENDING';
+      pending.requestId = pendingId;
+      throw pending;
+    }
+    if (pendingId) {
+      requests.updateRequest(pendingId, { status: 'failed', message: error.message, error: error.message });
+    }
+    throw error;
+  }
+
+  const walletResult = payScrap(steam, payment);
+  if (pendingId) requests.updateRequest(pendingId, { status: 'completed', message: `Paid ${payment.payout} Valley Coin.` });
 
   return {
     ok: true,
@@ -144,7 +198,86 @@ async function scrapStoredDino({ steamId, slot }) {
   };
 }
 
+function payScrap(steamId, payment) {
+  return store.applyWalletTransaction({
+    steamId,
+    amount: payment.payout,
+    kind: 'dino_scrap',
+    reason: `Scrapped parked ${payment.species || 'dinosaur'}`,
+    idempotencyKey: payment.ledgerKey,
+    referenceType: 'dinostorage_slot',
+    referenceId: payment.slot,
+    metadata: payment.metadata,
+  });
+}
+
+function sqliteTime(value) {
+  const parsed = Date.parse(String(value || '').replace(' ', 'T') + (/[zZ+]/.test(String(value || '').slice(10)) ? '' : 'Z'));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+// Settles scraps whose delete timed out. Safe to run repeatedly: the wallet
+// credit uses the same idempotency key as the original attempt.
+async function reconcilePendingScraps({ steamId = null, now = Date.now() } = {}) {
+  const pending = requests.listRequests({ kind: PENDING_KIND, statuses: [...PENDING_STATUSES], limit: 200 })
+    .filter((request) => !steamId || request.steam_id === steamId);
+  let paid = 0;
+  let failed = 0;
+  for (const request of pending) {
+    const { command, payment } = request.details || {};
+    if (!command || !payment) {
+      requests.updateRequest(request.id, { status: 'failed', message: 'Scrap record incomplete.', error: 'incomplete' });
+      failed += 1;
+      continue;
+    }
+    let outcome = null;
+    try { outcome = await commandBridge.readOutcome(command); } catch { outcome = null; }
+    if (outcome?.state === 'failed') {
+      requests.updateRequest(request.id, { status: 'failed', message: outcome.message || 'The game refused the delete.', error: outcome.message || null });
+      failed += 1;
+      continue;
+    }
+    let deleted = outcome?.state === 'confirmed';
+    if (!deleted) {
+      const created = sqliteTime(request.created_at);
+      if (!created || now - created < SETTLE_BY_STORAGE_AFTER_MS) continue;
+      try {
+        dinoStorage.invalidateStoredDinoCache(request.steam_id);
+        const stored = await dinoStorage.listStoredDinos(request.steam_id);
+        const still = stored.find((dino) => dino.slot === payment.slot
+          && Math.floor(Number(dino.capturedAt) || 0) === Number(payment.metadata?.capturedAt || 0));
+        if (still) {
+          requests.updateRequest(request.id, { status: 'failed', message: 'The game never deleted the dinosaur, so nothing was scrapped.', error: 'not_deleted' });
+          failed += 1;
+          continue;
+        }
+        deleted = true;
+      } catch {
+        continue; // Storage unreachable: try again next time.
+      }
+    }
+    if (deleted) {
+      payScrap(request.steam_id, payment);
+      requests.updateRequest(request.id, { status: 'completed', message: `Paid ${payment.payout} Valley Coin after the game confirmed.` });
+      paid += 1;
+    }
+  }
+  return { checked: pending.length, paid, failed };
+}
+
+function startScrapReconciler() {
+  const intervalMs = Math.max(10_000, Number(process.env.DINO_SCRAP_RECONCILE_INTERVAL_MS || 30_000));
+  const timer = setInterval(() => {
+    reconcilePendingScraps().catch((error) => console.warn('[dino-scrap-reconcile]', error.message));
+  }, intervalMs);
+  timer.unref?.();
+  return timer;
+}
+
 module.exports = {
+  reconcilePendingScraps,
+  startScrapReconciler,
+  PENDING_KIND,
   ACTIVE_LISTING_STATUSES,
   enabled,
   percent,

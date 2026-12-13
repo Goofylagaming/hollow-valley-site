@@ -39,6 +39,11 @@ db.exec(`
     ON dino_care_requests(steam_id, service, requested_at DESC);
 `);
 
+// Timed-out requests remember their game command so a later answer can settle them.
+if (!db.prepare('PRAGMA table_info(dino_care_requests)').all().some((c) => c.name === 'command_id')) {
+  db.exec('ALTER TABLE dino_care_requests ADD COLUMN command_id TEXT');
+}
+
 const SERVICES = Object.freeze({
   heal: { verb: 'self_heal', label: 'Heal', costEnv: 'DINO_CARE_HEAL_COST', cost: 500,
     cooldownEnv: 'DINO_CARE_HEAL_COOLDOWN_SECONDS', cooldown: 30 * 60 },
@@ -186,6 +191,7 @@ async function request(steamIdInput, serviceInput, {
     if (error.code === 'ADMIN_ACTION_COMMAND_TIMEOUT') {
       // It may still apply, so no automatic refund; staff can refund from the request record.
       finish('unknown', 'The game server did not confirm in time. It may still apply.');
+      if (error.requestId) db.prepare('UPDATE dino_care_requests SET command_id = ? WHERE id = ?').run(String(error.requestId), id);
       throw serviceError(504, 'DINO_CARE_TIMEOUT',
         'The game server did not confirm in time. Check in-game before trying again; contact staff if you were charged and nothing happened.',
         { requestId: id });
@@ -208,4 +214,47 @@ async function request(steamIdInput, serviceInput, {
   }
 }
 
-module.exports = { SERVICES, COOLDOWN_STATUSES, config, state, request, _test: { db } };
+// Settles timed-out Dino Care requests once the game answers. A refusal (or a
+// command that expired before reaching the game) refunds with the same key as
+// an immediate refund, so it can never pay twice.
+async function reconcileUnknown({ readOutcome = (command) => require('./commandBridgeService').readOutcome(command), maxAgeMs = 24 * 60 * 60 * 1000 } = {}) {
+  const since = new Date(Date.now() - maxAgeMs).toISOString();
+  const rows = db.prepare(`SELECT * FROM dino_care_requests
+    WHERE status = 'unknown' AND command_id IS NOT NULL AND requested_at >= ? LIMIT 100`).all(since);
+  let confirmed = 0;
+  let refunded = 0;
+  for (const row of rows) {
+    const svc = SERVICES[row.service];
+    if (!svc) continue;
+    let outcome = null;
+    try { outcome = await readOutcome({ id: row.command_id, steam: row.steam_id, verb: svc.verb }); } catch { outcome = null; }
+    const done = (status, message, wasRefunded = false) => db.prepare(`UPDATE dino_care_requests
+      SET status = ?, message = ?, refunded = ?, completed_at = ? WHERE id = ? AND status = 'unknown'`)
+      .run(status, String(message || '').slice(0, 300) || null, wasRefunded ? 1 : 0, new Date().toISOString(), row.id);
+    if (outcome?.state === 'confirmed') {
+      done('confirmed', outcome.message || `${svc.label} applied (confirmed late).`);
+      confirmed += 1;
+    } else if (outcome?.state === 'failed') {
+      if (row.cost > 0) {
+        economy.applyWalletTransaction({
+          steamId: row.steam_id, amount: row.cost, kind: 'dino_care_refund', reason: `Dino Care refund: ${svc.label} did not apply`,
+          idempotencyKey: `dino-care-refund:${row.id}`, referenceType: 'dino_care_request', referenceId: row.id,
+          metadata: { service: row.service, late: true },
+        });
+      }
+      done('failed', outcome.message || `${svc.label} did not apply.`, row.cost > 0);
+      refunded += 1;
+    }
+  }
+  return { checked: rows.length, confirmed, refunded };
+}
+
+function startUnknownReconciler() {
+  const timer = setInterval(() => {
+    reconcileUnknown().catch((error) => console.warn('[dino-care-reconcile]', error.message));
+  }, 30_000);
+  timer.unref?.();
+  return timer;
+}
+
+module.exports = { SERVICES, COOLDOWN_STATUSES, config, state, request, reconcileUnknown, startUnknownReconciler, _test: { db } };
