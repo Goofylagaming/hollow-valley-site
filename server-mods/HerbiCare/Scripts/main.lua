@@ -35,9 +35,14 @@
 -- nutrients, so the mod adds them: plant FoodValueCarb/Protein/Lipid x
 -- NutrientMultiplier x outzone_k x outzone_share. outzone_learn logs what an
 -- in-zone bite really gives, to set outzone_k (command: outzone).
+--
+-- v002.7: out-of-zone eating is ON by default. outzone_k=auto uses the ratio
+-- measured from real in-zone bites once outzone_min_samples are seen (kept in
+-- Saved/outzone-k.txt across restarts), and outzone_k_fallback until then.
+-- Loose fruit (TIFruitBase) is covered as well as ground plants.
 
 local MOD_NAME    = "HerbiCare"
-local MOD_VERSION = "v002.6"
+local MOD_VERSION = "v002.7"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -146,10 +151,13 @@ local DEFAULTS = {
     fruitdrop_bite_bonus          = "0.10",  -- share given per bite (bite mode)
     fruitdrop_bite_radius_m       = "8",     -- a bite counts when the eater is this close to the drop
     fruitdrop_admins              = "76561198038977506", -- may use !fruitreset
-    outzone_enabled               = "false", -- give nutrients for plants eaten outside the player's zone
+    outzone_enabled               = "true",  -- give nutrients for plants eaten outside the player's zone
     outzone_learn                 = "true",  -- log in-zone bites to measure outzone_k
     outzone_share                 = "1.0",   -- 1.0 = same as eating in zone
-    outzone_k                     = "1.0",   -- raw nutrient per (plant food value x NutrientMultiplier); measured by learn
+    outzone_k                     = "auto",  -- raw nutrient per (plant food value x NutrientMultiplier); auto = learned
+    outzone_k_fallback            = "1.0",   -- used by auto until enough in-zone bites are measured
+    outzone_min_samples           = "3",     -- in-zone bites needed before the learned value is used
+    outzone_include_fruit         = "true",  -- also cover loose fruit (TIFruitBase)
     outzone_radius_m              = "6",     -- the plant being eaten is the nearest one within this
     outzone_max_raw_per_bite      = "600",   -- safety cap per nutrient per bite
     fruitdrop_kinds               = "orange,mango,melon,papaya,banana,jackfruit,coconut,pumpkin,cashew,brazilnut",
@@ -1054,10 +1062,14 @@ local function refreshPlantCache()
     local now = os.time()
     if now - plantCache.at < 300 and #plantCache.list > 0 then return end
     local list = {}
-    for _, pl in ipairs(findAll("TIEdiblePlant")) do
-        if valid(pl) then
-            local loc = location(pl)
-            if loc then list[#list + 1] = { obj = pl, loc = loc } end
+    local kinds = { "TIEdiblePlant" }
+    if cfgBool("outzone_include_fruit") then kinds[#kinds + 1] = "TIFruitBase" end
+    for _, kind in ipairs(kinds) do
+        for _, pl in ipairs(findAll(kind)) do
+            if valid(pl) then
+                local loc = location(pl)
+                if loc then list[#list + 1] = { obj = pl, loc = loc } end
+            end
         end
     end
     plantCache.list, plantCache.at = list, now
@@ -1121,7 +1133,30 @@ local function inZone(pawn, plant)
     return r == true
 end
 
+local OZ_K_PATH = SAVED_DIR .. "/outzone-k.txt"
+local function loadLearnedK()
+    local body = readAll(OZ_K_PATH)
+    if body then
+        local n, sum = body:match("(%d+)%s+([%d%.eE%-]+)")
+        if n and tonumber(sum) then oz.learnN, oz.learnSum = tonumber(n), tonumber(sum) end
+    end
+    oz.loadedK = true
+end
+local function saveLearnedK()
+    local f = io.open(OZ_K_PATH, "wb")
+    if f then f:write(string.format("%d %.6f\n", oz.learnN, oz.learnSum)); f:close() end
+end
+local function effectiveK()
+    local fixed = tonumber(cfg.outzone_k)
+    if fixed then return fixed, "fixed" end
+    if oz.learnN >= cfgNum("outzone_min_samples") and oz.learnN > 0 then
+        return oz.learnSum / oz.learnN, string.format("learned from %d bites", oz.learnN)
+    end
+    return cfgNum("outzone_k_fallback"), string.format("fallback (%d/%d bites learned)", oz.learnN, cfgNum("outzone_min_samples"))
+end
+
 local function outzoneTick()
+    if not oz.loadedK then loadLearnedK() end
     local on, learn = cfgBool("outzone_enabled"), cfgBool("outzone_learn")
     if not on and not learn then oz.lastFood, oz.lastNut = {}, {}; return end
     refreshPlantCache()
@@ -1149,15 +1184,17 @@ local function outzoneTick()
                         if learn and total > 0 and gained > 0 then
                             oz.learnN = oz.learnN + 1
                             oz.learnSum = oz.learnSum + gained / total
+                            saveLearnedK()
                         end
                         if learn then
                             log(string.format("outzone learn: in-zone bite %s food %s->%s plant %s at %.1f m, gained %.1f raw, plant value %.1f, ratio %s (avg %s over %d)",
                                 className(d), fmt(before), fmt(food), className(plant), dist, gained, total,
                                 total > 0 and fmt(gained / total) or "n/a", oz.learnN > 0 and fmt(oz.learnSum / oz.learnN) or "n/a", oz.learnN))
                         end
-                    elseif z == false then
+                    else -- false, or no answer (loose fruit): only pays when the game gave nothing
                         if on and gained < 1 then
-                            local k, share, cap = cfgNum("outzone_k"), cfgNum("outzone_share"), cfgNum("outzone_max_raw_per_bite")
+                            local k = effectiveK()
+                            local share, cap = cfgNum("outzone_share"), cfgNum("outzone_max_raw_per_bite")
                             local add = {}
                             for nk, v in pairs(should) do add[nk] = math.min(cap, v * k * share) end
                             local ok, msg = addRaw(d, add)
@@ -1177,8 +1214,10 @@ local function outzoneTick()
 end
 
 local function outzoneStatus()
-    return string.format("outzone enabled=%s learn=%s k=%s share=%s | in-zone bites=%d learned=%d avg ratio=%s | given=%d skipped=%d | plants cached=%d",
-        tostring(cfgBool("outzone_enabled")), tostring(cfgBool("outzone_learn")), tostring(cfg.outzone_k), tostring(cfg.outzone_share),
+    if not oz.loadedK then loadLearnedK() end
+    local k, how = effectiveK()
+    return string.format("outzone enabled=%s learn=%s k=%s (%s) share=%s | in-zone bites=%d learned=%d avg ratio=%s | given=%d skipped=%d | plants cached=%d",
+        tostring(cfgBool("outzone_enabled")), tostring(cfgBool("outzone_learn")), fmt(k), how, tostring(cfg.outzone_share),
         oz.inZoneBites, oz.learnN, oz.learnN > 0 and fmt(oz.learnSum / oz.learnN) or "n/a", oz.given, oz.skipped, #plantCache.list)
 end
 
