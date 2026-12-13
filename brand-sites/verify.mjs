@@ -276,6 +276,31 @@ assert.doesNotMatch(studioHome,/buy\.stripe\.com|checkout\.stripe\.com/);
 const homeLd=JSON.parse(studioHome.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
 assert.ok([].concat(homeLd['@graph'][0]['@type']).includes('LocalBusiness'));
 assert.match(await readFile(join(hvs,'daymark','index.html'),'utf8'),/Can we cover Saturday\?/);
+const daymarkPage=await readFile(join(hvs,'daymark','index.html'),'utf8');
+const pilot=daymarkPage.match(/<section class="panel pilot" id="pilot"[\s\S]*?<\/section>/);
+assert.ok(pilot,'The Daymark page explains what a pilot includes');
+assert.match(pilot[0],/four-week/);
+assert.doesNotMatch(pilot[0],/\$\s?[0-9]|A\$|AUD|per month|\/month/i,'The Daymark pilot section must not quote a price');
+assert.match(pilot[0],/href="mailto:contact@hollowvalleystudios\.com\?subject=Daymark%20retail%20pilot"/);
+{
+  // Run the shipped demo script against the built page and check that adding Saturday cuts the remaining budget.
+  const {runInNewContext}=await import('node:vm');
+  const attr=name=>Number(daymarkPage.match(new RegExp('data-'+name+'="([^"]+)"'))[1]);
+  const elements={};
+  const element=id=>elements[id]??={textContent:'',value:0,hidden:id==='saturday-row',disabled:false,href:'',listeners:{},setAttribute(){},addEventListener(type,fn){this.listeners[type]=fn;}};
+  const desk={dataset:{budget:attr('budget'),base:attr('base'),extra:attr('extra')}};
+  runInNewContext(await readFile(join(hvs,'daymark','demo.js'),'utf8'),{Number,String,document:{querySelector:s=>s==='[data-desk]'?desk:null,getElementById:element}});
+  assert.equal(element('cost').textContent,'$960');
+  assert.equal(element('balance').textContent,'$340');
+  element('change').listeners.click();
+  assert.equal(element('cost').textContent,'$1,088','Adding Saturday raises the roster cost');
+  assert.equal(element('balance').textContent,'$212','Adding Saturday lowers the remaining wage budget');
+  assert.equal(element('meter').value,1088);
+  assert.equal(element('saturday-row').hidden,false);
+  assert.match(element('status').textContent,/\$212 remaining/);
+  element('change').listeners.click();
+  assert.equal(element('balance').textContent,'$340','Removing Saturday restores the remaining wage budget');
+}
 assert.match(await readFile(join(hvs,'council','index.html'),'utf8'),/HVS Civic AI/);
 if(production){
  const indexable=[];
