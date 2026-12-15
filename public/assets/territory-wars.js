@@ -238,6 +238,13 @@ function renderGroup(data) {
 
   const canInvite = ["leader", "officer"].includes(String(group.role));
   setHidden("tw-group-invite-form", !canInvite);
+  const leave = document.getElementById("tw-group-leave");
+  if (leave) {
+    const others = (data.roster || []).length - 1;
+    leave.textContent = String(group.role) === "leader"
+      ? (others > 0 ? "Leave Group (leadership passes on)" : "Leave and close Group")
+      : "Leave Group";
+  }
 }
 
 function updateLineupCount() {
@@ -384,7 +391,8 @@ function renderEventEntry(data) {
   const registration = data?.eventRegistration;
   const status = document.getElementById("tw-event-entry-status");
   const empty = document.getElementById("tw-event-entry-empty");
-  const registerButton = document.getElementById("tw-event-register-group");
+  const registerButton = document.getElementById("tw-group-leave")?.addEventListener("click", leaveGroup);
+document.getElementById("tw-event-register-group");
 
   if (!group) {
     setHidden("tw-event-entry-state", true);
@@ -727,6 +735,32 @@ async function sendGroupInvite(event) {
     setMessage("tw-group-invite-message", data.duplicate ? "That player already has a pending invite." : "Group invite sent.");
   } catch (error) {
     setMessage("tw-group-invite-message", error.message || "Could not send Group invite.", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function leaveGroup() {
+  const group = currentPlayerState?.group;
+  if (!group) return;
+  const others = (currentPlayerState.roster || []).length - 1;
+  const prompt = String(group.role) === "leader" && others > 0
+    ? `Leave ${group.name}? Leadership passes to an officer or your longest-serving member.`
+    : others > 0 ? `Leave ${group.name}?` : `Leave ${group.name}? You're the last member, so the Group will close and its tag will be freed.`;
+  if (!window.confirm(prompt)) return;
+  const button = document.getElementById("tw-group-leave");
+  if (button) button.disabled = true;
+  setMessage("tw-group-leave-message", "Leaving Group…");
+  try {
+    await api("/api/territory-wars/group/leave", {
+      method: "POST",
+      body: JSON.stringify({ groupId: group.id }),
+    });
+    setMessage("tw-group-leave-message", "");
+    setMessage("tw-group-create-message", "You left the Group.");
+    await Promise.all([loadPlayerState(), loadPublicState()]);
+  } catch (error) {
+    setMessage("tw-group-leave-message", error.message || "Could not leave the Group.", true);
   } finally {
     if (button) button.disabled = false;
   }
