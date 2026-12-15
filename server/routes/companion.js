@@ -5,6 +5,8 @@ const { buildSummary } = require("../services/companionSummary");
 function createCompanionRouter({
   enabled = () => process.env.COMPANION_ENABLED === "1",
   getStatus = () => require("../services/serverStatus").getDisplayState(),
+  getRawStatus = () => require("../services/serverStatus").getState(),
+  discordClientId = () => process.env.DISCORD_PRESENCE_CLIENT_ID || process.env.DISCORD_CLIENT_ID || null,
   getEvents = async () => (await require("../services/automationWebsiteClient").getDiscordScheduledEvents()).events,
   getFriends = (steamId) => require("../db").getFriendState(steamId),
   getLoot = () => { const loot = require("../services/lootDrops"); return loot.config().enabled ? { enabled: true, ...loot.list() } : { enabled: false }; },
@@ -30,7 +32,9 @@ function createCompanionRouter({
     const steamId = String(req.user?.steam_id || "");
     const signedIn = /^\d{17}$/.test(steamId);
     if (signedIn) { try { friends = getFriends(steamId); } catch {} try { messages = getMessages(steamId); } catch {} }
-    return res.json(buildSummary({ status, events, friends, loot, messages, signedIn, now: now() }));
+    let raw = null;
+    if (signedIn) { try { raw = getRawStatus(); } catch {} }
+    return res.json(buildSummary({ status, events, friends, loot, messages, signedIn, steamId: signedIn ? steamId : null, playingStatus: raw, discordClientId: discordClientId(), now: now() }));
   });
   return router;
 }

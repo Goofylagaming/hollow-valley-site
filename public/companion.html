@@ -6,7 +6,7 @@
   <meta name="description" content="Hollow Valley Companion: server status, proximity voice, minimap, quests and friends in one place.">
   <meta name="robots" content="noindex">
   <title>Companion | Hollow Valley</title>
-  <link rel="stylesheet" href="/assets/companion.css?v=7">
+  <link rel="stylesheet" href="/assets/companion.css?v=8">
 </head>
 <body class="hvc">
   <div class="hvc-bg" aria-hidden="true"></div>
@@ -283,6 +283,11 @@
             <button type="button" class="hvc-primary" id="hvc-voice-connect2">Connect</button>
           </div>
         </article>
+        <article class="hvc-card" id="hvc-pack-card">
+          <small>PACK VOICE</small>
+          <label class="hvc-check"><input type="checkbox" id="hvc-pack" disabled> Hear my group anywhere on the map</label>
+          <p id="hvc-pack-note">Group members who also switch this on hear you, and you hear them, however far apart you are. Everyone else still needs to be nearby.</p>
+        </article>
         <div class="hvc-two">
           <article class="hvc-card app-only">
             <small>HOW YOU TALK</small>
@@ -388,6 +393,7 @@
           <label class="hvc-check"><input type="checkbox" id="hvc-set-tray"> Closing the window keeps the app in the tray</label>
           <label class="hvc-check"><input type="checkbox" id="hvc-set-login"> Start with Windows</label>
           <label class="hvc-check"><input type="checkbox" id="hvc-set-hidden"> Start in the tray (don't open the window)</label>
+          <label class="hvc-check" id="hvc-set-discord-row" hidden><input type="checkbox" id="hvc-set-discord"> Show "Playing on Hollow Valley Isle" on Discord while The Isle is open</label>
           <label class="hvc-check"><input type="checkbox" id="hvc-set-alerts"> Desktop alerts</label>
           <div class="hvc-alert-kinds" id="hvc-alert-kinds">
             <label class="hvc-check"><input type="checkbox" data-alert="server"> Server goes down or comes back</label>
@@ -442,6 +448,6 @@
 
   <script src="/assets/common.js?v=2026121202"></script>
   <script src="/assets/hv-dino-info.js?v=2"></script>
-  <script src="/assets/companion.js?v=10"></script>
+  <script src="/assets/companion.js?v=11"></script>
 </body>
 </html>

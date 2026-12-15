@@ -41,6 +41,7 @@
     if (name === "events") loadEvents();
     if (name === "map" && !$("hvc-livemap").src) $("hvc-livemap").src = "/livemap?embed=1";
     if (name === "dinos") loadRecaps();
+    if (name === "voice") loadPack();
   }
   window.addEventListener("hashchange", showSection);
 
@@ -293,6 +294,9 @@
       box.disabled = !settings.app.alerts;
     }
     $("hvc-set-hidden").checked = settings.app.startInTray;
+    // Older app versions don't have Discord presence; show the switch only when they do.
+    $("hvc-set-discord-row").hidden = typeof settings.app.discordPresence !== "boolean";
+    $("hvc-set-discord").checked = settings.app.discordPresence === true;
     if (settings.game) {
       $("hvc-set-game-voice").checked = settings.game.autoVoice;
       $("hvc-set-game-overlay").checked = settings.game.autoOverlay;
@@ -351,6 +355,7 @@
     $("hvc-set-login").addEventListener("change", (e) => save({ app: { launchAtLogin: e.target.checked } }));
     $("hvc-set-alerts").addEventListener("change", (e) => save({ app: { alerts: e.target.checked } }));
     $("hvc-set-hidden").addEventListener("change", (e) => save({ app: { startInTray: e.target.checked } }));
+    $("hvc-set-discord").addEventListener("change", (e) => save({ app: { discordPresence: e.target.checked } }));
     for (const box of document.querySelectorAll("[data-alert]")) box.addEventListener("change", (e) => save({ alerts: { [box.dataset.alert]: e.target.checked } }));
     $("hvc-set-game-voice").addEventListener("change", (e) => save({ game: { autoVoice: e.target.checked } }));
     $("hvc-set-game-overlay").addEventListener("change", (e) => save({ game: { autoOverlay: e.target.checked } }));
@@ -716,6 +721,25 @@
     if (name === "friends" && dmOn) showFtab("messages");
   });
 
+  // ---- Pack voice: hear your website group anywhere (both must switch it on) ----
+  async function loadPack() {
+    const box = $("hvc-pack");
+    if (!me?.user?.steam_id) { $("hvc-pack-card").hidden = true; return; }
+    let r;
+    try { r = await api("/api/voice/pack"); } catch { $("hvc-pack-card").hidden = true; return; }
+    $("hvc-pack-card").hidden = false;
+    box.checked = Boolean(r.enabled);
+    box.disabled = !r.group && !r.enabled;
+    $("hvc-pack-note").textContent = !r.group
+      ? "Join a website group first. Group members who also switch this on hear you anywhere on the map."
+      : `Group: ${r.group.name}. ${r.matesOn === 1 ? "1 other member has" : `${r.matesOn} other members have`} pack voice on. You hear each other anywhere on the map; everyone else still needs to be nearby.`;
+  }
+  $("hvc-pack").addEventListener("change", async (e) => {
+    e.target.disabled = true;
+    try { await window.HDS.api("/api/voice/pack", { method: "POST", body: JSON.stringify({ enabled: e.target.checked }) }); } catch { /* reload shows the real value */ }
+    loadPack();
+  });
+
   // ---- Death recaps (My Dinosaur, and a card on the dashboard after a death) ----
   const recapKey = (r) => String(r.occurredAt || "");
   async function fetchRecaps() {
@@ -940,6 +964,8 @@
     await dmStatus();
     await Promise.allSettled([loadSummary(), loadGame(), loadQuests(), loadFriends(), loadCoins()]);
     if (!$("section-dinos").hidden) loadDinos();
+    if (!$("section-voice").hidden) loadPack();
+    if (!$("section-friends").hidden) loadFriends();
     setInterval(gameTick, 2000);
     setInterval(() => { if (!document.hidden) loadSummary(); }, 30000);
     setInterval(() => { if (!document.hidden) loadQuests(); }, 60000);
