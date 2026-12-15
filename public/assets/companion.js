@@ -96,6 +96,8 @@
     overlayData = s;
     const map = $("hvc-map"), img = map.querySelector("img");
     map.querySelectorAll(".dot").forEach((d) => d.remove());
+    drawMapLayers();
+    const svg = map.querySelector(".hv-layers");
     const title = $("hvc-game-title"), detail = $("hvc-game-detail");
     $("hvc-share").disabled = true;
     if (!s || s.error === 401 || !me?.loggedIn) {
@@ -113,10 +115,11 @@
     } else {
       const m = s.me;
       title.textContent = `${m.species || "Dinosaur"}${m.isPrime ? " · Prime" : ""}`;
-      detail.textContent = [`${growthPct(m.growth)}% grown`, m.region, m.grid ? "grid " + m.grid : ""].filter(Boolean).join(" · ");
+      detail.textContent = [`${growthPct(m.growth)}% grown`, D?.growthStage(m.growth, m.isPrime), dietLabel(m.species), m.region, m.grid ? "grid " + m.grid : ""].filter(Boolean).join(" · ");
       setPresence("ingame", `In game as ${m.species || "a dinosaur"}`);
     }
     document.querySelector(".hvc-game .hvc-icon").classList.toggle("live", Boolean(s?.me));
+    renderDino(s?.me || null);
     // Minimap: zoom in around your dinosaur, like a game minimap.
     const pos = s?.me?.position;
     if (pos && Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
@@ -124,6 +127,7 @@
       img.style.transition = map.classList.contains("zoomed") ? "transform 1.8s linear" : "";
       img.style.transformOrigin = "0 0";
       img.style.transform = `translate(${(0.5 - pos.left * zoom) * 100}%, ${(0.5 - pos.top * zoom) * 100}%) scale(${zoom})`;
+      if (svg) { svg.style.transition = img.style.transition; svg.style.transform = img.style.transform; }
       map.classList.add("zoomed");
       const dot = el("div", "dot me"); dot.style.left = "50%"; dot.style.top = "50%"; map.append(dot);
       for (const mate of s.groupMembers || []) {
@@ -137,6 +141,7 @@
       $("hvc-map-meta").textContent = [s.me.region, s.me.grid, s.positionSource === "snapshot" ? "updates every ~15 s" : ""].filter(Boolean).join(" · ");
     } else {
       img.style.transform = ""; map.classList.remove("zoomed");
+      if (svg) svg.style.transform = "";
       $("hvc-map-label").hidden = false;
       $("hvc-map-meta").textContent = "";
     }
@@ -150,6 +155,56 @@
       $("hvc-share-note").textContent = "The minimap isn't switched on for the server yet.";
     }
     renderOverlay();
+  }
+  // Portrait, diet, growth stage and survival bars (dashboard card + My Dinosaur).
+  const D = window.HVDino;
+  function dietLabel(species) {
+    const d = D?.diet(species);
+    return d ? d[0].toUpperCase() + d.slice(1) : "";
+  }
+  function renderDino(m) {
+    if (!D) return;
+    const pic = m ? D.portrait(m.species) : null;
+    const icon = document.querySelector(".hvc-game .hvc-icon");
+    const gp = $("hvc-game-portrait");
+    gp.hidden = !pic; icon.classList.toggle("has-portrait", Boolean(pic));
+    if (pic && gp.getAttribute("src") !== pic) gp.src = pic;
+    $("hvc-game-bars").replaceChildren(...[m && D.statBars(m)].filter(Boolean));
+    const now = $("hvc-now-img");
+    now.hidden = !pic;
+    if (pic && now.getAttribute("src") !== pic) now.src = pic;
+    if (!m) {
+      $("hvc-now-title").textContent = "Not in game";
+      $("hvc-now-meta").textContent = "Join Hollow Valley and your dinosaur shows here with its health, stamina, hunger and thirst.";
+      $("hvc-now-bars").replaceChildren();
+      return;
+    }
+    $("hvc-now-title").textContent = `${m.species || "Dinosaur"}${m.isPrime ? " · Prime" : ""}`;
+    $("hvc-now-meta").textContent = [`${growthPct(m.growth)}% grown`, D.growthStage(m.growth, m.isPrime), dietLabel(m.species), m.gender, m.region].filter(Boolean).join(" · ");
+    const bars = D.statBars(m);
+    $("hvc-now-bars").replaceChildren(...(bars ? [bars] : [Object.assign(document.createElement("p"), { className: "hvc-note", textContent: "Health and hunger show after the next server check (about 30 seconds)." })]));
+  }
+  // Map layers (migrations, sanctuaries, patrol zones, salt licks) from /api/mapdata.
+  let layerData = null;
+  function drawMapLayers() {
+    if (!D || !layerData) return;
+    const map = $("hvc-map"), old = map.querySelector(".hv-layers");
+    const svg = D.layersSvg(layerData, D.prefs());
+    if (old) { svg.style.transform = old.style.transform; old.replaceWith(svg); }
+    else map.querySelector("img").after(svg);
+  }
+  function renderOverlayPrefs() {
+    if (!D) return;
+    const p = D.prefs();
+    for (const box of document.querySelectorAll("[data-ovpref]")) box.checked = Boolean(p[box.dataset.ovpref]);
+  }
+  if (D) {
+    D.mapData().then((d) => { layerData = d; drawMapLayers(); });
+    renderOverlayPrefs();
+    for (const box of document.querySelectorAll("[data-ovpref]")) {
+      box.addEventListener("change", () => { D.setPrefs({ [box.dataset.ovpref]: box.checked }); drawMapLayers(); });
+    }
+    window.addEventListener("storage", (e) => { if (e.key === D.PREFS_KEY) { renderOverlayPrefs(); drawMapLayers(); } });
   }
   function setPresence(state, text) {
     $("hvc-presence").dataset.state = state;
