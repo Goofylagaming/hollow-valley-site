@@ -174,3 +174,11 @@ test("the prize goes to the most hours across all zones, skipping a disbanded gr
   const log = db.prepare("SELECT message FROM territory_holding_log WHERE message LIKE '%won Territory Wars season 2%'").get();
   assert.match(log.message, /Alpha Pack won Territory Wars season 2 with 0\.6 hours held/);
 });
+
+test("TERRITORY_WARS_MIN_FIGHTERS lowers the fighter minimum for solo testing", () => {
+  assert.equal(redesign.minFighters({}), 2);
+  assert.equal(redesign.minFighters({ TERRITORY_WARS_MIN_FIGHTERS: "1" }), 1);
+  assert.equal(redesign.minFighters({ TERRITORY_WARS_MIN_FIGHTERS: "0" }), 2);
+  assert.equal(redesign.minFighters({ TERRITORY_WARS_MIN_FIGHTERS: "7" }), 2);
+  assert.equal(redesign.minFighters({ TERRITORY_WARS_MIN_FIGHTERS: "abc" }), 2);
+});
