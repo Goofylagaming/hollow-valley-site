@@ -101,7 +101,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   hotkeys: Object.freeze({ talk: "F8", voiceWindow: "CommandOrControl+Shift+V", overlay: "CommandOrControl+Shift+O" }),
   voice: Object.freeze({ mode: "open", autoConnect: false, micId: "", speakerId: "", volume: 1, holdKey: "Mouse4" }),
   overlay: Object.freeze({ enabled: false, clickThrough: true, opacity: 0.9, corner: "top-right", size: 300 }),
-  app: Object.freeze({ closeToTray: true, launchAtLogin: false, alerts: true, startInTray: false }),
+  app: Object.freeze({ closeToTray: true, launchAtLogin: false, alerts: true, startInTray: false, discordPresence: true }),
   // What happens when The Isle starts and stops on this computer.
   game: Object.freeze({ autoVoice: true, autoOverlay: false }),
   // Which desktop alerts to show (app.alerts switches them all off).
@@ -171,7 +171,7 @@ function sanitizeSettings(input) {
       corner: pick(ov.corner, (v) => CORNERS.includes(v), d.overlay.corner),
       size: Number.isFinite(ov.size) ? Math.min(480, Math.max(220, Math.round(ov.size))) : d.overlay.size,
     },
-    app: { closeToTray: pick(ap.closeToTray, bool, d.app.closeToTray), launchAtLogin: pick(ap.launchAtLogin, bool, d.app.launchAtLogin), alerts: pick(ap.alerts, bool, d.app.alerts), startInTray: pick(ap.startInTray, bool, d.app.startInTray) },
+    app: { closeToTray: pick(ap.closeToTray, bool, d.app.closeToTray), launchAtLogin: pick(ap.launchAtLogin, bool, d.app.launchAtLogin), alerts: pick(ap.alerts, bool, d.app.alerts), startInTray: pick(ap.startInTray, bool, d.app.startInTray), discordPresence: pick(ap.discordPresence, bool, d.app.discordPresence) },
     game: { autoVoice: pick(gm.autoVoice, bool, d.game.autoVoice), autoOverlay: pick(gm.autoOverlay, bool, d.game.autoOverlay) },
     alerts: Object.fromEntries(Object.keys(d.alerts).map((k) => [k, pick(al[k], bool, d.alerts[k])])),
   };
