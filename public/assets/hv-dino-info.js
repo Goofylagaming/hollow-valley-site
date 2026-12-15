@@ -75,7 +75,7 @@
     ["migrations", "Migration zones"], ["sanctuaries", "Sanctuaries"], ["patrolZones", "Patrol zones"], ["saltLicks", "Salt licks"],
   ];
   const PREFS_KEY = "hv-overlay-prefs";
-  const DEFAULT_PREFS = { stats: true, follow: true, quest: true, voice: true, migrations: true, sanctuaries: true, patrolZones: false, saltLicks: false };
+  const DEFAULT_PREFS = { stats: true, follow: true, quest: true, voice: true, territory: true, migrations: true, sanctuaries: true, patrolZones: false, saltLicks: false };
   function prefs() {
     try { return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; } catch { return { ...DEFAULT_PREFS }; }
   }

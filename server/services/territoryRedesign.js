@@ -1195,4 +1195,23 @@ module.exports = {
   protectionMinutes,
   minFighters,
   LINEUP_CAP,
+  // Read-only helpers for the companion app's Territory Wars tab
+  // (server/services/territoryCompanion.js), so it counts presence exactly
+  // the way tickHolding does.
+  internals: {
+    decorateHolding,
+    holding,
+    activeAttack,
+    lineupRows,
+    characters,
+    positionOf,
+    presence,
+    momentumRate,
+    groupForSteam,
+    groupById,
+    tagName,
+    CONTEST_ARM_MS,
+    LIVE_SUB_DELAY_MS,
+    ATTACK_WARNING_MS,
+  },
 };

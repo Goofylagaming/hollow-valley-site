@@ -37,7 +37,14 @@ function feedTokenMatches(header, expected) {
 
 // Pack voice is looked up lazily so the router can be built without the database.
 const defaultPack = {
-  mates: (steamId) => require('../services/voicePack').mates(steamId),
+  // Pack mates plus, during a Territory War, the rest of your zone lineup (war voice).
+  mates: (steamId) => {
+    const mates = require('../services/voicePack').mates(steamId);
+    if (process.env.TERRITORY_WARS_ADMIN_TEST_ENABLED === '1' && process.env.TERRITORY_WARS_REDESIGN_ENABLED === '1') {
+      try { for (const id of require('../services/territoryCompanion').warVoiceMates(steamId)) mates.add(id); } catch { /* war voice is optional */ }
+    }
+    return mates;
+  },
   state: (steamId) => require('../services/voicePack').state(steamId),
   set: (steamId, on) => require('../services/voicePack').setOn(steamId, on),
 };

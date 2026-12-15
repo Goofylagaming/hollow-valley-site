@@ -59,7 +59,22 @@ function playingPart(status, steamId) {
   return { species: c.species ? String(c.species).slice(0, 40) : null, growthPct: Number.isFinite(g) ? Math.round(g <= 1.5 ? g * 100 : g) : null };
 }
 
-function buildSummary({ status, events, friends, loot, messages, signedIn, steamId = null, playingStatus = null, discordClientId = null, now = Date.now() }) {
+// Territory Wars (app 1.7.0): zone holders and attacks, for desktop alerts.
+function territoryPart(t) {
+  if (!t || !Array.isArray(t.zones)) return null;
+  const label = (v) => (v ? String(v).slice(0, 80) : null);
+  return {
+    windowOpen: t.windowOpen === true,
+    nextStart: t.nextStart || null,
+    inGroup: Boolean(t.group),
+    zones: t.zones.slice(0, 12).map((z) => ({
+      key: String(z.key), name: label(z.name), holder: label(z.holder), mine: z.mine === true,
+      attack: z.attack ? { id: Number(z.attack.id), status: String(z.attack.status), attacker: label(z.attack.attacker), side: z.attack.side || null } : null,
+    })),
+  };
+}
+
+function buildSummary({ status, events, friends, loot, messages, signedIn, steamId = null, playingStatus = null, discordClientId = null, territory = null, now = Date.now() }) {
   return {
     version: 1,
     generatedAt: new Date(now).toISOString(),
@@ -70,6 +85,7 @@ function buildSummary({ status, events, friends, loot, messages, signedIn, steam
     lootDrops: lootPart(loot),
     messages: signedIn ? messagesPart(messages) : null,
     playing: signedIn && steamId ? playingPart(playingStatus || status, steamId) : null,
+    territory: signedIn ? territoryPart(territory) : null,
     discord: /^\d{17,20}$/.test(String(discordClientId || "")) ? { clientId: String(discordClientId) } : null,
   };
 }
