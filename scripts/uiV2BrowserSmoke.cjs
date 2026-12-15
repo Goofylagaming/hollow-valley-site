@@ -205,7 +205,11 @@ async function checkPage(browser, origin, route, size, name, opts = {}) {
     if (route === "/groups") {
       assert.equal(await page.locator(".groups-note").first().isVisible(), true, "Groups must be website-only");
       assert.equal(await page.locator("#groups-signin").isVisible(), true, "Guest should be prompted to sign in");
-      assert.equal(await page.locator('a[href="/groups/territory-wars/"]').count(), 0, "Territory Wars not enabled");
+      // Territory Wars launched for players in Dec 2026: the only link to it is the Earn Coins menu entry.
+      assert.equal(await page.locator('#earn-submenu a[href="/groups/territory-wars/"]').count(), 1,
+        "Territory Wars should be listed under Earn Coins");
+      assert.equal(await page.locator('main a[href="/groups/territory-wars/"]').count(), 0,
+        "Groups page body should not link straight to Territory Wars");
     }
     if (opts.capture) {
       await page.screenshot({ path: path.join(screenshots, name.replace(/[^a-z0-9_-]/gi, "_") + ".png"), fullPage: false });
