@@ -578,9 +578,20 @@ function renderRedesignPlayer(data) {
   if (lineup) lineup.hidden = false;
   const list = document.getElementById("tw-lineup-list");
   if (list) {
-    const selected = new Set((data.lineup || []).map((row) => row.steamId));
-    list.innerHTML = `<label class="tw-field">Territory<select id="tw-redesign-territory">${(data.holdings || []).map((item) => `<option value="${escapeText(item.key)}">${escapeText(item.name)}</option>`).join("")}</select></label>`
-      + (data.group.members || []).map((member) => `<label class="tw-check"><input type="checkbox" value="${escapeText(member.steamId)}" ${selected.has(member.steamId) ? "checked" : ""}> ${escapeText(member.username)}</label>`).join("");
+    // Keep the zone the owner picked across re-renders (a lineup save re-renders
+    // this panel), and tick only the fighters saved for that zone.
+    const holdings = data.holdings || [];
+    const previous = document.getElementById("tw-redesign-territory")?.value;
+    const current = holdings.some((item) => item.key === previous) ? previous : holdings[0]?.key;
+    list.innerHTML = `<label class="tw-field">Territory<select id="tw-redesign-territory">${holdings.map((item) => `<option value="${escapeText(item.key)}"${item.key === current ? " selected" : ""}>${escapeText(item.name)}</option>`).join("")}</select></label>`
+      + (data.group.members || []).map((member) => `<label class="tw-check"><input type="checkbox" value="${escapeText(member.steamId)}"> ${escapeText(member.username)}</label>`).join("");
+    const tickSaved = () => {
+      const key = document.getElementById("tw-redesign-territory")?.value;
+      const saved = new Set((data.lineup || []).filter((row) => row.territoryKey === key).map((row) => row.steamId));
+      list.querySelectorAll("input[type=checkbox]").forEach((node) => { node.checked = saved.has(node.value); });
+    };
+    document.getElementById("tw-redesign-territory")?.addEventListener("change", tickSaved);
+    tickSaved();
   }
   const actions = document.getElementById("tw-lineup-actions");
   if (actions) actions.hidden = false;
