@@ -60,6 +60,20 @@ function normalizeControlScore(value, fallback = -100) {
   return Math.max(-100, Math.min(100, numeric));
 }
 
+// TERRITORY_WARS_MAX_CAPTURE_MINUTES caps how long an uncontested push from
+// -100 to 100 can take: whenever control is moving toward the attackers it
+// moves at least 200 / minutes points a minute. Unset or 0 keeps the normal
+// presence rate (one attacker alone takes 50 minutes).
+function captureFloorPerMinute(env = process.env) {
+  const minutes = Number(String(env.TERRITORY_WARS_MAX_CAPTURE_MINUTES ?? "").trim() || 0);
+  return Number.isFinite(minutes) && minutes > 0 ? 200 / minutes : 0;
+}
+
+function withCaptureFloor(rate, env = process.env) {
+  const value = Number(rate) || 0;
+  return value > 0 ? Math.max(value, captureFloorPerMinute(env)) : value;
+}
+
 function advanceControlScore({
   score = -100,
   attackers = 0,
@@ -71,9 +85,11 @@ function advanceControlScore({
   const current = normalizeControlScore(score, 0);
   const seconds = Math.max(0, Math.min(60, Number(elapsedSeconds) || 0));
   const state = controlRatePerMinute({ attackers, defenders, contributorCap, momentumRate });
-  const next = Math.max(-100, Math.min(100, current + (state.rate * seconds / 60)));
+  const rate = withCaptureFloor(state.rate);
+  const next = Math.max(-100, Math.min(100, current + (rate * seconds / 60)));
   return {
     ...state,
+    rate,
     previousScore: current,
     score: Math.round(next * 10) / 10,
     elapsedSeconds: seconds,
@@ -88,4 +104,6 @@ module.exports = {
   controlRatePerMinute,
   normalizeControlScore,
   advanceControlScore,
+  captureFloorPerMinute,
+  withCaptureFloor,
 };
