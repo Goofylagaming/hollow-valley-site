@@ -22,6 +22,7 @@
     .invite strong,.invite span { display:block }
     .invite span { font-size:13px;color:#a6c5b6;margin-top:5px }
     button { background:#2bba75;color:#06150c;border:0;border-radius:10px;font-size:14px;font-weight:700;padding:11px 18px;cursor:pointer }
+    button.leave { background:#5a1f1f;color:#ffd9d9;border:1px solid #a04848 }
     button:disabled { opacity:.55;cursor:wait }
     .muted { color:#a6c5b6;line-height:1.6 }
     .error { color:#ff9e9e }
@@ -34,13 +35,13 @@
   <main>
     <div class="kicker">Steam-linked player access</div>
     <h1>Your Territory Wars group invites</h1>
-    <p class="intro">View and accept invitations sent to your Steam account. This page does not give access to the Territory Wars admin controls.</p>
+    <p class="intro">View and accept invitations sent to your Steam account, or leave your current group. This page does not give access to the Territory Wars admin controls.</p>
     <section class="panel" aria-labelledby="invites-heading">
       <h2 id="invites-heading">Pending invitations</h2>
       <p id="status" class="muted" role="status" aria-live="polite">Loading your group invitations…</p>
       <div id="invites"></div>
     </section>
   </main>
-  <script src="/assets/territory-invites.js?v=1" defer></script>
+  <script src="/assets/territory-invites.js?v=2" defer></script>
 </body>
 </html>

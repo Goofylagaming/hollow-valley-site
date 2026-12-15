@@ -245,10 +245,12 @@ function createApp() {
     }
 
     // Keep event state, rosters, and every admin/group management endpoint
-    // private. A player may only fetch their own invitations or accept one.
+    // private. A player may only fetch their own invitations, accept one, or
+    // leave their own group.
     const readInvites = req.method === "GET" && endpoint === "/invites";
     const acceptInvite = req.method === "POST" && endpoint === "/group/invite/accept";
-    if (isTerritoryApi && (readInvites || acceptInvite)) return next();
+    const leaveGroup = req.method === "POST" && endpoint === "/group/leave";
+    if (isTerritoryApi && (readInvites || acceptInvite || leaveGroup)) return next();
 
     return res.status(403).json({ error: "Territory Wars admin access required" });
   });
