@@ -20,7 +20,7 @@
     .hv-layers .sanctuaries { fill:#ff7bd8; stroke:#ff7bd8; }
     .hv-layers .patrolZones { fill:#f4483c; stroke:#f4483c; }
     .hv-layers .salt { fill:#f5f1e6; stroke:#0b0c08; stroke-width:1.5; vector-effect:non-scaling-stroke; }
-    .dot { position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; border:2px solid #04210f; }
+    .dot { z-index:2; position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; border:2px solid #04210f; }
     .dot.me { background:#4ade80; width:14px; height:14px; margin:-7px 0 0 -7px; box-shadow:0 0 0 3px rgba(74,222,128,.35); }
     .dot.mate { background:#60a5fa; }
     .dot span { position:absolute; left:14px; top:-4px; white-space:nowrap; font-size:11px; text-shadow:0 1px 2px #000; }
@@ -41,6 +41,16 @@
     .hv-stat-thirst .hv-stat-fill { background:#5fade8; }
     .hv-stat.low .hv-stat-value { color:#ff8a8a; font-weight:700; }
     .hv-stat-value { text-align:right; color:#d7e4d9; }
+    /* Sits over the bottom of the map so the window doesn't need to grow. */
+    .extras { position:absolute; left:6px; right:6px; bottom:6px; z-index:3; display:grid; gap:4px; }
+    .extras:empty, .extras:not(:has(> :not([hidden]))) { display:none; }
+    .pill { justify-self:start; padding:2px 8px; border-radius:10px; background:rgba(8,30,16,.85); border:1px solid rgba(74,222,128,.45); font-size:11px; }
+    .pill.talking { background:rgba(30,90,50,.9); }
+    .pill.none { background:rgba(10,14,11,.85); border-color:rgba(255,255,255,.15); color:#a9bcae; }
+    .quest { display:grid; grid-template-columns:1fr 60px; gap:6px; align-items:center; padding:3px 8px; border-radius:6px; background:rgba(8,12,9,.82); font-size:11px; color:#d7e4d9; }
+    .quest > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .quest .track { height:5px; border-radius:3px; background:rgba(255,255,255,.1); overflow:hidden; }
+    .quest .track span { display:block; height:100%; background:#a3d63a; }
     .actions { display:flex; flex-wrap:wrap; gap:6px; }
     .actions a, .actions button { background:#111813; color:#d7e4d9; border:1px solid #1f2b22; border-radius:6px; padding:5px 8px; text-decoration:none; font:inherit; font-size:12px; cursor:pointer; }
     .actions kbd { color:#4ade80; margin-right:4px; }
@@ -57,14 +67,19 @@
 </head>
 <body>
   <div class="wrap" id="overlay">
-    <div class="map" id="map"><div class="world" id="world"><img src="/assets/gateway-map.webp?v=1" alt=""></div></div>
+    <div class="map" id="map"><div class="world" id="world"><img src="/assets/gateway-map.webp?v=1" alt=""></div>
+      <div class="extras" id="extras">
+        <span class="pill" id="voice-pill" hidden></span>
+        <div class="quest" id="quest" hidden><span id="quest-title"></span><span class="track"><span id="quest-fill"></span></span></div>
+      </div>
+    </div>
     <div class="who" id="who" hidden><img id="who-img" alt=""><div><b id="who-name"></b><small id="who-meta"></small></div></div>
     <div id="bars"></div>
     <div class="stats"><span id="me-line">Connecting…</span><span id="grid"></span></div>
     <div class="actions" id="actions"></div>
     <label class="share"><input type="checkbox" id="share"> Share my position with my group</label>
   </div>
-  <script src="/assets/hv-dino-info.js?v=1"></script>
+  <script src="/assets/hv-dino-info.js?v=2"></script>
   <script>
   (() => {
     "use strict";
@@ -126,7 +141,32 @@
       $("who-meta").textContent = [D.growthPct(m.growth) != null ? D.growthPct(m.growth) + "% · " + D.growthStage(m.growth, m.isPrime) : "", diet ? diet[0].toUpperCase() + diet.slice(1) : "", m.grid || ""].filter(Boolean).join(" · ");
       if (p.stats) { const bars = D.statBars(m); if (bars) $("bars").append(bars); }
     }
-    function render() { if (!last) return; drawMap(last); drawDino(last); }
+    function render() { if (!last) return; drawMap(last); drawDino(last); drawExtras(); }
+    // Nearby voice (a count, never names) comes from the app; the quest tracker from /api/quests.
+    let voice = null, quest = null;
+    function drawExtras() {
+      const p = D.prefs(), pill = $("voice-pill");
+      const vOn = p.voice && voice && voice.state === "on";
+      pill.hidden = !vOn;
+      if (vOn) {
+        const n = Number(voice.nearby) || 0;
+        pill.textContent = (voice.muted ? "Muted · " : "") + (n === 0 ? "Nobody in voice range" : n === 1 ? "1 player can hear you" : `${n} players can hear you`);
+        pill.className = "pill" + (n === 0 ? " none" : "") + (voice.someoneTalking ? " talking" : "");
+      }
+      const qOn = p.quest && quest && last?.me;
+      $("quest").hidden = !qOn;
+      if (qOn) { $("quest-title").textContent = quest.title; $("quest-fill").style.width = Math.round(quest.pct * 100) + "%"; }
+    }
+    window.hvCompanion?.voice?.onState?.((v) => { voice = v; drawExtras(); });
+    async function loadQuest() {
+      if (!D.prefs().quest) return;
+      try {
+        const r = await fetch("/api/quests", { credentials: "same-origin", cache: "no-store" });
+        quest = r.ok ? D.nextQuest(await r.json()) : null;
+      } catch { quest = null; }
+      drawExtras();
+    }
+    loadQuest(); setInterval(() => { if (!document.hidden) loadQuest(); }, 60000);
     async function load() {
       const res = await fetch("/api/overlay/state", { credentials: "same-origin", cache: "no-store" });
       if (res.status === 401) { $("overlay").innerHTML = '<p class="off">Sign in with Steam on hollowvalleyisle.com to use the overlay.</p>'; return false; }

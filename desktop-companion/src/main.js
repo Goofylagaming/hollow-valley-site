@@ -13,7 +13,7 @@ try { ({ autoUpdater } = require("electron-updater")); } catch { /* dev runs wit
 
 const SITE = process.env.HV_COMPANION_SITE || policy.SITE;
 const PARTITION = "persist:hollow-valley-companion";
-const POLL_MS = 60_000;
+const POLL_MS = 20_000; // summary: server, events, friends, unread messages
 const ICON = path.join(__dirname, "..", "build", "icon.png");
 const PRELOAD = path.join(__dirname, "preload.js");
 const OFFLINE_FILE = path.join(__dirname, "offline.html");
@@ -156,6 +156,13 @@ function guard(contents, role) {
     openOutside(url);
   };
   contents.on("will-navigate", check);
+  // Frames inside a page (the Live map tab) may show only the pages allowed in frames.
+  contents.on("will-frame-navigate", (event) => {
+    if (event.isMainFrame) return;
+    if (policy.allowedInFrame(event.url, role, SITE)) return;
+    event.preventDefault();
+    openOutside(event.url);
+  });
   contents.on("will-redirect", (event, url) => {
     // A sign-in that finishes somewhere else lands back on this window's page.
     if (policy.allowedInWindow(url, role, SITE)) return;
@@ -326,6 +333,7 @@ ipcMain.on("hv:voice:report-state", (event, state) => {
   // In hold-to-talk mode too: the mic stays muted until the key is held.
   if ((settings.voice.mode === "toggle" || settings.voice.mode === "hold") && state.state === "on" && state.firstOpen === true && !holding) sendVoice("mute");
   send(win, "hv:voice:state", voiceState);
+  send(overlayWin, "hv:voice:state", voiceState);
   updateTray();
 });
 ipcMain.on("hv:voice:report-devices", (event, list) => {
@@ -356,6 +364,7 @@ function showOverlay() {
   overlayWin.on("closed", () => { overlayWin = null; send(win, "hv:overlay:state", { open: false }); updateTray(); });
   placeOverlay();
   overlayWin.loadURL(SITE + "/overlay?clear=1&app=1");
+  overlayWin.webContents.on("did-finish-load", () => send(overlayWin, "hv:voice:state", voiceState));
   send(win, "hv:overlay:state", { open: true });
   updateTray();
 }
@@ -476,7 +485,11 @@ ipcMain.handle("hv:diagnostics:open", (event) => {
 function notify(alert) {
   if (!policy.alertAllowed(settings, alert.kind) || !Notification.isSupported()) return;
   const n = new Notification({ title: alert.title, body: alert.body });
-  n.on("click", () => { if (alert.url) shell.openExternal(alert.url); else showWindow(); });
+  n.on("click", () => {
+    if (alert.url) return shell.openExternal(alert.url);
+    showWindow();
+    if (alert.section) send(win, "hv:open-section", alert.section);
+  });
   n.show();
 }
 

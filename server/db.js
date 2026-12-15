@@ -993,5 +993,9 @@ module.exports = {
   removeFriend,
   blockFriendUser,
   unblockFriendUser,
+  areFriends,
+  isFriendBlocked,
+  getFriendUser,
+  friendPresence,
   getDashboardSummary,
 };

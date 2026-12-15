@@ -41,7 +41,16 @@ function lootPart(loot) {
   return loot.active.slice(0, 10).map((d) => ({ id: String(d.id), region: d.region ? String(d.region).slice(0, 60) : null, coins: Number.isSafeInteger(d.coins) ? d.coins : null }));
 }
 
-function buildSummary({ status, events, friends, loot, signedIn, now = Date.now() }) {
+// Unread friend messages (1.5.0): count plus up to five short previews for alerts.
+function messagesPart(m) {
+  if (!m || !Number.isSafeInteger(m.unread)) return null;
+  return {
+    unread: m.unread,
+    latest: (Array.isArray(m.latest) ? m.latest : []).slice(0, 5).map((x) => ({ id: Number(x.id), from: String(x.from || "A friend").slice(0, 64), preview: String(x.preview || "").slice(0, 120) })),
+  };
+}
+
+function buildSummary({ status, events, friends, loot, messages, signedIn, now = Date.now() }) {
   return {
     version: 1,
     generatedAt: new Date(now).toISOString(),
@@ -50,6 +59,7 @@ function buildSummary({ status, events, friends, loot, signedIn, now = Date.now(
     events: eventsPart(events, now),
     friends: signedIn ? friendsPart(friends) : null,
     lootDrops: lootPart(loot),
+    messages: signedIn ? messagesPart(messages) : null,
   };
 }
 

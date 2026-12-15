@@ -75,7 +75,7 @@
     ["migrations", "Migration zones"], ["sanctuaries", "Sanctuaries"], ["patrolZones", "Patrol zones"], ["saltLicks", "Salt licks"],
   ];
   const PREFS_KEY = "hv-overlay-prefs";
-  const DEFAULT_PREFS = { stats: true, follow: true, migrations: true, sanctuaries: true, patrolZones: false, saltLicks: false };
+  const DEFAULT_PREFS = { stats: true, follow: true, quest: true, voice: true, migrations: true, sanctuaries: true, patrolZones: false, saltLicks: false };
   function prefs() {
     try { return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; } catch { return { ...DEFAULT_PREFS }; }
   }
@@ -120,5 +120,24 @@
     return svg;
   }
 
-  window.HVDino = { speciesKey, diet, portrait, growthPct, growthStage, statPct, statBars, LAYERS, prefs, setPrefs, PREFS_KEY, mapData, layersSvg };
+  // Quest progress as [current, target], for any quest or challenge shape.
+  function questProgress(q) {
+    if (Number.isFinite(q.thresholdSeconds)) return [Number(q.progressSeconds) || 0, q.thresholdSeconds];
+    const cur = Number(q.progressCount ?? q.progressSeconds ?? q.progressGrowth ?? q.progressValue) || 0;
+    const tgt = Number(q.targetCount ?? q.targetSeconds ?? q.targetGrowth ?? q.targetValue) || 1;
+    return [cur, tgt];
+  }
+  // The unfinished quest closest to done, for the overlay's quest tracker.
+  function nextQuest(data) {
+    const all = [...(data?.quests || []), ...(data?.challenges || [])].filter((q) => q && !q.completed);
+    let best = null;
+    for (const q of all) {
+      const [cur, tgt] = questProgress(q);
+      const pct = Math.max(0, Math.min(1, cur / (tgt || 1)));
+      if (!best || pct > best.pct) best = { title: String(q.title || q.name || "Quest"), pct };
+    }
+    return best;
+  }
+
+  window.HVDino = { questProgress, nextQuest, speciesKey, diet, portrait, growthPct, growthStage, statPct, statBars, LAYERS, prefs, setPrefs, PREFS_KEY, mapData, layersSvg };
 })();
