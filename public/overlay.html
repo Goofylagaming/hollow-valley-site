@@ -51,6 +51,22 @@
     .quest > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .quest .track { height:5px; border-radius:3px; background:rgba(255,255,255,.1); overflow:hidden; }
     .quest .track span { display:block; height:100%; background:#a3d63a; }
+    /* Territory Wars (app 1.7.0): status strip over the map, alert banner, zone circles. */
+    .tw { padding:4px 8px; border-radius:6px; background:rgba(8,12,9,.86); border:1px solid rgba(255,255,255,.15); font-size:11px; }
+    .tw.counting { border-color:rgba(74,222,128,.7); }
+    .tw.inside { border-color:rgba(228,185,81,.7); }
+    .tw.fight { border-color:rgba(232,91,101,.75); }
+    .tw b { display:block; font-size:12px; }
+    .tw .twbar { height:5px; margin-top:3px; border-radius:3px; background:rgba(217,169,43,.4); overflow:hidden; }
+    .tw .twbar span { display:block; height:100%; background:#e85b65; transition:width .8s; }
+    .twalert { position:absolute; left:6px; right:6px; top:6px; z-index:4; padding:6px 10px; border-radius:6px; background:rgba(120,20,20,.9); border:1px solid #e85b65; color:#fff; font-weight:700; font-size:12px; text-align:center; }
+    .twalert.good { background:rgba(20,80,40,.92); border-color:#4ade80; }
+    .twzones { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+    .twzones circle { vector-effect:non-scaling-stroke; stroke-width:1.5; }
+    .twzones .bf { fill-opacity:.08; stroke-dasharray:4 3; }
+    .twzones .claim { fill-opacity:.3; }
+    .twzones .open { fill:#ece3cb; stroke:#ece3cb; } .twzones .held { fill:#d9a92b; stroke:#d9a92b; }
+    .twzones .mine { fill:#a3d63a; stroke:#a3d63a; } .twzones .fight { fill:#e85b65; stroke:#e85b65; }
     .actions { display:flex; flex-wrap:wrap; gap:6px; }
     .actions a, .actions button { background:#111813; color:#d7e4d9; border:1px solid #1f2b22; border-radius:6px; padding:5px 8px; text-decoration:none; font:inherit; font-size:12px; cursor:pointer; }
     .actions kbd { color:#4ade80; margin-right:4px; }
@@ -68,7 +84,9 @@
 <body>
   <div class="wrap" id="overlay">
     <div class="map" id="map"><div class="world" id="world"><img src="/assets/gateway-map.webp?v=1" alt=""></div>
+      <div class="twalert" id="tw-alert" hidden></div>
       <div class="extras" id="extras">
+        <div class="tw" id="tw" hidden><b id="tw-title"></b><span id="tw-line"></span><div class="twbar" id="tw-bar" hidden><span id="tw-fill"></span></div></div>
         <span class="pill" id="voice-pill" hidden></span>
         <div class="quest" id="quest" hidden><span id="quest-title"></span><span class="track"><span id="quest-fill"></span></span></div>
       </div>
@@ -79,7 +97,7 @@
     <div class="actions" id="actions"></div>
     <label class="share"><input type="checkbox" id="share"> Share my position with my group</label>
   </div>
-  <script src="/assets/hv-dino-info.js?v=2"></script>
+  <script src="/assets/hv-dino-info.js?v=3"></script>
   <script>
   (() => {
     "use strict";
@@ -167,6 +185,71 @@
       drawExtras();
     }
     loadQuest(); setInterval(() => { if (!document.hidden) loadQuest(); }, 60000);
+    // ---- Territory Wars (app 1.7.0): same data as the companion's Territory Wars tab.
+    let tw = null, twPrev = null, twTimer = null;
+    const twLeft = (iso) => { const t = Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+    function twAlert(text, good) {
+      const a = $("tw-alert"); a.textContent = text; a.className = "twalert" + (good ? " good" : ""); a.hidden = false;
+      clearTimeout(twTimer); twTimer = setTimeout(() => { a.hidden = true; }, 9000);
+    }
+    function twAlerts(prev, next) {
+      if (!prev || !next || !next.zones) return;
+      const before = new Map(prev.zones.map((z) => [z.key, z]));
+      for (const z of next.zones) {
+        const o = before.get(z.key); if (!o) continue;
+        const held = z.holder && z.holder.label, was = o.holder && o.holder.label;
+        if (held && held !== was) { twAlert(z.holder.mine ? `Captured! ${z.name} is yours` : `${z.name} captured by ${held}`, z.holder.mine); continue; }
+        if (z.attack && !o.attack && z.side === "defender") twAlert(`${z.name} under attack by ${z.attack.attacker || "a group"}!`);
+        else if (z.attack && o.attack && z.attack.status === "active" && o.attack.status === "warning" && z.side) twAlert(`${z.name}: the attack has started`);
+        else if (!z.attack && o.attack && o.side === "defender" && z.holder && z.holder.mine) twAlert(`${z.name} defended!`, true);
+      }
+    }
+    function twDraw() {
+      const world = $("world");
+      if (!world) return;
+      world.querySelector(".twzones")?.remove();
+      const box = $("tw");
+      if (!D.prefs().territory || !tw || !tw.enabled || !tw.zones) { box.hidden = true; return; }
+      const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("viewBox", "0 0 1000 1000"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("class", "twzones");
+      for (const z of tw.zones) {
+        if (!z.map) continue;
+        const cls = z.attack ? "fight" : z.holder && z.holder.mine ? "mine" : z.holder ? "held" : "open";
+        for (const [r, kind] of [[z.map.battlefieldRadius, "bf"], [z.map.claimRadius, "claim"]]) {
+          const c = document.createElementNS(NS, "circle");
+          c.setAttribute("cx", z.map.left * 1000); c.setAttribute("cy", z.map.top * 1000); c.setAttribute("r", Math.max(2, r * 1000)); c.setAttribute("class", kind + " " + cls);
+          svg.append(c);
+        }
+      }
+      world.append(svg);
+      // The strip shows during a war window when you fight somewhere or stand on a battlefield.
+      const z = tw.window && tw.window.open ? (tw.zones.find((x) => x.standing && x.standing.counting) || tw.zones.find((x) => x.attack && x.side) || tw.zones.find((x) => x.me && x.me.inBattlefield)) : null;
+      box.hidden = !z;
+      if (!z) return;
+      box.className = "tw" + (z.standing.counting ? " counting" : z.standing.inClaim ? " inside" : z.attack ? " fight" : "");
+      $("tw-title").textContent = `${z.standing.counting ? "✔ Counting · " : z.standing.inClaim ? "Inside · " : ""}${z.name}`;
+      let line = z.standing.reason;
+      if (z.attack && z.attack.status === "warning" && z.attack.warningEndsAt) line = `Attack starts in ${twLeft(z.attack.warningEndsAt)}`;
+      else if (z.attack && z.attack.controlMovesAt && Date.parse(z.attack.controlMovesAt) > Date.now()) line = `Control moves in ${twLeft(z.attack.controlMovesAt)}`;
+      else if (!z.standing.counting && z.me && !z.me.inClaim) line = `${Math.max(0, z.me.distanceMetres - z.claimRadiusMetres)} m to the claim circle`;
+      $("tw-line").textContent = line;
+      $("tw-bar").hidden = !z.attack;
+      if (z.attack) $("tw-fill").style.width = `${Math.max(0, Math.min(100, z.control.challenger))}%`;
+    }
+    async function loadTw() {
+      if (!D.prefs().territory) { tw = null; twDraw(); return 30000; }
+      try {
+        const r = await fetch("/api/territory-wars/companion", { credentials: "same-origin", cache: "no-store" });
+        tw = r.ok ? await r.json() : null;
+      } catch { tw = null; }
+      twAlerts(twPrev, tw); if (tw && tw.enabled) twPrev = tw;
+      twDraw();
+      // Every 5 s during a war window, otherwise once a minute.
+      return tw && tw.enabled && tw.window && tw.window.open ? 5000 : 60000;
+    }
+    (async function twLoop() { const wait = document.hidden ? 5000 : await loadTw(); setTimeout(twLoop, wait); })();
+    setInterval(() => { if (tw && !$("tw").hidden) twDraw(); }, 1000);
+
     async function load() {
       const res = await fetch("/api/overlay/state", { credentials: "same-origin", cache: "no-store" });
       if (res.status === 401) { $("overlay").innerHTML = '<p class="off">Sign in with Steam on hollowvalleyisle.com to use the overlay.</p>'; return false; }
@@ -200,7 +283,7 @@
       if (n >= 1 && n <= actions.length) $("actions").children[n - 1].click();
     });
     // The companion's Overlay page changes these; redraw straight away.
-    window.addEventListener("storage", (e) => { if (e.key === D.PREFS_KEY) { drawLayers(); render(); } });
+    window.addEventListener("storage", (e) => { if (e.key === D.PREFS_KEY) { drawLayers(); render(); twDraw(); } });
     D.mapData().then((d) => { layersData = d; drawLayers(); });
     load().then((ok) => { if (ok) setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 2000); }).catch(() => {});
   })();

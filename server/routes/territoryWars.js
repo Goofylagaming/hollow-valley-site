@@ -1270,6 +1270,29 @@ router.post("/event-register", requireAuth, (req, res) => {
   res.json({ ok: true, eventRegistration: eventRegistration(event.id, access.group.id), lineup: eventLineup(event.id, access.group.id) });
 });
 
+// Companion app Territory Wars tab (app 1.7.0): zones, timers and whether the
+// player's own dinosaur counts, worked out exactly as the war runtime does.
+router.get("/companion", requireAuth, (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  if (process.env.TERRITORY_WARS_REDESIGN_ENABLED !== "1") return res.json({ ok: true, enabled: false });
+  try {
+    return res.json(require("../services/territoryCompanion").companionState(req.user));
+  } catch (error) {
+    console.warn("[territory-companion]", error.message);
+    return res.status(500).json({ error: "Territory Wars is unavailable right now." });
+  }
+});
+
+// A lineup fighter takes themselves out of one zone's lineup.
+router.post("/lineup/leave", requireAuth, (req, res) => {
+  if (process.env.TERRITORY_WARS_REDESIGN_ENABLED !== "1") return res.status(404).json({ error: "Territory Wars is not running." });
+  try {
+    return res.json(require("../services/territoryCompanion").leaveLineup(req.user.steam_id, req.body?.territoryKey));
+  } catch (error) {
+    return res.status(error.status || 400).json({ error: error.message });
+  }
+});
+
 router.post("/lineup", requireAuth, (req, res) => {
   if (process.env.TERRITORY_WARS_REDESIGN_ENABLED === "1") {
     try {

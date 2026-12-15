@@ -85,6 +85,31 @@ function alerts(prev, next, now = Date.now(), notified = new Set()) {
     if (fresh.length === 1) out.push({ kind: "messages", title: `Message from ${fresh[0].from}`, body: fresh[0].preview, section: "friends" });
     else if (fresh.length > 1) out.push({ kind: "messages", title: `${fresh.length} new messages`, body: [...new Set(fresh.map((m) => m.from))].join(", "), section: "friends" });
   }
+  // Territory Wars (1.7.0): your group's fights, captures and the war window.
+  if (prev?.territory && next.territory && Array.isArray(next.territory.zones)) {
+    const before = new Map((prev.territory.zones || []).map((z) => [z.key, z]));
+    for (const z of next.territory.zones) {
+      const o = before.get(z.key);
+      if (!o) continue;
+      if (z.attack && (!o.attack || o.attack.id !== z.attack.id) && !notified.has("tw:" + z.attack.id)) {
+        notified.add("tw:" + z.attack.id);
+        if (z.attack.side === "defender" || (z.mine && !z.attack.side)) out.push({ kind: "territory", title: `${z.name} is under attack`, body: `${z.attack.attacker || "A group"} declared on your zone. The fight starts in 5 minutes.`, section: "territory" });
+        else if (z.attack.side === "attacker") out.push({ kind: "territory", title: `Attack declared on ${z.name}`, body: "Get your lineup into the claim circle. The fight starts in 5 minutes.", section: "territory" });
+      }
+      if (z.attack && o.attack && o.attack.id === z.attack.id && o.attack.status === "warning" && z.attack.status === "active" && z.attack.side) {
+        out.push({ kind: "territory", title: `${z.name}: the fight has started`, body: "Stand in the claim circle to count.", section: "territory" });
+      }
+      if (z.holder && z.holder !== o.holder) {
+        if (z.mine) out.push({ kind: "territory", title: `Captured ${z.name}!`, body: "Your group holds it now.", section: "territory" });
+        else if (o.mine) out.push({ kind: "territory", title: `${z.name} was captured`, body: `${z.holder} took it from your group.`, section: "territory" });
+      } else if (!z.attack && o.attack && o.attack.side === "defender" && z.mine) {
+        out.push({ kind: "territory", title: `${z.name} defended`, body: "Your group kept the zone.", section: "territory" });
+      }
+    }
+    if (next.territory.inGroup && next.territory.windowOpen && !prev.territory.windowOpen) {
+      out.push({ kind: "territory", title: "Territory Wars window open", body: "Zones can be attacked and claimed now.", section: "territory" });
+    }
+  }
   return out;
 }
 
@@ -105,7 +130,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   // What happens when The Isle starts and stops on this computer.
   game: Object.freeze({ autoVoice: true, autoOverlay: false }),
   // Which desktop alerts to show (app.alerts switches them all off).
-  alerts: Object.freeze({ server: true, events: true, friends: true, messages: true, loot: true, updates: true }),
+  alerts: Object.freeze({ server: true, events: true, friends: true, messages: true, loot: true, territory: true, updates: true }),
 });
 const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
 const MODIFIERS = new Set(["CommandOrControl", "Control", "Ctrl", "Alt", "Shift", "Super"]);

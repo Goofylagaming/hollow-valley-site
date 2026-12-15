@@ -6,7 +6,7 @@
   <meta name="description" content="Hollow Valley Companion: server status, proximity voice, minimap, quests and friends in one place.">
   <meta name="robots" content="noindex">
   <title>Companion | Hollow Valley</title>
-  <link rel="stylesheet" href="/assets/companion.css?v=8">
+  <link rel="stylesheet" href="/assets/companion.css?v=9">
 </head>
 <body class="hvc">
   <div class="hvc-bg" aria-hidden="true"></div>
@@ -40,6 +40,7 @@
         <a href="#news" data-section="news"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5"/></svg>News</a>
         <a href="#events" data-section="events"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a>
         <a href="#map" data-section="map"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Live Map</a>
+        <a href="#territory" data-section="territory"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>Territory Wars<em class="dot war" id="hvc-tw-dot" hidden></em></a>
         <a href="#quests" data-section="quests"><svg viewBox="0 0 24 24"><path d="M7 4h11v14a2 2 0 0 1-2 2H6"/><path d="M4 7a3 3 0 0 1 3-3v13a3 3 0 1 1-3-3z"/><path d="M11 9h4M11 13h4"/></svg>Quests</a>
         <a href="#friends" data-section="friends"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Friends &amp; Messages<em id="hvc-friend-badge" hidden></em></a>
         <a href="#voice" data-section="voice"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Voice<em class="dot" id="hvc-voice-dot" hidden></em></a>
@@ -182,6 +183,40 @@
       <section class="hvc-section hvc-map-section" id="section-map" hidden>
         <header class="hvc-head"><small>THE ISLAND</small><h1>Live Map</h1></header>
         <div class="hvc-map-frame"><iframe id="hvc-livemap" title="Hollow Valley live map" loading="lazy"></iframe></div>
+      </section>
+
+      <!-- TERRITORY WARS (app 1.7.0) -->
+      <section class="hvc-section" id="section-territory" hidden>
+        <header class="hvc-head"><small>GROUP WARFARE</small><h1>Territory Wars</h1></header>
+        <article class="hvc-card hvc-tw-window" id="hvc-tw-window">
+          <div class="hvc-row">
+            <div class="hvc-grow"><h2 id="hvc-tw-window-title">Checking…</h2><p id="hvc-tw-window-detail"></p></div>
+            <div class="hvc-tw-clock"><small id="hvc-tw-clock-label"></small><b id="hvc-tw-clock"></b></div>
+          </div>
+        </article>
+        <p class="hvc-empty" id="hvc-tw-off" hidden></p>
+        <div id="hvc-tw-body" hidden>
+          <div class="hvc-two">
+            <article class="hvc-card hvc-tw-you" id="hvc-tw-you">
+              <small>YOUR DINOSAUR</small>
+              <h2 id="hvc-tw-you-title">Checking…</h2>
+              <p id="hvc-tw-you-reason"></p>
+              <p class="hvc-tw-meta" id="hvc-tw-you-meta"></p>
+              <p class="hvc-tw-meta" id="hvc-tw-group"></p>
+            </article>
+            <article class="hvc-card hvc-tw-mapcard">
+              <small>WAR ZONES</small>
+              <div class="hvc-tw-map" id="hvc-tw-map"><img src="/assets/gateway-map.webp?v=1" alt="" draggable="false"></div>
+              <p class="hvc-tw-meta">Inner circle: claim zone, where you must stand to count. Outer ring: battlefield.</p>
+            </article>
+          </div>
+          <div class="hvc-list" id="hvc-tw-zones"></div>
+          <article class="hvc-card">
+            <small>LATEST</small>
+            <ul class="hvc-tw-log" id="hvc-tw-log"></ul>
+          </article>
+          <p class="hvc-note">This tab reads the same position check the war uses, so "Counting" here means you count on the server. Positions are checked about every 15 to 30 seconds and control moves every 15 seconds.<a href="/groups/territory-wars/" target="_blank" rel="noopener">Territory Wars page ↗</a></p>
+        </div>
       </section>
 
       <!-- EVENTS -->
@@ -344,6 +379,7 @@
             <label class="hvc-check"><input type="checkbox" data-ovpref="follow"> Zoom in and follow my dinosaur</label>
             <label class="hvc-check"><input type="checkbox" data-ovpref="voice"> How many voice players can hear me</label>
             <label class="hvc-check"><input type="checkbox" data-ovpref="quest"> Quest tracker (the quest closest to done)</label>
+            <label class="hvc-check"><input type="checkbox" data-ovpref="territory"> Territory Wars: war zones, whether you count, attack alerts</label>
             <p class="hvc-note">Map layers, also on the dashboard minimap:</p>
             <label class="hvc-check"><input type="checkbox" data-ovpref="migrations"> <i class="hvc-swatch" style="--c:#4ade5f"></i>Migration zones</label>
             <label class="hvc-check"><input type="checkbox" data-ovpref="sanctuaries"> <i class="hvc-swatch" style="--c:#ff7bd8"></i>Sanctuaries</label>
@@ -401,6 +437,7 @@
             <label class="hvc-check"><input type="checkbox" data-alert="friends"> Friends online and friend requests</label>
             <label class="hvc-check"><input type="checkbox" data-alert="messages"> New messages from friends</label>
             <label class="hvc-check"><input type="checkbox" data-alert="loot"> Loot drops on the map</label>
+            <label class="hvc-check"><input type="checkbox" data-alert="territory"> Territory Wars: attacks on your zones, captures, war window</label>
             <label class="hvc-check"><input type="checkbox" data-alert="updates"> App updates ready</label>
           </div>
         </article>
@@ -447,7 +484,7 @@
   </div>
 
   <script src="/assets/common.js?v=2026121202"></script>
-  <script src="/assets/hv-dino-info.js?v=2"></script>
-  <script src="/assets/companion.js?v=11"></script>
+  <script src="/assets/hv-dino-info.js?v=3"></script>
+  <script src="/assets/companion.js?v=12"></script>
 </body>
 </html>

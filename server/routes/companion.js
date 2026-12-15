@@ -11,6 +11,8 @@ function createCompanionRouter({
   getFriends = (steamId) => require("../db").getFriendState(steamId),
   getLoot = () => { const loot = require("../services/lootDrops"); return loot.config().enabled ? { enabled: true, ...loot.list() } : { enabled: false }; },
   getMessages = (steamId) => (process.env.DIRECT_MESSAGES_ENABLED === "1" ? require("../services/directMessages").unreadSummary(steamId) : null),
+  getTerritory = (steamId) => (process.env.TERRITORY_WARS_ADMIN_TEST_ENABLED === "1" && process.env.TERRITORY_WARS_REDESIGN_ENABLED === "1" && process.env.TERRITORY_WARS_PLAYER_ACCESS_ENABLED === "1"
+    ? require("../services/territoryCompanion").summaryPart(steamId) : null),
   now = Date.now,
 } = {}) {
   const router = express.Router();
@@ -32,9 +34,11 @@ function createCompanionRouter({
     const steamId = String(req.user?.steam_id || "");
     const signedIn = /^\d{17}$/.test(steamId);
     if (signedIn) { try { friends = getFriends(steamId); } catch {} try { messages = getMessages(steamId); } catch {} }
+    let territory = null;
+    if (signedIn) { try { territory = getTerritory(steamId); } catch {} }
     let raw = null;
     if (signedIn) { try { raw = getRawStatus(); } catch {} }
-    return res.json(buildSummary({ status, events, friends, loot, messages, signedIn, steamId: signedIn ? steamId : null, playingStatus: raw, discordClientId: discordClientId(), now: now() }));
+    return res.json(buildSummary({ status, events, friends, loot, messages, signedIn, steamId: signedIn ? steamId : null, playingStatus: raw, discordClientId: discordClientId(), territory, now: now() }));
   });
   return router;
 }
