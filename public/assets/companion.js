@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const app = window.hvCompanion && window.hvCompanion.app === true && window.hvCompanion.role === "main" ? window.hvCompanion : null;
   const api = (path) => window.HDS.api(path, { cache: "no-store" });
-  const SECTIONS = ["dashboard", "dinos", "events", "news", "quests", "friends", "voice", "overlay", "hotkeys", "supporter", "settings"];
+  const SECTIONS = ["dashboard", "dinos", "events", "map", "news", "quests", "friends", "voice", "overlay", "hotkeys", "supporter", "settings"];
   const tz = { timeZone: "Australia/Brisbane" };
   let me = null, settings = null, hotkeyErrors = {}, voice = { state: "off" }, overlayOpen = false, overlayData = null;
 
@@ -39,6 +39,8 @@
     if (name === "friends") loadFriends();
     if (name === "dinos") loadDinos();
     if (name === "events") loadEvents();
+    if (name === "map" && !$("hvc-livemap").src) $("hvc-livemap").src = "/livemap?embed=1";
+    if (name === "dinos") loadRecaps();
   }
   window.addEventListener("hashchange", showSection);
 
@@ -81,11 +83,9 @@
     const next = (s.events || [])[0];
     $("hvc-next-event").textContent = next ? next.title : "Nothing in the next 24 hours";
     $("hvc-next-event-when").textContent = next ? (next.live ? "Live now" : when(next.startTime)) : "";
-    if (s.friends) {
-      const badge = $("hvc-friend-badge");
-      badge.hidden = !s.friends.incomingRequests;
-      badge.textContent = String(s.friends.incomingRequests || "");
-    }
+    if (s.friends) { requestCount = Number(s.friends.incomingRequests || 0); }
+    if (s.messages) { unreadCount = Number(s.messages.unread || 0); }
+    renderBadges();
     $("hvc-updated").textContent = "Updated " + new Date(s.generatedAt).toLocaleTimeString("en-AU", tz);
   }
 
@@ -120,6 +120,7 @@
     }
     document.querySelector(".hvc-game .hvc-icon").classList.toggle("live", Boolean(s?.me));
     renderDino(s?.me || null);
+    if (s && !s.error && s.enabled !== false) watchForDeath(Boolean(s.me));
     // Minimap: zoom in around your dinosaur, like a game minimap.
     const pos = s?.me?.position;
     if (pos && Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
@@ -596,8 +597,9 @@
       const incoming = Array.isArray(s.incoming) ? s.incoming : [];
       const outgoing = Array.isArray(s.outgoing) ? s.outgoing : [];
       const remove = (f) => ["Remove", () => window.HDS.api(`/api/friends/${encodeURIComponent(f.steamId)}`, { method: "DELETE" }), "quiet", "Click again to remove"];
-      fill("hvc-friends-online", friends.filter((f) => f.online).map((f) => person(f, "Online")), friends.length ? "No friends online right now." : "Add friends to see them here.");
-      fill("hvc-friends-all", friends.map((f) => person(f, lastSeen(f), [remove(f)])), "No friends yet. Find someone under Add a friend.");
+      const message = (f) => ["Message", () => { openChat(f.steamId, f.username); }];
+      fill("hvc-friends-online", friends.filter((f) => f.online).map((f) => person(f, "Online", dmOn ? [message(f)] : [])), friends.length ? "No friends online right now." : "Add friends to see them here.");
+      fill("hvc-friends-all", friends.map((f) => person(f, lastSeen(f), dmOn ? [message(f), remove(f)] : [remove(f)])), "No friends yet. Find someone under Add a friend.");
       fill("hvc-friends-incoming", incoming.map((r) => person(r.user || {}, "", [
         ["Accept", () => post(`/api/friends/requests/${encodeURIComponent(r.requestId)}/accept`)],
         ["Decline", () => post(`/api/friends/requests/${encodeURIComponent(r.requestId)}/decline`), "quiet"],
@@ -607,19 +609,167 @@
       ])), "You haven't asked anyone.");
       $("hvc-req-count").hidden = !incoming.length;
       $("hvc-req-count").textContent = String(incoming.length);
-      $("hvc-friend-badge").hidden = !incoming.length;
-      $("hvc-friend-badge").textContent = String(incoming.length);
+      requestCount = incoming.length;
+      renderBadges();
     } catch {
       fill("hvc-friends-online", [], "Friends couldn't be loaded right now.");
     }
   }
-  for (const tab of document.querySelectorAll("[data-ftab]")) {
-    tab.addEventListener("click", () => {
-      for (const t of document.querySelectorAll("[data-ftab]")) t.classList.toggle("active", t === tab);
-      for (const p of document.querySelectorAll("[data-fpanel]")) p.hidden = p.dataset.fpanel !== tab.dataset.ftab;
-      friendAlert("");
-    });
+  function showFtab(name) {
+    for (const t of document.querySelectorAll("[data-ftab]")) t.classList.toggle("active", t.dataset.ftab === name);
+    for (const p of document.querySelectorAll("[data-fpanel]")) p.hidden = p.dataset.fpanel !== name;
+    friendAlert("");
+    if (name === "messages") loadConvos();
   }
+  for (const tab of document.querySelectorAll("[data-ftab]")) tab.addEventListener("click", () => showFtab(tab.dataset.ftab));
+
+  // ---- Messages between friends (1.5.0) ----------------------------------------
+  let requestCount = 0, unreadCount = 0, dmOn = false, chatWith = null, chatName = "", chatLastId = 0, chatBusy = false;
+  function renderBadges() {
+    const badge = $("hvc-friend-badge"), total = requestCount + unreadCount;
+    badge.hidden = !total; badge.textContent = String(total || "");
+    $("hvc-msg-count").hidden = !unreadCount; $("hvc-msg-count").textContent = String(unreadCount || "");
+  }
+  const timeShort = (iso) => {
+    const d = new Date(iso), today = new Date().toDateString() === d.toDateString();
+    return d.toLocaleString("en-AU", today ? { hour: "numeric", minute: "2-digit" } : { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  };
+  async function dmStatus() {
+    try { dmOn = (await api("/api/direct-messages/status")).enabled === true; } catch { dmOn = false; }
+    document.querySelector('[data-ftab="messages"]').hidden = !dmOn;
+  }
+  async function loadConvos() {
+    if (!dmOn || !me?.user?.steam_id) {
+      fill("hvc-convos", [], me?.user?.steam_id ? "Messages aren't switched on yet." : "Sign in with Steam to message friends.");
+      return;
+    }
+    try {
+      const r = await api("/api/direct-messages");
+      unreadCount = Number(r.unread || 0); renderBadges();
+      fill("hvc-convos", (r.conversations || []).map((c) => {
+        const li = person(c.friend, `${c.last.fromMe ? "You: " : ""}${c.last.body.slice(0, 40)}`);
+        li.classList.add("hvc-convo");
+        li.classList.toggle("active", c.friend.steamId === chatWith);
+        if (c.unread) li.append(el("em", "hvc-unread", String(c.unread)));
+        li.tabIndex = 0;
+        li.addEventListener("click", () => openChat(c.friend.steamId, c.friend.username));
+        li.addEventListener("keydown", (e) => { if (e.key === "Enter") openChat(c.friend.steamId, c.friend.username); });
+        return li;
+      }), "No messages yet. Press Message next to a friend to start.");
+    } catch { fill("hvc-convos", [], "Messages couldn't be loaded right now."); }
+  }
+  function openChat(steamId, name) {
+    if (location.hash !== "#friends") location.hash = "friends";
+    showFtab("messages");
+    chatWith = steamId; chatName = name || "Friend"; chatLastId = -1;
+    $("hvc-chat-name").textContent = chatName;
+    $("hvc-chat-log").replaceChildren(el("p", "hvc-empty", "Loading…"));
+    $("hvc-chat-form").hidden = false;
+    loadChat().then(() => { loadConvos(); $("hvc-chat-input").focus(); });
+  }
+  async function loadChat() {
+    if (!chatWith || chatBusy) return;
+    chatBusy = true;
+    try {
+      const r = await api(`/api/direct-messages/${encodeURIComponent(chatWith)}`);
+      if (r.friend?.steamId !== chatWith) return;
+      $("hvc-chat-status").textContent = r.friend.online ? "Online" : "";
+      $("hvc-chat-form").hidden = !r.canReply;
+      const last = r.messages.length ? r.messages[r.messages.length - 1].id : 0;
+      if (last === chatLastId) return;
+      chatLastId = last;
+      const log = $("hvc-chat-log");
+      log.replaceChildren(...(r.messages.length ? r.messages.map((m) => {
+        const b = el("div", "hvc-bubble" + (m.fromMe ? " mine" : ""));
+        b.append(el("p", "", m.body), el("small", "", timeShort(m.at)));
+        return b;
+      }) : [el("p", "hvc-empty", `Say hello to ${chatName}.`)]));
+      if (!r.canReply) log.append(el("p", "hvc-empty", "You can't reply: you're no longer friends."));
+      log.scrollTop = log.scrollHeight;
+    } catch (e) {
+      $("hvc-chat-log").replaceChildren(el("p", "hvc-empty", e.message || "This conversation couldn't be loaded."));
+    } finally { chatBusy = false; }
+  }
+  $("hvc-chat-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = $("hvc-chat-input"), body = input.value.trim();
+    if (!body || !chatWith) return;
+    const btn = e.target.querySelector("button"); btn.disabled = true;
+    try {
+      await window.HDS.api(`/api/direct-messages/${encodeURIComponent(chatWith)}`, { method: "POST", body: JSON.stringify({ body }) });
+      input.value = "";
+      await loadChat(); loadConvos();
+    } catch (err) { friendAlert(err.message || "That message didn't send.", "error"); }
+    finally { btn.disabled = false; input.focus(); }
+  });
+  $("hvc-chat-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("hvc-chat-form").requestSubmit(); }
+  });
+  // While the conversation is on screen, check for replies every 5 s.
+  setInterval(() => {
+    if (document.hidden || $("section-friends").hidden || document.querySelector('[data-fpanel="messages"]').hidden) return;
+    loadChat(); if (Date.now() % 15000 < 5000) loadConvos();
+  }, 5000);
+  if (app?.onOpenSection) app.onOpenSection((name) => {
+    if (!SECTIONS.includes(name)) return;
+    location.hash = name;
+    if (name === "friends" && dmOn) showFtab("messages");
+  });
+
+  // ---- Death recaps (My Dinosaur, and a card on the dashboard after a death) ----
+  const recapKey = (r) => String(r.occurredAt || "");
+  async function fetchRecaps() {
+    if (!me?.user?.steam_id || !Number.isSafeInteger(me.user.id)) return null;
+    const cap = await api("/api/death-recaps/capabilities").catch(() => null);
+    if (!cap?.enabled) return null;
+    const binding = `${me.user.id}:${me.user.steam_id}`;
+    const r = await window.HDS.api("/api/death-recaps", { cache: "no-store", headers: { "X-Death-Recap-Actor": binding } });
+    return Array.isArray(r.recaps) ? r.recaps : [];
+  }
+  function recapLine(r) {
+    const by = r.attackerName ? `${r.attackerName}${r.attackerSpecies ? " (" + r.attackerSpecies + ")" : ""}` : r.attackerSpecies || "";
+    return {
+      title: by ? `Killed by ${by}` : `Your ${r.victimSpecies || "dinosaur"} died`,
+      detail: [r.victimSpecies, r.growth != null ? `${growthPct(r.growth)}% grown` : "", r.location, r.survivalSeconds != null ? `lived ${lived(r.survivalSeconds)}` : "", when(r.occurredAt)].filter(Boolean).join(" · "),
+    };
+  }
+  function lived(sec) {
+    const m = Math.round(Number(sec) / 60);
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+  }
+  async function loadRecaps() {
+    const box = $("hvc-recaps");
+    let recaps;
+    try { recaps = await fetchRecaps(); } catch { box.replaceChildren(el("p", "hvc-empty", "Death recaps couldn't be loaded right now.")); return; }
+    $("hvc-recaps-card").hidden = recaps === null;
+    if (!recaps) return;
+    box.replaceChildren(...(recaps.length ? recaps.slice(0, 5).map((r) => {
+      const t = recapLine(r), item = el("article", "hvc-item");
+      const head = el("header"); head.append(el("h3", "", t.title));
+      item.append(head, el("p", "", t.detail));
+      return item;
+    }) : [el("p", "hvc-empty", "No deaths recorded recently. Stay alive out there.")]));
+  }
+  // When your dinosaur leaves the server snapshot, check for a fresh recap.
+  let wasInGame = false, recapTimer = null;
+  function watchForDeath(inGame) {
+    if (wasInGame && !inGame && !recapTimer) recapTimer = setTimeout(showLatestDeath, 20000);
+    wasInGame = inGame;
+  }
+  async function showLatestDeath() {
+    recapTimer = null;
+    let recaps; try { recaps = await fetchRecaps(); } catch { return; }
+    const r = recaps && recaps[0];
+    if (!r || Date.now() - Date.parse(r.occurredAt) > 15 * 60000) return;
+    if (localStorage.getItem("hv-death-seen") === recapKey(r)) return;
+    const t = recapLine(r);
+    $("hvc-death-title").textContent = t.title; $("hvc-death-detail").textContent = t.detail;
+    $("hvc-death").hidden = false; $("hvc-death").dataset.key = recapKey(r);
+  }
+  $("hvc-death-close").addEventListener("click", () => {
+    try { localStorage.setItem("hv-death-seen", $("hvc-death").dataset.key || ""); } catch {}
+    $("hvc-death").hidden = true;
+  });
   $("hvc-friend-search").addEventListener("submit", async (e) => {
     e.preventDefault();
     const q = $("hvc-friend-q").value.trim();
@@ -787,6 +937,7 @@
     renderVoice();
     renderOverlay();
     await loadProfile();
+    await dmStatus();
     await Promise.allSettled([loadSummary(), loadGame(), loadQuests(), loadFriends(), loadCoins()]);
     if (!$("section-dinos").hidden) loadDinos();
     setInterval(gameTick, 2000);

@@ -8,20 +8,29 @@ function createCompanionRouter({
   getEvents = async () => (await require("../services/automationWebsiteClient").getDiscordScheduledEvents()).events,
   getFriends = (steamId) => require("../db").getFriendState(steamId),
   getLoot = () => { const loot = require("../services/lootDrops"); return loot.config().enabled ? { enabled: true, ...loot.list() } : { enabled: false }; },
+  getMessages = (steamId) => (process.env.DIRECT_MESSAGES_ENABLED === "1" ? require("../services/directMessages").unreadSummary(steamId) : null),
   now = Date.now,
 } = {}) {
   const router = express.Router();
+  // Apps poll every 20 s for message alerts; the event list only needs a minute.
+  let eventsCache = { at: 0, value: [] };
+  async function cachedEvents() {
+    if (now() - eventsCache.at < 60000) return eventsCache.value;
+    const value = await getEvents();
+    eventsCache = { at: now(), value };
+    return value;
+  }
   router.get("/summary", async (req, res) => {
     if (!enabled()) return res.status(404).json({ error: "Not found" });
     res.set("Cache-Control", "private, no-store");
-    let status = null, events = [], friends = null, loot = null;
+    let status = null, events = [], friends = null, loot = null, messages = null;
     try { status = getStatus(); } catch {}
-    try { events = await getEvents(); } catch {}
+    try { events = await cachedEvents(); } catch {}
     try { loot = getLoot(); } catch {}
     const steamId = String(req.user?.steam_id || "");
     const signedIn = /^\d{17}$/.test(steamId);
-    if (signedIn) { try { friends = getFriends(steamId); } catch {} }
-    return res.json(buildSummary({ status, events, friends, loot, signedIn, now: now() }));
+    if (signedIn) { try { friends = getFriends(steamId); } catch {} try { messages = getMessages(steamId); } catch {} }
+    return res.json(buildSummary({ status, events, friends, loot, messages, signedIn, now: now() }));
   });
   return router;
 }

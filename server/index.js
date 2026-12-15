@@ -384,6 +384,7 @@ function createApp() {
   app.use("/api/event-teams", require("./routes/eventTeams").createRouter());
   app.use("/api/event-results", require("./routes/eventResults").createRouter());
   app.use("/api/friends", friendsRouter);
+  app.use("/api/direct-messages", require("./routes/directMessages"));
   app.use("/api/companion", require("./routes/companion").createCompanionRouter());
   app.use("/api/roadmap", roadmapCommunityRouter);
   app.use("/api/community-guides", communityGuidesRouter);

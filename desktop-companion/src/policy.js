@@ -27,6 +27,15 @@ function allowedInWindow(url, role, site = SITE) {
   return (WINDOW_PAGES[role] || []).some((p) => u.pathname === p || u.pathname === p + "/" || u.pathname === p + ".html");
 }
 
+// Pages a window may show inside a frame: the companion's Live map tab.
+const FRAME_PAGES = { main: ["/livemap"] };
+function allowedInFrame(url, role, site = SITE) {
+  if (/^about:(blank|srcdoc)$/.test(String(url))) return true;
+  const u = parse(url), s = parse(site);
+  if (!u || !s || u.origin !== s.origin) return false;
+  return (FRAME_PAGES[role] || []).some((p) => u.pathname === p || u.pathname === p + ".html");
+}
+
 // Only the site's own voice page may use the microphone. Nothing else gets any permission.
 function allowPermission(permission, requestingUrl, site = SITE) {
   const u = parse(requestingUrl), s = parse(site);
@@ -67,6 +76,15 @@ function alerts(prev, next, now = Date.now(), notified = new Set()) {
       out.push({ kind: "loot", title: "Loot drop on the map", body: `${d.coins ? d.coins.toLocaleString("en-AU") + " Valley Coin" : "Valley Coin"}${d.region ? " near " + d.region : ""}. First to reach it wins.` });
     }
   }
+  // New friend messages (1.5.0). The first reading never alerts, so old unread
+  // messages don't pop up when the app starts.
+  if (prev && next.messages && Array.isArray(next.messages.latest)) {
+    const before = new Set(((prev.messages && prev.messages.latest) || []).map((m) => m.id));
+    const fresh = next.messages.latest.filter((m) => !before.has(m.id) && !notified.has("msg:" + m.id));
+    for (const m of fresh) notified.add("msg:" + m.id);
+    if (fresh.length === 1) out.push({ kind: "messages", title: `Message from ${fresh[0].from}`, body: fresh[0].preview, section: "friends" });
+    else if (fresh.length > 1) out.push({ kind: "messages", title: `${fresh.length} new messages`, body: [...new Set(fresh.map((m) => m.from))].join(", "), section: "friends" });
+  }
   return out;
 }
 
@@ -87,7 +105,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   // What happens when The Isle starts and stops on this computer.
   game: Object.freeze({ autoVoice: true, autoOverlay: false }),
   // Which desktop alerts to show (app.alerts switches them all off).
-  alerts: Object.freeze({ server: true, events: true, friends: true, loot: true, updates: true }),
+  alerts: Object.freeze({ server: true, events: true, friends: true, messages: true, loot: true, updates: true }),
 });
 const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
 const MODIFIERS = new Set(["CommandOrControl", "Control", "Ctrl", "Alt", "Shift", "Super"]);
@@ -192,4 +210,4 @@ function redact(text) {
     .replace(/("?(?:micId|speakerId)"?\s*[:=]\s*")[^"]*"/g, '$1[device]"');
 }
 
-module.exports = { HOLD_KEYS, validHoldKey, mouseHoldKey, alertAllowed, STEAM_APP_ID, GAME_LAUNCH_URL, gameRunning, redact, SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };
+module.exports = { HOLD_KEYS, validHoldKey, mouseHoldKey, alertAllowed, STEAM_APP_ID, GAME_LAUNCH_URL, gameRunning, redact, SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowedInFrame, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };
