@@ -306,6 +306,11 @@ function createApp() {
   app.get(['/admin-valley-arcade', '/admin-valley-arcade/', '/admin-valley-arcade.html'], (_req, res) => {
     res.redirect(301, '/admin/arcade');
   });
+  // The Groups page's "Open Territory Wars" link and older posts use the short
+  // address; the player page lives under /groups/territory-wars/.
+  app.get(['/territory-wars', '/territory-wars/'], (_req, res) => {
+    res.redirect(302, '/groups/territory-wars/');
+  });
   app.get(['/arcade', '/arcade/'], (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'arcade.html')));
   app.get(['/arcade-skins', '/arcade-skins/'], (_req, res) => {
     res.sendFile(path.join(__dirname, '..', 'public', 'arcade-skins.html'));
