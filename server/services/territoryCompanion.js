@@ -16,7 +16,7 @@ const redesign = require("./territoryRedesign");
 const zones = require("./territoryZones");
 const warWindow = require("./territoryWindow");
 const { classifyWorldPosition } = require("./territoryGeometry");
-const { controlRatePerMinute, normalizeControlScore } = require("./territoryControl");
+const { controlRatePerMinute, normalizeControlScore, withCaptureFloor } = require("./territoryControl");
 const { project, BOUNDS } = require("../evrimaMap");
 
 const PRESENCE_CACHE_MS = 3000;
@@ -161,8 +161,9 @@ function companionState(user, nowMs = Date.now()) {
           let momentum = 0;
           try { momentum = I.momentumRate(zone.key, attackRow.id, nowMs); } catch { momentum = 0; }
           const rate = controlRatePerMinute({ attackers: seen.attackers, defenders: seen.defenders, momentumRate: momentum });
-          ratePerMinute = Math.round(rate.rate * 10) / 10;
-          direction = rate.rate > 0 ? "attackers" : rate.rate < 0 ? "defenders" : "steady";
+          const effective = withCaptureFloor(rate.rate);
+          ratePerMinute = Math.round(effective * 10) / 10;
+          direction = effective > 0 ? "attackers" : effective < 0 ? "defenders" : "steady";
         }
       }
     }
