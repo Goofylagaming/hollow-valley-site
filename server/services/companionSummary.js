@@ -50,7 +50,16 @@ function messagesPart(m) {
   };
 }
 
-function buildSummary({ status, events, friends, loot, messages, signedIn, now = Date.now() }) {
+// Discord presence (app 1.6.0): the public Discord application id, and your own
+// species and growth while the server sees you in game (never a position).
+function playingPart(status, steamId) {
+  const c = (Array.isArray(status?.characters) ? status.characters : []).find((x) => String(x?.steamId) === String(steamId));
+  if (!c) return null;
+  const g = Number(c.growth);
+  return { species: c.species ? String(c.species).slice(0, 40) : null, growthPct: Number.isFinite(g) ? Math.round(g <= 1.5 ? g * 100 : g) : null };
+}
+
+function buildSummary({ status, events, friends, loot, messages, signedIn, steamId = null, playingStatus = null, discordClientId = null, now = Date.now() }) {
   return {
     version: 1,
     generatedAt: new Date(now).toISOString(),
@@ -60,6 +69,8 @@ function buildSummary({ status, events, friends, loot, messages, signedIn, now =
     friends: signedIn ? friendsPart(friends) : null,
     lootDrops: lootPart(loot),
     messages: signedIn ? messagesPart(messages) : null,
+    playing: signedIn && steamId ? playingPart(playingStatus || status, steamId) : null,
+    discord: /^\d{17,20}$/.test(String(discordClientId || "")) ? { clientId: String(discordClientId) } : null,
   };
 }
 
