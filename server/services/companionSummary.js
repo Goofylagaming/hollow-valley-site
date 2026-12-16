@@ -41,7 +41,40 @@ function lootPart(loot) {
   return loot.active.slice(0, 10).map((d) => ({ id: String(d.id), region: d.region ? String(d.region).slice(0, 60) : null, coins: Number.isSafeInteger(d.coins) ? d.coins : null }));
 }
 
-function buildSummary({ status, events, friends, loot, signedIn, now = Date.now() }) {
+// Unread friend messages (1.5.0): count plus up to five short previews for alerts.
+function messagesPart(m) {
+  if (!m || !Number.isSafeInteger(m.unread)) return null;
+  return {
+    unread: m.unread,
+    latest: (Array.isArray(m.latest) ? m.latest : []).slice(0, 5).map((x) => ({ id: Number(x.id), from: String(x.from || "A friend").slice(0, 64), preview: String(x.preview || "").slice(0, 120) })),
+  };
+}
+
+// Discord presence (app 1.6.0): the public Discord application id, and your own
+// species and growth while the server sees you in game (never a position).
+function playingPart(status, steamId) {
+  const c = (Array.isArray(status?.characters) ? status.characters : []).find((x) => String(x?.steamId) === String(steamId));
+  if (!c) return null;
+  const g = Number(c.growth);
+  return { species: c.species ? String(c.species).slice(0, 40) : null, growthPct: Number.isFinite(g) ? Math.round(g <= 1.5 ? g * 100 : g) : null };
+}
+
+// Territory Wars (app 1.7.0): zone holders and attacks, for desktop alerts.
+function territoryPart(t) {
+  if (!t || !Array.isArray(t.zones)) return null;
+  const label = (v) => (v ? String(v).slice(0, 80) : null);
+  return {
+    windowOpen: t.windowOpen === true,
+    nextStart: t.nextStart || null,
+    inGroup: Boolean(t.group),
+    zones: t.zones.slice(0, 12).map((z) => ({
+      key: String(z.key), name: label(z.name), holder: label(z.holder), mine: z.mine === true,
+      attack: z.attack ? { id: Number(z.attack.id), status: String(z.attack.status), attacker: label(z.attack.attacker), side: z.attack.side || null } : null,
+    })),
+  };
+}
+
+function buildSummary({ status, events, friends, loot, messages, signedIn, steamId = null, playingStatus = null, discordClientId = null, territory = null, now = Date.now() }) {
   return {
     version: 1,
     generatedAt: new Date(now).toISOString(),
@@ -50,6 +83,10 @@ function buildSummary({ status, events, friends, loot, signedIn, now = Date.now(
     events: eventsPart(events, now),
     friends: signedIn ? friendsPart(friends) : null,
     lootDrops: lootPart(loot),
+    messages: signedIn ? messagesPart(messages) : null,
+    playing: signedIn && steamId ? playingPart(playingStatus || status, steamId) : null,
+    territory: signedIn ? territoryPart(territory) : null,
+    discord: /^\d{17,20}$/.test(String(discordClientId || "")) ? { clientId: String(discordClientId) } : null,
   };
 }
 

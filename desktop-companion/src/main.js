@@ -7,13 +7,14 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const policy = require("./policy");
+const { createPresence, activityFor } = require("./discordPresence");
 // Auto-update from the companion-latest GitHub release (see package.json "publish").
 let autoUpdater = null;
 try { ({ autoUpdater } = require("electron-updater")); } catch { /* dev runs without it */ }
 
 const SITE = process.env.HV_COMPANION_SITE || policy.SITE;
 const PARTITION = "persist:hollow-valley-companion";
-const POLL_MS = 60_000;
+const POLL_MS = 20_000; // summary: server, events, friends, unread messages
 const ICON = path.join(__dirname, "..", "build", "icon.png");
 const PRELOAD = path.join(__dirname, "preload.js");
 const OFFLINE_FILE = path.join(__dirname, "offline.html");
@@ -83,6 +84,7 @@ function applySettings() {
   if (settings.overlay.enabled || (game.running && game.overlayByGame)) showOverlay(); else closeOverlay();
   if (overlayWin) placeOverlay();
   send(win, "hv:settings", { settings, hotkeyErrors });
+  updatePresence();
 }
 
 // ---- Hold-to-talk -------------------------------------------------------------
@@ -156,6 +158,13 @@ function guard(contents, role) {
     openOutside(url);
   };
   contents.on("will-navigate", check);
+  // Frames inside a page (the Live map tab) may show only the pages allowed in frames.
+  contents.on("will-frame-navigate", (event) => {
+    if (event.isMainFrame) return;
+    if (policy.allowedInFrame(event.url, role, SITE)) return;
+    event.preventDefault();
+    openOutside(event.url);
+  });
   contents.on("will-redirect", (event, url) => {
     // A sign-in that finishes somewhere else lands back on this window's page.
     if (policy.allowedInWindow(url, role, SITE)) return;
@@ -326,6 +335,7 @@ ipcMain.on("hv:voice:report-state", (event, state) => {
   // In hold-to-talk mode too: the mic stays muted until the key is held.
   if ((settings.voice.mode === "toggle" || settings.voice.mode === "hold") && state.state === "on" && state.firstOpen === true && !holding) sendVoice("mute");
   send(win, "hv:voice:state", voiceState);
+  send(overlayWin, "hv:voice:state", voiceState);
   updateTray();
 });
 ipcMain.on("hv:voice:report-devices", (event, list) => {
@@ -356,6 +366,7 @@ function showOverlay() {
   overlayWin.on("closed", () => { overlayWin = null; send(win, "hv:overlay:state", { open: false }); updateTray(); });
   placeOverlay();
   overlayWin.loadURL(SITE + "/overlay?clear=1&app=1");
+  overlayWin.webContents.on("did-finish-load", () => send(overlayWin, "hv:voice:state", voiceState));
   send(win, "hv:overlay:state", { open: true });
   updateTray();
 }
@@ -416,7 +427,7 @@ ipcMain.handle("hv:update:install", (event) => {
 // ---- The Isle: Play button and game detection ----------------------------------
 // Every 10 s the app looks for TheIsle*.exe. When the game starts it connects voice
 // (and shows the overlay if chosen); when the game closes it undoes only what it did.
-const game = { running: false, voiceByGame: false, overlayByGame: false, checkedAt: null };
+const game = { running: false, voiceByGame: false, overlayByGame: false, checkedAt: null, startedAt: null };
 function gameView() { return { running: game.running, supported: process.platform === "win32", checkedAt: game.checkedAt }; }
 function checkGame() {
   if (process.platform !== "win32") return;
@@ -426,7 +437,9 @@ function checkGame() {
     const running = policy.gameRunning(stdout);
     if (running === game.running) return;
     game.running = running;
+    game.startedAt = running ? Date.now() : null;
     log(running ? "The Isle started" : "The Isle closed");
+    updatePresence();
     if (running) {
       if (settings.game.autoVoice && !voiceWin) { game.voiceByGame = true; openVoice(); }
       if (settings.game.autoOverlay && !overlayWin) { game.overlayByGame = true; showOverlay(); }
@@ -472,11 +485,26 @@ ipcMain.handle("hv:diagnostics:open", (event) => {
   return true;
 });
 
+// ---- Discord presence: "Playing on Hollow Valley Isle" while The Isle runs ----
+// The Discord app id comes from the site's summary; the species only when the
+// server sees you in game. Switch: Settings > Show Hollow Valley on Discord.
+const presence = createPresence({ log });
+function updatePresence() {
+  const id = last?.discord?.clientId;
+  if (!settings.app.discordPresence || !game.running || !id) { presence.clear(); return; }
+  const p = last.playing || {};
+  presence.set(id, activityFor({ species: p.species || null, growthPct: Number.isFinite(p.growthPct) ? p.growthPct : null, startedAt: game.startedAt, site: SITE }));
+}
+
 // ---- Alerts and tray --------------------------------------------------------
 function notify(alert) {
   if (!policy.alertAllowed(settings, alert.kind) || !Notification.isSupported()) return;
   const n = new Notification({ title: alert.title, body: alert.body });
-  n.on("click", () => { if (alert.url) shell.openExternal(alert.url); else showWindow(); });
+  n.on("click", () => {
+    if (alert.url) return shell.openExternal(alert.url);
+    showWindow();
+    if (alert.section) send(win, "hv:open-section", alert.section);
+  });
   n.show();
 }
 
@@ -487,6 +515,7 @@ async function refresh() {
     for (const alert of policy.alerts(last, next, Date.now(), notified)) notify(alert);
     if (next) last = next;
   } catch { /* keep the last reading; try again next poll */ }
+  updatePresence();
   updateTray();
 }
 
@@ -547,5 +576,6 @@ app.on("before-quit", () => { quitting = true; });
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
   if (uioRunning) { try { uio.uIOhook.stop(); } catch { /* quitting anyway */ } }
+  presence.close();
 });
 app.on("window-all-closed", (event) => { if (!quitting) event.preventDefault(); });

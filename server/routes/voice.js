@@ -6,6 +6,7 @@ const { assessVoice, explainVoice, maxSnapshotAgeMs, unitsPerMeter, voiceEnabled
 const { mintLiveKitToken, probeLiveKit } = require('../services/voiceToken');
 const crypto = require('node:crypto');
 const defaultFeed = require('../services/voicePositionFeed');
+const { applyPack } = require('../services/voicePackGains');
 
 const STEAM_ID = /^\d{17}$/;
 
@@ -34,9 +35,24 @@ function feedTokenMatches(header, expected) {
   return crypto.timingSafeEqual(left, right);
 }
 
-function createVoiceRouter({ getState, mintToken, env, now, probe, feed } = {}) {
+// Pack voice is looked up lazily so the router can be built without the database.
+const defaultPack = {
+  // Pack mates plus, during a Territory War, the rest of your zone lineup (war voice).
+  mates: (steamId) => {
+    const mates = require('../services/voicePack').mates(steamId);
+    if (process.env.TERRITORY_WARS_ADMIN_TEST_ENABLED === '1' && process.env.TERRITORY_WARS_REDESIGN_ENABLED === '1') {
+      try { for (const id of require('../services/territoryCompanion').warVoiceMates(steamId)) mates.add(id); } catch { /* war voice is optional */ }
+    }
+    return mates;
+  },
+  state: (steamId) => require('../services/voicePack').state(steamId),
+  set: (steamId, on) => require('../services/voicePack').setOn(steamId, on),
+};
+
+function createVoiceRouter({ getState, mintToken, env, now, probe, feed, pack } = {}) {
   const router = express.Router();
   const positionFeed = feed || defaultFeed;
+  const packStore = pack || defaultPack;
   const slowState = getState || (() => require('../services/serverStatus').getState());
   // Prefer the 1-second VPS feed while it is fresh; otherwise use the slower
   // automation snapshot exactly as before.
@@ -187,14 +203,34 @@ function createVoiceRouter({ getState, mintToken, env, now, probe, feed } = {}) 
     res.set('Cache-Control', 'no-store');
     const allowed = guard(req, res);
     if (!allowed) return undefined;
+    let packMates = new Set();
+    try { packMates = packStore.mates(allowed.steamId); } catch { /* pack voice is optional */ }
     return res.json({
       positionsSlow: allowed.assessment.positionsSlow === true,
-      gains: allowed.assessment.gains.map((entry) => ({
+      gains: applyPack(allowed.assessment.gains, packMates).map((entry) => ({
         identity: entry.identity,
         gain: entry.gain,
         audible: entry.audible,
       })),
     });
+  });
+
+  // Pack voice switch (needs only a Steam sign-in, not being in game).
+  router.get('/pack', (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (!voiceEnabled(environment())) return fail(res, 404, 'VOICE_DISABLED', 'Voice is not enabled.');
+    const steamId = String(req.user?.steam_id || '');
+    if (!STEAM_ID.test(steamId)) return fail(res, 401, 'NOT_LOGGED_IN', 'Sign in with Steam first.');
+    return res.json(packStore.state(steamId));
+  });
+  router.post('/pack', (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (!voiceEnabled(environment())) return fail(res, 404, 'VOICE_DISABLED', 'Voice is not enabled.');
+    const steamId = String(req.user?.steam_id || '');
+    if (!STEAM_ID.test(steamId)) return fail(res, 401, 'NOT_LOGGED_IN', 'Sign in with Steam first.');
+    if (typeof req.body?.enabled !== 'boolean') return fail(res, 400, 'BAD_REQUEST', 'Choose on or off.');
+    packStore.set(steamId, req.body.enabled);
+    return res.json(packStore.state(steamId));
   });
 
   return router;

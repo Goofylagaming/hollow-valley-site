@@ -136,3 +136,49 @@ test("hold-to-talk takes side mouse buttons and keys, never left or right click"
   assert.equal(p.mouseHoldKey(1), null);
   assert.equal(p.mouseHoldKey(2), null);
 });
+
+test("new friend messages alert once, never on the first reading", () => {
+  const notified = new Set();
+  const a = { messages: { unread: 1, latest: [{ id: 1, from: "Bravo", preview: "hi" }] } };
+  assert.deepEqual(p.alerts(null, a, Date.now(), notified), []);
+  const b = { messages: { unread: 2, latest: [{ id: 2, from: "Bravo", preview: "you there?" }, { id: 1, from: "Bravo", preview: "hi" }] } };
+  const out = p.alerts(a, b, Date.now(), notified);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].kind, "messages");
+  assert.equal(out[0].title, "Message from Bravo");
+  assert.equal(out[0].section, "friends");
+  assert.deepEqual(p.alerts(b, b, Date.now(), notified), []);
+  const settings = p.sanitizeSettings({ alerts: { messages: false } });
+  assert.equal(p.alertAllowed(settings, "messages"), false);
+  assert.equal(p.alertAllowed(p.sanitizeSettings({}), "messages"), true);
+});
+
+test("only the live map may load inside a frame of the main window", () => {
+  const site = "https://hollowvalleyisle.com";
+  assert.equal(p.allowedInFrame(site + "/livemap?embed=1", "main", site), true);
+  assert.equal(p.allowedInFrame(site + "/marketplace", "main", site), false);
+  assert.equal(p.allowedInFrame("https://evil.example/livemap", "main", site), false);
+  assert.equal(p.allowedInFrame(site + "/livemap", "overlay", site), false);
+  assert.equal(p.allowedInFrame("about:blank", "main", site), true);
+});
+
+test("Territory Wars alerts: attacks on your zone, the fight starting, captures and defences", () => {
+  const zone = (extra) => ({ key: "forks-plains", name: "Forks Plains", holder: "[ALP] Alpha", mine: true, attack: null, ...extra });
+  const sum = (z, windowOpen = true) => ({ territory: { windowOpen, inGroup: true, zones: [z] } });
+  const notified = new Set();
+  assert.deepEqual(p.alerts(null, sum(zone()), Date.now(), notified), [], "first reading never alerts");
+  const declared = sum(zone({ attack: { id: 7, status: "warning", attacker: "[BRV] Bravo", side: "defender" } }));
+  const a1 = p.alerts(sum(zone()), declared, Date.now(), notified);
+  assert.deepEqual(a1.map((x) => x.title), ["Forks Plains is under attack"]);
+  assert.equal(a1[0].kind, "territory");
+  assert.equal(a1[0].section, "territory");
+  assert.deepEqual(p.alerts(declared, declared, Date.now(), notified), [], "nothing repeats");
+  const live = sum(zone({ attack: { id: 7, status: "active", attacker: "[BRV] Bravo", side: "defender" } }));
+  assert.deepEqual(p.alerts(declared, live, Date.now(), notified).map((x) => x.title), ["Forks Plains: the fight has started"]);
+  assert.deepEqual(p.alerts(live, sum(zone()), Date.now(), notified).map((x) => x.title), ["Forks Plains defended"]);
+  const lost = sum(zone({ holder: "[BRV] Bravo", mine: false }));
+  assert.deepEqual(p.alerts(live, lost, Date.now(), notified).map((x) => x.title), ["Forks Plains was captured"]);
+  assert.deepEqual(p.alerts(sum(zone(), false), sum(zone(), true), Date.now(), notified).map((x) => x.title), ["Territory Wars window open"]);
+  assert.equal(p.alertAllowed({ app: { alerts: true }, alerts: { territory: false } }, "territory"), false);
+  assert.equal(p.sanitizeSettings({}).alerts.territory, true);
+});

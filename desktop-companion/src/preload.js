@@ -53,6 +53,8 @@ if (onSite()) {
         onState: (fn) => listen("hv:overlay:state", fn),
       },
       signOut: () => ipcRenderer.invoke("hv:sign-out"),
+      // A desktop alert was clicked: show that part of the app (e.g. "friends").
+      onOpenSection: (fn) => listen("hv:open-section", fn),
       game: {
         get: () => ipcRenderer.invoke("hv:game:get"),
         launch: () => ipcRenderer.invoke("hv:game:launch"),
@@ -80,6 +82,11 @@ if (onSite()) {
       reportDevices: (list) => ipcRenderer.send("hv:voice:report-devices", list),
       onCommand: (fn) => listen("hv:voice:command", fn),
     });
+  }
+
+  if (ROLE === "overlay") {
+    // The overlay shows how many voice players are near you (a count, never names).
+    Object.assign(api, { voice: { onState: (fn) => listen("hv:voice:state", fn) } });
   }
 
   contextBridge.exposeInMainWorld("hvCompanion", Object.freeze(api));

@@ -1,0 +1,8 @@
+/* /livemap?embed=1: the map alone, for the companion app's Live Map tab. */
+html.hv-embed #nav-slot, html.hv-embed .page-header, html.hv-embed footer, html.hv-embed .my-stuff-rail,
+html.hv-embed aside.my-stuff, html.hv-embed .map-history-grid, html.hv-embed .map-history-note,
+html.hv-embed #prime-map-summary, html.hv-embed .live-tracker-section > .section-top { display: none !important; }
+html.hv-embed body { padding: 0 !important; }
+html.hv-embed body.has-my-stuff-rail .app-shell, html.hv-embed .app-shell { padding: 0 !important; margin: 0 !important; grid-template-columns: 1fr !important; }
+html.hv-embed main { padding: 12px !important; margin: 0 !important; max-width: none !important; }
+html.hv-embed .roster-section { margin: 0 !important; padding: 0 !important; }

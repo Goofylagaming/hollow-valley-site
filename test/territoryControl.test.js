@@ -93,3 +93,26 @@ test('control advancement uses capped presence and clamps the score to territory
   });
   assert.equal(defended.score, -100);
 });
+
+test("TERRITORY_WARS_MAX_CAPTURE_MINUTES caps an uncontested capture time", () => {
+  const control = require("../server/services/territoryControl");
+  assert.equal(control.captureFloorPerMinute({}), 0);
+  assert.equal(control.withCaptureFloor(4, { TERRITORY_WARS_MAX_CAPTURE_MINUTES: "20" }), 10);
+  assert.equal(control.withCaptureFloor(16, { TERRITORY_WARS_MAX_CAPTURE_MINUTES: "20" }), 16);
+  assert.equal(control.withCaptureFloor(-4, { TERRITORY_WARS_MAX_CAPTURE_MINUTES: "20" }), -4);
+  assert.equal(control.withCaptureFloor(0, { TERRITORY_WARS_MAX_CAPTURE_MINUTES: "20" }), 0);
+  const saved = process.env.TERRITORY_WARS_MAX_CAPTURE_MINUTES;
+  process.env.TERRITORY_WARS_MAX_CAPTURE_MINUTES = "20";
+  try {
+    let score = -100;
+    let minutes = 0;
+    while (score < 100 && minutes < 100) {
+      score = control.advanceControlScore({ score, attackers: 1, defenders: 0, elapsedSeconds: 60 }).score;
+      minutes += 1;
+    }
+    assert.equal(minutes, 20);
+  } finally {
+    if (saved === undefined) delete process.env.TERRITORY_WARS_MAX_CAPTURE_MINUTES;
+    else process.env.TERRITORY_WARS_MAX_CAPTURE_MINUTES = saved;
+  }
+});

@@ -27,6 +27,15 @@ function allowedInWindow(url, role, site = SITE) {
   return (WINDOW_PAGES[role] || []).some((p) => u.pathname === p || u.pathname === p + "/" || u.pathname === p + ".html");
 }
 
+// Pages a window may show inside a frame: the companion's Live map tab.
+const FRAME_PAGES = { main: ["/livemap"] };
+function allowedInFrame(url, role, site = SITE) {
+  if (/^about:(blank|srcdoc)$/.test(String(url))) return true;
+  const u = parse(url), s = parse(site);
+  if (!u || !s || u.origin !== s.origin) return false;
+  return (FRAME_PAGES[role] || []).some((p) => u.pathname === p || u.pathname === p + ".html");
+}
+
 // Only the site's own voice page may use the microphone. Nothing else gets any permission.
 function allowPermission(permission, requestingUrl, site = SITE) {
   const u = parse(requestingUrl), s = parse(site);
@@ -67,6 +76,40 @@ function alerts(prev, next, now = Date.now(), notified = new Set()) {
       out.push({ kind: "loot", title: "Loot drop on the map", body: `${d.coins ? d.coins.toLocaleString("en-AU") + " Valley Coin" : "Valley Coin"}${d.region ? " near " + d.region : ""}. First to reach it wins.` });
     }
   }
+  // New friend messages (1.5.0). The first reading never alerts, so old unread
+  // messages don't pop up when the app starts.
+  if (prev && next.messages && Array.isArray(next.messages.latest)) {
+    const before = new Set(((prev.messages && prev.messages.latest) || []).map((m) => m.id));
+    const fresh = next.messages.latest.filter((m) => !before.has(m.id) && !notified.has("msg:" + m.id));
+    for (const m of fresh) notified.add("msg:" + m.id);
+    if (fresh.length === 1) out.push({ kind: "messages", title: `Message from ${fresh[0].from}`, body: fresh[0].preview, section: "friends" });
+    else if (fresh.length > 1) out.push({ kind: "messages", title: `${fresh.length} new messages`, body: [...new Set(fresh.map((m) => m.from))].join(", "), section: "friends" });
+  }
+  // Territory Wars (1.7.0): your group's fights, captures and the war window.
+  if (prev?.territory && next.territory && Array.isArray(next.territory.zones)) {
+    const before = new Map((prev.territory.zones || []).map((z) => [z.key, z]));
+    for (const z of next.territory.zones) {
+      const o = before.get(z.key);
+      if (!o) continue;
+      if (z.attack && (!o.attack || o.attack.id !== z.attack.id) && !notified.has("tw:" + z.attack.id)) {
+        notified.add("tw:" + z.attack.id);
+        if (z.attack.side === "defender" || (z.mine && !z.attack.side)) out.push({ kind: "territory", title: `${z.name} is under attack`, body: `${z.attack.attacker || "A group"} declared on your zone. The fight starts in 5 minutes.`, section: "territory" });
+        else if (z.attack.side === "attacker") out.push({ kind: "territory", title: `Attack declared on ${z.name}`, body: "Get your lineup into the claim circle. The fight starts in 5 minutes.", section: "territory" });
+      }
+      if (z.attack && o.attack && o.attack.id === z.attack.id && o.attack.status === "warning" && z.attack.status === "active" && z.attack.side) {
+        out.push({ kind: "territory", title: `${z.name}: the fight has started`, body: "Stand in the claim circle to count.", section: "territory" });
+      }
+      if (z.holder && z.holder !== o.holder) {
+        if (z.mine) out.push({ kind: "territory", title: `Captured ${z.name}!`, body: "Your group holds it now.", section: "territory" });
+        else if (o.mine) out.push({ kind: "territory", title: `${z.name} was captured`, body: `${z.holder} took it from your group.`, section: "territory" });
+      } else if (!z.attack && o.attack && o.attack.side === "defender" && z.mine) {
+        out.push({ kind: "territory", title: `${z.name} defended`, body: "Your group kept the zone.", section: "territory" });
+      }
+    }
+    if (next.territory.inGroup && next.territory.windowOpen && !prev.territory.windowOpen) {
+      out.push({ kind: "territory", title: "Territory Wars window open", body: "Zones can be attacked and claimed now.", section: "territory" });
+    }
+  }
   return out;
 }
 
@@ -83,11 +126,11 @@ const DEFAULT_SETTINGS = Object.freeze({
   hotkeys: Object.freeze({ talk: "F8", voiceWindow: "CommandOrControl+Shift+V", overlay: "CommandOrControl+Shift+O" }),
   voice: Object.freeze({ mode: "open", autoConnect: false, micId: "", speakerId: "", volume: 1, holdKey: "Mouse4" }),
   overlay: Object.freeze({ enabled: false, clickThrough: true, opacity: 0.9, corner: "top-right", size: 300 }),
-  app: Object.freeze({ closeToTray: true, launchAtLogin: false, alerts: true, startInTray: false }),
+  app: Object.freeze({ closeToTray: true, launchAtLogin: false, alerts: true, startInTray: false, discordPresence: true }),
   // What happens when The Isle starts and stops on this computer.
   game: Object.freeze({ autoVoice: true, autoOverlay: false }),
   // Which desktop alerts to show (app.alerts switches them all off).
-  alerts: Object.freeze({ server: true, events: true, friends: true, loot: true, updates: true }),
+  alerts: Object.freeze({ server: true, events: true, friends: true, messages: true, loot: true, territory: true, updates: true }),
 });
 const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
 const MODIFIERS = new Set(["CommandOrControl", "Control", "Ctrl", "Alt", "Shift", "Super"]);
@@ -153,7 +196,7 @@ function sanitizeSettings(input) {
       corner: pick(ov.corner, (v) => CORNERS.includes(v), d.overlay.corner),
       size: Number.isFinite(ov.size) ? Math.min(480, Math.max(220, Math.round(ov.size))) : d.overlay.size,
     },
-    app: { closeToTray: pick(ap.closeToTray, bool, d.app.closeToTray), launchAtLogin: pick(ap.launchAtLogin, bool, d.app.launchAtLogin), alerts: pick(ap.alerts, bool, d.app.alerts), startInTray: pick(ap.startInTray, bool, d.app.startInTray) },
+    app: { closeToTray: pick(ap.closeToTray, bool, d.app.closeToTray), launchAtLogin: pick(ap.launchAtLogin, bool, d.app.launchAtLogin), alerts: pick(ap.alerts, bool, d.app.alerts), startInTray: pick(ap.startInTray, bool, d.app.startInTray), discordPresence: pick(ap.discordPresence, bool, d.app.discordPresence) },
     game: { autoVoice: pick(gm.autoVoice, bool, d.game.autoVoice), autoOverlay: pick(gm.autoOverlay, bool, d.game.autoOverlay) },
     alerts: Object.fromEntries(Object.keys(d.alerts).map((k) => [k, pick(al[k], bool, d.alerts[k])])),
   };
@@ -192,4 +235,4 @@ function redact(text) {
     .replace(/("?(?:micId|speakerId)"?\s*[:=]\s*")[^"]*"/g, '$1[device]"');
 }
 
-module.exports = { HOLD_KEYS, validHoldKey, mouseHoldKey, alertAllowed, STEAM_APP_ID, GAME_LAUNCH_URL, gameRunning, redact, SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };
+module.exports = { HOLD_KEYS, validHoldKey, mouseHoldKey, alertAllowed, STEAM_APP_ID, GAME_LAUNCH_URL, gameRunning, redact, SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowedInFrame, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };

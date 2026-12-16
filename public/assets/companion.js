@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const app = window.hvCompanion && window.hvCompanion.app === true && window.hvCompanion.role === "main" ? window.hvCompanion : null;
   const api = (path) => window.HDS.api(path, { cache: "no-store" });
-  const SECTIONS = ["dashboard", "dinos", "events", "news", "quests", "friends", "voice", "overlay", "hotkeys", "supporter", "settings"];
+  const SECTIONS = ["dashboard", "dinos", "events", "map", "territory", "news", "quests", "friends", "voice", "overlay", "hotkeys", "supporter", "settings"];
   const tz = { timeZone: "Australia/Brisbane" };
   let me = null, settings = null, hotkeyErrors = {}, voice = { state: "off" }, overlayOpen = false, overlayData = null;
 
@@ -39,6 +39,10 @@
     if (name === "friends") loadFriends();
     if (name === "dinos") loadDinos();
     if (name === "events") loadEvents();
+    if (name === "map" && !$("hvc-livemap").src) $("hvc-livemap").src = "/livemap?embed=1";
+    if (name === "dinos") loadRecaps();
+    if (name === "voice") loadPack();
+    if (name === "territory") loadTerritory();
   }
   window.addEventListener("hashchange", showSection);
 
@@ -81,11 +85,11 @@
     const next = (s.events || [])[0];
     $("hvc-next-event").textContent = next ? next.title : "Nothing in the next 24 hours";
     $("hvc-next-event-when").textContent = next ? (next.live ? "Live now" : when(next.startTime)) : "";
-    if (s.friends) {
-      const badge = $("hvc-friend-badge");
-      badge.hidden = !s.friends.incomingRequests;
-      badge.textContent = String(s.friends.incomingRequests || "");
-    }
+    if (s.friends) { requestCount = Number(s.friends.incomingRequests || 0); }
+    if (s.messages) { unreadCount = Number(s.messages.unread || 0); }
+    renderBadges();
+    const tw = s.territory;
+    $("hvc-tw-dot").hidden = !(tw && (tw.zones || []).some((z) => z.attack && (z.attack.side || z.mine)));
     $("hvc-updated").textContent = "Updated " + new Date(s.generatedAt).toLocaleTimeString("en-AU", tz);
   }
 
@@ -96,6 +100,8 @@
     overlayData = s;
     const map = $("hvc-map"), img = map.querySelector("img");
     map.querySelectorAll(".dot").forEach((d) => d.remove());
+    drawMapLayers();
+    const svg = map.querySelector(".hv-layers");
     const title = $("hvc-game-title"), detail = $("hvc-game-detail");
     $("hvc-share").disabled = true;
     if (!s || s.error === 401 || !me?.loggedIn) {
@@ -113,10 +119,12 @@
     } else {
       const m = s.me;
       title.textContent = `${m.species || "Dinosaur"}${m.isPrime ? " · Prime" : ""}`;
-      detail.textContent = [`${growthPct(m.growth)}% grown`, m.region, m.grid ? "grid " + m.grid : ""].filter(Boolean).join(" · ");
+      detail.textContent = [`${growthPct(m.growth)}% grown`, D?.growthStage(m.growth, m.isPrime), dietLabel(m.species), m.region, m.grid ? "grid " + m.grid : ""].filter(Boolean).join(" · ");
       setPresence("ingame", `In game as ${m.species || "a dinosaur"}`);
     }
     document.querySelector(".hvc-game .hvc-icon").classList.toggle("live", Boolean(s?.me));
+    renderDino(s?.me || null);
+    if (s && !s.error && s.enabled !== false) watchForDeath(Boolean(s.me));
     // Minimap: zoom in around your dinosaur, like a game minimap.
     const pos = s?.me?.position;
     if (pos && Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
@@ -124,6 +132,7 @@
       img.style.transition = map.classList.contains("zoomed") ? "transform 1.8s linear" : "";
       img.style.transformOrigin = "0 0";
       img.style.transform = `translate(${(0.5 - pos.left * zoom) * 100}%, ${(0.5 - pos.top * zoom) * 100}%) scale(${zoom})`;
+      if (svg) { svg.style.transition = img.style.transition; svg.style.transform = img.style.transform; }
       map.classList.add("zoomed");
       const dot = el("div", "dot me"); dot.style.left = "50%"; dot.style.top = "50%"; map.append(dot);
       for (const mate of s.groupMembers || []) {
@@ -137,6 +146,7 @@
       $("hvc-map-meta").textContent = [s.me.region, s.me.grid, s.positionSource === "snapshot" ? "updates every ~15 s" : ""].filter(Boolean).join(" · ");
     } else {
       img.style.transform = ""; map.classList.remove("zoomed");
+      if (svg) svg.style.transform = "";
       $("hvc-map-label").hidden = false;
       $("hvc-map-meta").textContent = "";
     }
@@ -150,6 +160,56 @@
       $("hvc-share-note").textContent = "The minimap isn't switched on for the server yet.";
     }
     renderOverlay();
+  }
+  // Portrait, diet, growth stage and survival bars (dashboard card + My Dinosaur).
+  const D = window.HVDino;
+  function dietLabel(species) {
+    const d = D?.diet(species);
+    return d ? d[0].toUpperCase() + d.slice(1) : "";
+  }
+  function renderDino(m) {
+    if (!D) return;
+    const pic = m ? D.portrait(m.species) : null;
+    const icon = document.querySelector(".hvc-game .hvc-icon");
+    const gp = $("hvc-game-portrait");
+    gp.hidden = !pic; icon.classList.toggle("has-portrait", Boolean(pic));
+    if (pic && gp.getAttribute("src") !== pic) gp.src = pic;
+    $("hvc-game-bars").replaceChildren(...[m && D.statBars(m)].filter(Boolean));
+    const now = $("hvc-now-img");
+    now.hidden = !pic;
+    if (pic && now.getAttribute("src") !== pic) now.src = pic;
+    if (!m) {
+      $("hvc-now-title").textContent = "Not in game";
+      $("hvc-now-meta").textContent = "Join Hollow Valley and your dinosaur shows here with its health, stamina, hunger and thirst.";
+      $("hvc-now-bars").replaceChildren();
+      return;
+    }
+    $("hvc-now-title").textContent = `${m.species || "Dinosaur"}${m.isPrime ? " · Prime" : ""}`;
+    $("hvc-now-meta").textContent = [`${growthPct(m.growth)}% grown`, D.growthStage(m.growth, m.isPrime), dietLabel(m.species), m.gender, m.region].filter(Boolean).join(" · ");
+    const bars = D.statBars(m);
+    $("hvc-now-bars").replaceChildren(...(bars ? [bars] : [Object.assign(document.createElement("p"), { className: "hvc-note", textContent: "Health and hunger show after the next server check (about 30 seconds)." })]));
+  }
+  // Map layers (migrations, sanctuaries, patrol zones, salt licks) from /api/mapdata.
+  let layerData = null;
+  function drawMapLayers() {
+    if (!D || !layerData) return;
+    const map = $("hvc-map"), old = map.querySelector(".hv-layers");
+    const svg = D.layersSvg(layerData, D.prefs());
+    if (old) { svg.style.transform = old.style.transform; old.replaceWith(svg); }
+    else map.querySelector("img").after(svg);
+  }
+  function renderOverlayPrefs() {
+    if (!D) return;
+    const p = D.prefs();
+    for (const box of document.querySelectorAll("[data-ovpref]")) box.checked = Boolean(p[box.dataset.ovpref]);
+  }
+  if (D) {
+    D.mapData().then((d) => { layerData = d; drawMapLayers(); });
+    renderOverlayPrefs();
+    for (const box of document.querySelectorAll("[data-ovpref]")) {
+      box.addEventListener("change", () => { D.setPrefs({ [box.dataset.ovpref]: box.checked }); drawMapLayers(); });
+    }
+    window.addEventListener("storage", (e) => { if (e.key === D.PREFS_KEY) { renderOverlayPrefs(); drawMapLayers(); } });
   }
   function setPresence(state, text) {
     $("hvc-presence").dataset.state = state;
@@ -237,6 +297,9 @@
       box.disabled = !settings.app.alerts;
     }
     $("hvc-set-hidden").checked = settings.app.startInTray;
+    // Older app versions don't have Discord presence; show the switch only when they do.
+    $("hvc-set-discord-row").hidden = typeof settings.app.discordPresence !== "boolean";
+    $("hvc-set-discord").checked = settings.app.discordPresence === true;
     if (settings.game) {
       $("hvc-set-game-voice").checked = settings.game.autoVoice;
       $("hvc-set-game-overlay").checked = settings.game.autoOverlay;
@@ -295,6 +358,7 @@
     $("hvc-set-login").addEventListener("change", (e) => save({ app: { launchAtLogin: e.target.checked } }));
     $("hvc-set-alerts").addEventListener("change", (e) => save({ app: { alerts: e.target.checked } }));
     $("hvc-set-hidden").addEventListener("change", (e) => save({ app: { startInTray: e.target.checked } }));
+    $("hvc-set-discord").addEventListener("change", (e) => save({ app: { discordPresence: e.target.checked } }));
     for (const box of document.querySelectorAll("[data-alert]")) box.addEventListener("change", (e) => save({ alerts: { [box.dataset.alert]: e.target.checked } }));
     $("hvc-set-game-voice").addEventListener("change", (e) => save({ game: { autoVoice: e.target.checked } }));
     $("hvc-set-game-overlay").addEventListener("change", (e) => save({ game: { autoOverlay: e.target.checked } }));
@@ -541,8 +605,9 @@
       const incoming = Array.isArray(s.incoming) ? s.incoming : [];
       const outgoing = Array.isArray(s.outgoing) ? s.outgoing : [];
       const remove = (f) => ["Remove", () => window.HDS.api(`/api/friends/${encodeURIComponent(f.steamId)}`, { method: "DELETE" }), "quiet", "Click again to remove"];
-      fill("hvc-friends-online", friends.filter((f) => f.online).map((f) => person(f, "Online")), friends.length ? "No friends online right now." : "Add friends to see them here.");
-      fill("hvc-friends-all", friends.map((f) => person(f, lastSeen(f), [remove(f)])), "No friends yet. Find someone under Add a friend.");
+      const message = (f) => ["Message", () => { openChat(f.steamId, f.username); }];
+      fill("hvc-friends-online", friends.filter((f) => f.online).map((f) => person(f, "Online", dmOn ? [message(f)] : [])), friends.length ? "No friends online right now." : "Add friends to see them here.");
+      fill("hvc-friends-all", friends.map((f) => person(f, lastSeen(f), dmOn ? [message(f), remove(f)] : [remove(f)])), "No friends yet. Find someone under Add a friend.");
       fill("hvc-friends-incoming", incoming.map((r) => person(r.user || {}, "", [
         ["Accept", () => post(`/api/friends/requests/${encodeURIComponent(r.requestId)}/accept`)],
         ["Decline", () => post(`/api/friends/requests/${encodeURIComponent(r.requestId)}/decline`), "quiet"],
@@ -552,19 +617,186 @@
       ])), "You haven't asked anyone.");
       $("hvc-req-count").hidden = !incoming.length;
       $("hvc-req-count").textContent = String(incoming.length);
-      $("hvc-friend-badge").hidden = !incoming.length;
-      $("hvc-friend-badge").textContent = String(incoming.length);
+      requestCount = incoming.length;
+      renderBadges();
     } catch {
       fill("hvc-friends-online", [], "Friends couldn't be loaded right now.");
     }
   }
-  for (const tab of document.querySelectorAll("[data-ftab]")) {
-    tab.addEventListener("click", () => {
-      for (const t of document.querySelectorAll("[data-ftab]")) t.classList.toggle("active", t === tab);
-      for (const p of document.querySelectorAll("[data-fpanel]")) p.hidden = p.dataset.fpanel !== tab.dataset.ftab;
-      friendAlert("");
-    });
+  function showFtab(name) {
+    for (const t of document.querySelectorAll("[data-ftab]")) t.classList.toggle("active", t.dataset.ftab === name);
+    for (const p of document.querySelectorAll("[data-fpanel]")) p.hidden = p.dataset.fpanel !== name;
+    friendAlert("");
+    if (name === "messages") loadConvos();
   }
+  for (const tab of document.querySelectorAll("[data-ftab]")) tab.addEventListener("click", () => showFtab(tab.dataset.ftab));
+
+  // ---- Messages between friends (1.5.0) ----------------------------------------
+  let requestCount = 0, unreadCount = 0, dmOn = false, chatWith = null, chatName = "", chatLastId = 0, chatBusy = false;
+  function renderBadges() {
+    const badge = $("hvc-friend-badge"), total = requestCount + unreadCount;
+    badge.hidden = !total; badge.textContent = String(total || "");
+    $("hvc-msg-count").hidden = !unreadCount; $("hvc-msg-count").textContent = String(unreadCount || "");
+  }
+  const timeShort = (iso) => {
+    const d = new Date(iso), today = new Date().toDateString() === d.toDateString();
+    return d.toLocaleString("en-AU", today ? { hour: "numeric", minute: "2-digit" } : { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  };
+  async function dmStatus() {
+    try { dmOn = (await api("/api/direct-messages/status")).enabled === true; } catch { dmOn = false; }
+    document.querySelector('[data-ftab="messages"]').hidden = !dmOn;
+  }
+  async function loadConvos() {
+    if (!dmOn || !me?.user?.steam_id) {
+      fill("hvc-convos", [], me?.user?.steam_id ? "Messages aren't switched on yet." : "Sign in with Steam to message friends.");
+      return;
+    }
+    try {
+      const r = await api("/api/direct-messages");
+      unreadCount = Number(r.unread || 0); renderBadges();
+      fill("hvc-convos", (r.conversations || []).map((c) => {
+        const li = person(c.friend, `${c.last.fromMe ? "You: " : ""}${c.last.body.slice(0, 40)}`);
+        li.classList.add("hvc-convo");
+        li.classList.toggle("active", c.friend.steamId === chatWith);
+        if (c.unread) li.append(el("em", "hvc-unread", String(c.unread)));
+        li.tabIndex = 0;
+        li.addEventListener("click", () => openChat(c.friend.steamId, c.friend.username));
+        li.addEventListener("keydown", (e) => { if (e.key === "Enter") openChat(c.friend.steamId, c.friend.username); });
+        return li;
+      }), "No messages yet. Press Message next to a friend to start.");
+    } catch { fill("hvc-convos", [], "Messages couldn't be loaded right now."); }
+  }
+  function openChat(steamId, name) {
+    if (location.hash !== "#friends") location.hash = "friends";
+    showFtab("messages");
+    chatWith = steamId; chatName = name || "Friend"; chatLastId = -1;
+    $("hvc-chat-name").textContent = chatName;
+    $("hvc-chat-log").replaceChildren(el("p", "hvc-empty", "Loading…"));
+    $("hvc-chat-form").hidden = false;
+    loadChat().then(() => { loadConvos(); $("hvc-chat-input").focus(); });
+  }
+  async function loadChat() {
+    if (!chatWith || chatBusy) return;
+    chatBusy = true;
+    try {
+      const r = await api(`/api/direct-messages/${encodeURIComponent(chatWith)}`);
+      if (r.friend?.steamId !== chatWith) return;
+      $("hvc-chat-status").textContent = r.friend.online ? "Online" : "";
+      $("hvc-chat-form").hidden = !r.canReply;
+      const last = r.messages.length ? r.messages[r.messages.length - 1].id : 0;
+      if (last === chatLastId) return;
+      chatLastId = last;
+      const log = $("hvc-chat-log");
+      log.replaceChildren(...(r.messages.length ? r.messages.map((m) => {
+        const b = el("div", "hvc-bubble" + (m.fromMe ? " mine" : ""));
+        b.append(el("p", "", m.body), el("small", "", timeShort(m.at)));
+        return b;
+      }) : [el("p", "hvc-empty", `Say hello to ${chatName}.`)]));
+      if (!r.canReply) log.append(el("p", "hvc-empty", "You can't reply: you're no longer friends."));
+      log.scrollTop = log.scrollHeight;
+    } catch (e) {
+      $("hvc-chat-log").replaceChildren(el("p", "hvc-empty", e.message || "This conversation couldn't be loaded."));
+    } finally { chatBusy = false; }
+  }
+  $("hvc-chat-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = $("hvc-chat-input"), body = input.value.trim();
+    if (!body || !chatWith) return;
+    const btn = e.target.querySelector("button"); btn.disabled = true;
+    try {
+      await window.HDS.api(`/api/direct-messages/${encodeURIComponent(chatWith)}`, { method: "POST", body: JSON.stringify({ body }) });
+      input.value = "";
+      await loadChat(); loadConvos();
+    } catch (err) { friendAlert(err.message || "That message didn't send.", "error"); }
+    finally { btn.disabled = false; input.focus(); }
+  });
+  $("hvc-chat-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("hvc-chat-form").requestSubmit(); }
+  });
+  // While the conversation is on screen, check for replies every 5 s.
+  setInterval(() => {
+    if (document.hidden || $("section-friends").hidden || document.querySelector('[data-fpanel="messages"]').hidden) return;
+    loadChat(); if (Date.now() % 15000 < 5000) loadConvos();
+  }, 5000);
+  if (app?.onOpenSection) app.onOpenSection((name) => {
+    if (!SECTIONS.includes(name)) return;
+    location.hash = name;
+    if (name === "friends" && dmOn) showFtab("messages");
+  });
+
+  // ---- Pack voice: hear your website group anywhere (both must switch it on) ----
+  async function loadPack() {
+    const box = $("hvc-pack");
+    if (!me?.user?.steam_id) { $("hvc-pack-card").hidden = true; return; }
+    let r;
+    try { r = await api("/api/voice/pack"); } catch { $("hvc-pack-card").hidden = true; return; }
+    $("hvc-pack-card").hidden = false;
+    box.checked = Boolean(r.enabled);
+    box.disabled = !r.group && !r.enabled;
+    $("hvc-pack-note").textContent = !r.group
+      ? "Join a website group first. Group members who also switch this on hear you anywhere on the map."
+      : `Group: ${r.group.name}. ${r.matesOn === 1 ? "1 other member has" : `${r.matesOn} other members have`} pack voice on. You hear each other anywhere on the map; everyone else still needs to be nearby.`;
+  }
+  $("hvc-pack").addEventListener("change", async (e) => {
+    e.target.disabled = true;
+    try { await window.HDS.api("/api/voice/pack", { method: "POST", body: JSON.stringify({ enabled: e.target.checked }) }); } catch { /* reload shows the real value */ }
+    loadPack();
+  });
+
+  // ---- Death recaps (My Dinosaur, and a card on the dashboard after a death) ----
+  const recapKey = (r) => String(r.occurredAt || "");
+  async function fetchRecaps() {
+    if (!me?.user?.steam_id || !Number.isSafeInteger(me.user.id)) return null;
+    const cap = await api("/api/death-recaps/capabilities").catch(() => null);
+    if (!cap?.enabled) return null;
+    const binding = `${me.user.id}:${me.user.steam_id}`;
+    const r = await window.HDS.api("/api/death-recaps", { cache: "no-store", headers: { "X-Death-Recap-Actor": binding } });
+    return Array.isArray(r.recaps) ? r.recaps : [];
+  }
+  function recapLine(r) {
+    const by = r.attackerName ? `${r.attackerName}${r.attackerSpecies ? " (" + r.attackerSpecies + ")" : ""}` : r.attackerSpecies || "";
+    return {
+      title: by ? `Killed by ${by}` : `Your ${r.victimSpecies || "dinosaur"} died`,
+      detail: [r.victimSpecies, r.growth != null ? `${growthPct(r.growth)}% grown` : "", r.location, r.survivalSeconds != null ? `lived ${lived(r.survivalSeconds)}` : "", when(r.occurredAt)].filter(Boolean).join(" · "),
+    };
+  }
+  function lived(sec) {
+    const m = Math.round(Number(sec) / 60);
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+  }
+  async function loadRecaps() {
+    const box = $("hvc-recaps");
+    let recaps;
+    try { recaps = await fetchRecaps(); } catch { box.replaceChildren(el("p", "hvc-empty", "Death recaps couldn't be loaded right now.")); return; }
+    $("hvc-recaps-card").hidden = recaps === null;
+    if (!recaps) return;
+    box.replaceChildren(...(recaps.length ? recaps.slice(0, 5).map((r) => {
+      const t = recapLine(r), item = el("article", "hvc-item");
+      const head = el("header"); head.append(el("h3", "", t.title));
+      item.append(head, el("p", "", t.detail));
+      return item;
+    }) : [el("p", "hvc-empty", "No deaths recorded recently. Stay alive out there.")]));
+  }
+  // When your dinosaur leaves the server snapshot, check for a fresh recap.
+  let wasInGame = false, recapTimer = null;
+  function watchForDeath(inGame) {
+    if (wasInGame && !inGame && !recapTimer) recapTimer = setTimeout(showLatestDeath, 20000);
+    wasInGame = inGame;
+  }
+  async function showLatestDeath() {
+    recapTimer = null;
+    let recaps; try { recaps = await fetchRecaps(); } catch { return; }
+    const r = recaps && recaps[0];
+    if (!r || Date.now() - Date.parse(r.occurredAt) > 15 * 60000) return;
+    if (localStorage.getItem("hv-death-seen") === recapKey(r)) return;
+    const t = recapLine(r);
+    $("hvc-death-title").textContent = t.title; $("hvc-death-detail").textContent = t.detail;
+    $("hvc-death").hidden = false; $("hvc-death").dataset.key = recapKey(r);
+  }
+  $("hvc-death-close").addEventListener("click", () => {
+    try { localStorage.setItem("hv-death-seen", $("hvc-death").dataset.key || ""); } catch {}
+    $("hvc-death").hidden = true;
+  });
   $("hvc-friend-search").addEventListener("submit", async (e) => {
     e.preventDefault();
     const q = $("hvc-friend-q").value.trim();
@@ -718,6 +950,246 @@
     } catch { list.replaceChildren(el("p", "hvc-empty", "Events couldn't be loaded right now.")); }
   }
 
+  // ---- Territory Wars (app 1.7.0) ---------------------------------------------
+  // Reads /api/territory-wars/companion: the same snapshot and presence rules the
+  // war runtime uses, so "Counting" here means counting on the server.
+  let tw = null, twAt = 0, twBusy = false, twEditing = null, twConfirm = null;
+  const mmss = (ms) => {
+    if (!Number.isFinite(ms)) return "";
+    const t = Math.max(0, Math.round(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+    return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}:${String(sec).padStart(2, "0")}`;
+  };
+  const until = (iso) => (iso ? Date.parse(iso) - Date.now() : NaN);
+  const twPost = (path, body) => window.HDS.api(path, { method: "POST", body: JSON.stringify(body || {}) });
+
+  async function loadTerritory() {
+    if (twBusy) return;
+    twBusy = true;
+    try {
+      tw = await api("/api/territory-wars/companion");
+      twAt = Date.now();
+    } catch (e) {
+      tw = { error: e.status || true, message: e.message };
+    } finally { twBusy = false; }
+    renderTerritory();
+  }
+
+  function twClock() {
+    if (!tw || !tw.window) return;
+    const w = tw.window;
+    if (w.open) { $("hvc-tw-clock-label").textContent = "WINDOW CLOSES IN"; $("hvc-tw-clock").textContent = w.currentEnd ? mmss(until(w.currentEnd)) : "–"; }
+    else { $("hvc-tw-clock-label").textContent = "NEXT WAR WINDOW IN"; $("hvc-tw-clock").textContent = mmss(until(w.nextStart)); }
+    for (const n of document.querySelectorAll("[data-tw-until]")) n.textContent = mmss(until(n.dataset.twUntil));
+    const age = tw.position && tw.position.checkedAt ? Math.round((Date.now() - Date.parse(tw.position.checkedAt)) / 1000) : null;
+    const ageEl = $("hvc-tw-age");
+    if (ageEl) ageEl.textContent = age === null ? "" : `Server checked positions ${age < 2 ? "just now" : age + " s ago"}.`;
+  }
+
+  function twMap() {
+    const map = $("hvc-tw-map");
+    map.querySelector("svg")?.remove();
+    map.querySelectorAll(".dot").forEach((d) => d.remove());
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 1000 1000");
+    svg.setAttribute("preserveAspectRatio", "none");
+    for (const z of tw.zones || []) {
+      if (!z.map) continue;
+      const cls = z.attack ? "fight" : z.holder && z.holder.mine ? "mine" : z.holder ? "held" : "open";
+      const ring = document.createElementNS(NS, "circle");
+      ring.setAttribute("cx", z.map.left * 1000); ring.setAttribute("cy", z.map.top * 1000); ring.setAttribute("r", Math.max(6, z.map.battlefieldRadius * 1000));
+      ring.setAttribute("class", "bf " + cls);
+      const claim = document.createElementNS(NS, "circle");
+      claim.setAttribute("cx", z.map.left * 1000); claim.setAttribute("cy", z.map.top * 1000); claim.setAttribute("r", Math.max(3, z.map.claimRadius * 1000));
+      claim.setAttribute("class", "claim " + cls);
+      const label = document.createElementNS(NS, "text");
+      label.setAttribute("x", z.map.left * 1000); label.setAttribute("y", z.map.top * 1000 - Math.max(10, z.map.battlefieldRadius * 1000) - 6);
+      label.textContent = z.name;
+      svg.append(ring, claim, label);
+    }
+    map.append(svg);
+    const p = tw.position && tw.position.map;
+    if (p) { const d = el("div", "dot me"); d.style.left = p.left * 100 + "%"; d.style.top = p.top * 100 + "%"; d.title = "You (server position)"; map.append(d); }
+  }
+
+  function twYou() {
+    const zones = tw.zones || [];
+    const pos = tw.position || {};
+    // The zone that matters most: where you count, else where you fight, else the nearest.
+    const near = zones.filter((z) => z.me).sort((a, b) => a.me.distanceMetres - b.me.distanceMetres)[0];
+    const focus = zones.find((z) => z.standing.counting) || zones.find((z) => z.side === "attacker" || z.side === "defender") || near || null;
+    const card = $("hvc-tw-you");
+    card.dataset.state = focus && focus.standing.counting ? "counting" : focus && focus.standing.inClaim ? "inside" : "out";
+    if (!pos.serverOnline) { $("hvc-tw-you-title").textContent = "Server offline"; $("hvc-tw-you-reason").textContent = "Nothing counts while the server is down."; }
+    else if (!pos.seen) { $("hvc-tw-you-title").textContent = "Not seen in game"; $("hvc-tw-you-reason").textContent = "The server can't see your dinosaur. Join Hollow Valley, then wait for the next position check."; }
+    else if (focus) {
+      $("hvc-tw-you-title").textContent = focus.standing.counting ? `Counting at ${focus.name}` : focus.standing.inClaim ? `Inside ${focus.name}` : `Outside ${focus.name}`;
+      $("hvc-tw-you-reason").textContent = focus.standing.reason;
+    }
+    const meta = [];
+    if (near) meta.push(`${near.me.distanceMetres} m from the centre of ${near.name} (claim circle ${near.claimRadiusMetres} m).`);
+    $("hvc-tw-you-meta").replaceChildren(document.createTextNode(meta.join(" ") + " "), el("span", "", ""));
+    $("hvc-tw-you-meta").lastChild.id = "hvc-tw-age";
+    const g = tw.group;
+    $("hvc-tw-group").textContent = g ? `Group: ${g.tag ? "[" + g.tag + "] " : ""}${g.name}${g.owner ? " (you lead it)" : ""}${g.tagReady ? "" : ". Set a 2 to 6 letter group tag on the website before you can fight."}` : "You're not in a group. Join or make one on the website Groups page to fight.";
+  }
+
+  function twZone(z) {
+    const card = el("article", "hvc-item hvc-tw-zone");
+    if (z.attack) card.classList.add("fight");
+    if (z.holder && z.holder.mine) card.classList.add("mine");
+    const head = el("header");
+    head.append(el("h3", "", z.name));
+    const tag = el("span", "tag", z.attack ? (z.attack.status === "warning" ? "Attack declared" : z.attack.claim ? "Being claimed" : "Under attack") : z.protectedUntil ? "Protected" : z.holder ? "Held" : "Unclaimed");
+    head.append(tag);
+    card.append(head);
+    card.append(el("p", "", z.holder ? `Held by ${z.holder.label}${z.holder.mine ? " (your group)" : ""}` : "Nobody holds it yet. A group's lineup standing in the claim circle during a war window claims it."));
+
+    if (z.attack) {
+      const bar = el("div", "hvc-tw-bar");
+      const fill = el("span"); fill.style.width = `${Math.max(0, Math.min(100, z.control.challenger))}%`;
+      bar.append(fill);
+      const legend = el("div", "hvc-tw-legend");
+      legend.append(el("span", "", `${z.attack.attacker || "Attacker"} ${z.control.challenger}%`), el("span", "", z.holder ? `${z.holder.label} ${z.control.holder}%` : "Capture at 100%"));
+      card.append(bar, legend);
+      const line = el("p", "hvc-tw-timer");
+      if (z.attack.status === "warning" && z.attack.warningEndsAt) {
+        line.append("Attack starts in ");
+        const b = el("b"); b.dataset.twUntil = z.attack.warningEndsAt; line.append(b);
+      } else if (z.attack.controlMovesAt && until(z.attack.controlMovesAt) > 0) {
+        line.append("Attackers are in the circle. Control starts moving in ");
+        const b = el("b"); b.dataset.twUntil = z.attack.controlMovesAt; line.append(b);
+      } else if (z.attack.controlMovesAt) {
+        line.textContent = z.direction === "attackers" ? `Attackers gaining${z.ratePerMinute ? ` (${z.ratePerMinute}/min)` : ""}${z.etaMinutes ? `, about ${z.etaMinutes} min to capture` : ""}.`
+          : z.direction === "defenders" ? "Defenders pushing control back." : "Control is holding steady.";
+      } else line.textContent = `Waiting for ${tw.rules.minFighters} attacking lineup fighter${tw.rules.minFighters === 1 ? "" : "s"} to stand in the claim circle.`;
+      card.append(line);
+      if (z.side && z.mySideCount !== null) card.append(el("p", "hvc-tw-side", `Your side: ${z.mySideCount} fighter${z.mySideCount === 1 ? "" : "s"} in the circle (${z.side === "defender" ? "defending" : "attacking"}).`));
+    } else if (z.protectedUntil) {
+      const line = el("p", "hvc-tw-timer"); line.append("Protected for "); const b = el("b"); b.dataset.twUntil = z.protectedUntil; line.append(b); card.append(line);
+    }
+
+    // Your standing in this zone.
+    if (z.side || z.inLineup) {
+      const you = el("p", "hvc-tw-standing " + (z.standing.counting ? "on" : ""), (z.standing.counting ? "✔ " : "") + z.standing.reason);
+      card.append(you);
+    }
+
+    // Lineup
+    if (tw.group) {
+      const lu = el("div", "hvc-tw-lineup");
+      lu.append(el("small", "", `YOUR LINEUP (${z.lineup.length}/${tw.rules.lineupCap})`));
+      if (!z.lineup.length) lu.append(el("span", "hvc-tw-chip none", "Nobody picked"));
+      for (const r of z.lineup) lu.append(el("span", "hvc-tw-chip" + (r.active ? "" : " wait") + (r.me ? " me" : ""), r.name + (r.active ? "" : " (soon)")));
+      card.append(lu);
+    }
+
+    const actions = el("div", "hvc-row-gap");
+    if (tw.group && tw.group.owner) {
+      const edit = el("button", "hvc-mini-btn quiet", twEditing === z.key ? "Close lineup" : "Pick lineup");
+      edit.type = "button";
+      edit.addEventListener("click", () => { twEditing = twEditing === z.key ? null : z.key; renderTerritory(); });
+      actions.append(edit);
+      if (z.canDeclare) {
+        const armed = twConfirm === z.key;
+        const dec = el("button", "hvc-mini-btn" + (armed ? " danger" : ""), armed ? `Confirm attack on ${z.name}` : "Declare attack");
+        dec.type = "button";
+        dec.addEventListener("click", async () => {
+          if (!armed) { twConfirm = z.key; renderTerritory(); setTimeout(() => { if (twConfirm === z.key) { twConfirm = null; renderTerritory(); } }, 6000); return; }
+          twConfirm = null; dec.disabled = true;
+          try { await twPost("/api/territory-wars/attack-declare", { territoryKey: z.key }); twMessage(`Attack declared on ${z.name}. The 5 minute warning has started.`); }
+          catch (e) { twMessage(e.message, true); }
+          loadTerritory();
+        });
+        actions.append(dec);
+      }
+    }
+    if (z.inLineup) {
+      const sit = el("button", "hvc-mini-btn quiet", "Sit out");
+      sit.type = "button"; sit.title = "Take yourself out of this zone's lineup";
+      sit.addEventListener("click", async () => {
+        sit.disabled = true;
+        try { await twPost("/api/territory-wars/lineup/leave", { territoryKey: z.key }); twMessage(`You left the ${z.name} lineup.`); }
+        catch (e) { twMessage(e.message, true); }
+        loadTerritory();
+      });
+      actions.append(sit);
+    }
+    if (actions.childElementCount) card.append(actions);
+
+    if (twEditing === z.key && tw.group && tw.group.owner) card.append(twLineupForm(z));
+    return card;
+  }
+
+  function twLineupForm(z) {
+    const form = el("form", "hvc-tw-form");
+    const picked = new Set(z.lineup.map((r) => r.steamId).filter(Boolean));
+    for (const m of tw.group.members) {
+      const label = el("label", "hvc-check");
+      const box = el("input"); box.type = "checkbox"; box.value = m.steamId; box.checked = picked.has(m.steamId);
+      label.append(box, document.createTextNode(" " + m.name));
+      form.append(label);
+    }
+    const note = el("p", "hvc-tw-meta", `Up to ${tw.rules.lineupCap}. Players added while a fight is live wait ${tw.rules.liveSubstitutionMinutes} minutes before they count.`);
+    const save = el("button", "hvc-primary", "Save lineup"); save.type = "submit";
+    form.append(note, save);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const steamIds = [...form.querySelectorAll("input:checked")].map((b) => b.value);
+      if (steamIds.length > tw.rules.lineupCap) { twMessage(`Pick at most ${tw.rules.lineupCap}.`, true); return; }
+      save.disabled = true;
+      try { await twPost("/api/territory-wars/lineup", { territoryKey: z.key, steamIds }); twEditing = null; twMessage(`${z.name} lineup saved.`); }
+      catch (err) { twMessage(err.message, true); save.disabled = false; return; }
+      loadTerritory();
+    });
+    return form;
+  }
+
+  let twMsg = null;
+  function twMessage(text, bad) { twMsg = { text, bad, at: Date.now() }; renderTerritory(); }
+
+  function renderTerritory() {
+    if (!tw) return;
+    const off = $("hvc-tw-off"), body = $("hvc-tw-body");
+    if (tw.error || tw.enabled === false) {
+      body.hidden = true; off.hidden = false;
+      off.textContent = tw.error === 401 || !me?.loggedIn ? "Sign in with Steam to see Territory Wars."
+        : tw.error === 403 || tw.error === 404 || tw.enabled === false ? "Territory Wars isn't open to players yet. Watch the war feed on Discord."
+        : "Territory Wars is unavailable right now. Trying again shortly.";
+      $("hvc-tw-window-title").textContent = "Territory Wars";
+      $("hvc-tw-window-detail").textContent = "";
+      $("hvc-tw-clock-label").textContent = ""; $("hvc-tw-clock").textContent = "";
+      return;
+    }
+    off.hidden = true; body.hidden = false;
+    const w = tw.window;
+    $("hvc-tw-window").dataset.open = w.open ? "1" : "0";
+    $("hvc-tw-window-title").textContent = w.open ? "War window open" : "Zones are safe right now";
+    $("hvc-tw-window-detail").textContent = `War windows: ${w.summary}. Control moves only inside a window.`;
+    twYou();
+    twMap();
+    const list = $("hvc-tw-zones");
+    const kids = [];
+    if (twMsg && Date.now() - twMsg.at < 8000) kids.push(el("p", "hvc-tw-msg" + (twMsg.bad ? " bad" : ""), twMsg.text));
+    // Fights first, then your zones, then the rest.
+    const rank = (z) => (z.attack && z.side ? 0 : z.attack ? 1 : z.holder && z.holder.mine ? 2 : 3);
+    for (const z of [...tw.zones].sort((a, b) => rank(a) - rank(b))) kids.push(twZone(z));
+    // Keep an open lineup form (with its ticks) across the 5 s refresh.
+    if (twEditing && list.querySelector("form")) return twClock();
+    list.replaceChildren(...kids);
+    const log = $("hvc-tw-log");
+    log.replaceChildren(...(tw.log || []).slice(0, 8).map((row) => {
+      const li = el("li");
+      li.append(el("time", "", new Date(row.createdAt.replace(" ", "T") + (/[zZ+]/.test(row.createdAt.slice(10)) ? "" : "Z")).toLocaleString("en-AU", { ...tz, weekday: "short", hour: "numeric", minute: "2-digit" })), el("span", "", row.message));
+      return li;
+    }));
+    if (!log.childElementCount) log.append(el("li", "hvc-empty", "Nothing yet."));
+    twClock();
+  }
+  // Fast while the tab is open (a fight moves every 15 s), the clocks every second.
+  setInterval(() => { if (!document.hidden && !$("section-territory").hidden && Date.now() - twAt > 4500) loadTerritory(); }, 1000);
+  setInterval(() => { if (!document.hidden && !$("section-territory").hidden) twClock(); }, 1000);
+
   // ---- Start ------------------------------------------------------------------
   // Positions come from a feed of about one sample a second, so the minimap polls
   // every 2 s while the dashboard is showing; everything else every 30 s.
@@ -732,8 +1204,11 @@
     renderVoice();
     renderOverlay();
     await loadProfile();
+    await dmStatus();
     await Promise.allSettled([loadSummary(), loadGame(), loadQuests(), loadFriends(), loadCoins()]);
     if (!$("section-dinos").hidden) loadDinos();
+    if (!$("section-voice").hidden) loadPack();
+    if (!$("section-friends").hidden) loadFriends();
     setInterval(gameTick, 2000);
     setInterval(() => { if (!document.hidden) loadSummary(); }, 30000);
     setInterval(() => { if (!document.hidden) loadQuests(); }, 60000);
