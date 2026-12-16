@@ -5,6 +5,7 @@ process.env.AUTOMATION_DB_PATH = ':memory:';
 process.env.SKIN_SYSTEM_ENABLED = 'true';
 
 const skins = require('../src/services/skinPresetService');
+const { gameColorValue } = require('../src/services/skinGameColor');
 const wear = require('../src/services/skinWearService');
 
 const color = (r, g, b, a = 1) => ({ r, g, b, a });
@@ -15,13 +16,13 @@ function skin(overrides = {}) {
 }
 
 test('pure black is sent to the game as #010101', () => {
-  assert.equal(skins.gameColorValue(color(0, 0, 0)), '0.003922,0.003922,0.003922,1.000000');
+  assert.equal(gameColorValue(color(0, 0, 0)), '0.003922,0.003922,0.003922,1.000000');
 });
 
 test('other colours, including ones with a zero channel, are sent unchanged', () => {
-  assert.equal(skins.gameColorValue(color(1, 0, 0)), '1.000000,0.000000,0.000000,1.000000');
-  assert.equal(skins.gameColorValue(color(1 / 255, 1 / 255, 1 / 255)), '0.003922,0.003922,0.003922,1.000000');
-  assert.equal(skins.gameColorValue(color(0.5, 0.25, 0, 0.5)), '0.500000,0.250000,0.000000,0.500000');
+  assert.equal(gameColorValue(color(1, 0, 0)), '1.000000,0.000000,0.000000,1.000000');
+  assert.equal(gameColorValue(color(1 / 255, 1 / 255, 1 / 255)), '0.003922,0.003922,0.003922,1.000000');
+  assert.equal(gameColorValue(color(0.5, 0.25, 0, 0.5)), '0.500000,0.250000,0.000000,0.500000');
 });
 
 test('live wear tokens carry near-black for a pure black zone', () => {
