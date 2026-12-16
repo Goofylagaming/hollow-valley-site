@@ -312,6 +312,12 @@
             <div class="row mt"><button type="button" class="btn sm" data-deinoland="status">Check status</button></div>
             <p class="help">On by default after each restart. Deinos chase on land and climb out of the water after a player who runs ashore. Same as <code>!deinoland on|off</code> in game.</p>
           </section>
+          <section class="card">
+            <div class="card-head"><h2>Random wild packs</h2><span class="chip">Off after restart</span></div>
+            <div class="line"><span>Rex and raptor packs hunting near a random player</span><div class="seg"><button type="button" data-wildgroup="on">On</button><button type="button" data-wildgroup="off">Off</button></div></div>
+            <div class="row mt"><button type="button" class="btn sm" data-wildgroup="status">Check status</button></div>
+            <p class="help">When on, a pack of 3 or 4 Rexes or raptors spawns near a random player every 10 minutes (at most 2 packs out). The first pack comes about 10 minutes after switching on. Switching off stops new packs; packs already out keep hunting until they die or despawn. Off again after every restart. Same as <code>!wildgroup on|off|status</code> in game.</p>
+          </section>
         </div>
         <section class="card">
           <div class="card-head"><h2>Spawn at a saved point</h2><span class="chip" id="sp-count">0 points</span></div>
@@ -367,6 +373,6 @@
     </div>
   </div>
 
-  <script src="/assets/console.js?v=12"></script>
+  <script src="/assets/console.js?v=13"></script>
 </body>
 </html>

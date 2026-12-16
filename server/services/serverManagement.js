@@ -182,6 +182,14 @@ const CONSOLE_ACTIONS = Object.freeze({
       if (mode === "on" || mode === "off" || mode === "status") return { mode };
       return reject("Choose on, off or status.");
     } },
+  // EventAI pack 9.5: random wild packs (3-4 Rex/raptors near a random player every 10 min).
+  // Protected SmartQueue verb, runtime only: off again after every restart.
+  wild_groups: { label: "Random wild packs", cooldownMs: 2_000,
+    params: (p) => {
+      const mode = String(p.mode || "");
+      if (mode === "on" || mode === "off" || mode === "status") return { mode };
+      return reject("Choose on, off or status.");
+    } },
   aievent_status: { label: "AI event status", cooldownMs: 2_000, params: () => ({}) },
   aievent_stop: { label: "Stop AI event", cooldownMs: 2_000, params: () => ({}) },
   aievent_killall: { label: "Kill all event AI", confirm: "KILL ALL", cooldownMs: 5_000, params: () => ({}) },

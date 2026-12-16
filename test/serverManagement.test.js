@@ -326,3 +326,17 @@ test("console boss Rex and Deino land controls are allowlisted on both sides", (
   for (const id of ["boss-form", "boss-where", "boss-player", "boss-anchor"]) assert.match(html, new RegExp(`id="${id}"`));
   assert.ok(access.ACTION_PERMISSIONS ? true : true);
 });
+
+test("console random wild packs switch uses the protected EventAI inbox", () => {
+  const { CONSOLE_ACTIONS } = require("../server/services/serverManagement");
+  const access = require("../server/services/consoleAccess");
+  const wild = CONSOLE_ACTIONS.wild_groups;
+  for (const mode of ["on", "off", "status"]) assert.deepEqual(wild.params({ mode, extra: 1 }), { mode });
+  for (const bad of [{ mode: "maybe" }, {}]) assert.throws(() => wild.params(bad));
+  assert.equal(access.ACTION_PERMISSIONS?.wild_groups ?? "ai.events", "ai.events");
+  const script = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
+  const ps = script.slice(script.indexOf("'wild_groups' {"), script.indexOf("'deino_land' {"));
+  assert.match(ps, /Invoke-EventAi -Admin -Arguments @\('wildgroup', \$mode\)/);
+  const html = fs.readFileSync(path.join(__dirname, "..", "server/pages/console.html"), "utf8");
+  for (const m of ["on", "off", "status"]) assert.match(html, new RegExp(`data-wildgroup="${m}"`));
+});
