@@ -32,7 +32,7 @@ function cache(characters = [character(self, 812345.125, -743210.5, 99001.25), c
   };
 }
 
-function appFor(state, { enabled = true, user = { steam_id: self, username: 'Moss' }, mint, units = '100', probe } = {}) {
+function appFor(state, { enabled = true, user = { steam_id: self, username: 'Moss' }, mint, units = '100', probe, packMates = new Set() } = {}) {
   let minted = null;
   const env = {
     VOICE_ENABLED: enabled ? '1' : '0',
@@ -47,6 +47,7 @@ function appFor(state, { enabled = true, user = { steam_id: self, username: 'Mos
     env,
     now: () => now,
     probe,
+    pack: { mates: () => packMates, state: () => ({ enabled: packMates.size > 0, group: null, matesOn: packMates.size }), set: () => {} },
     mintToken: mint || (async (input) => {
       minted = input;
       return {
@@ -332,4 +333,24 @@ test('voice page, navigation, and server entry stay off the map position feed', 
   assert.match(read('render.yaml'), /key: VOICE_ENABLED\n\s+sync: false/);
   assert.match(read('.env.example'), /LIVEKIT_API_SECRET=\n/);
   assert.doesNotMatch(read('.env.example'), /LIVEKIT_API_SECRET=.+/);
+});
+
+test('pack voice: a pack mate far away is still audible, others are not', async () => {
+  const far = [character(self, 812345.125, -743210.5, 99001.25), character(other, 912345.125, -743210.5, 99001.25, 'Fern')];
+  {
+    const { app } = appFor(cache(far));
+    await withServer(app, async (base) => {
+      const gains = await (await fetch(`${base}/api/voice/gains`)).json();
+      assert.equal(gains.gains[0].audible, false);
+    });
+  }
+  {
+    const { app } = appFor(cache(far), { packMates: new Set([other]) });
+    await withServer(app, async (base) => {
+      const gains = await (await fetch(`${base}/api/voice/gains`)).json();
+      assert.deepEqual(keysDeep(gains), ['positionsSlow', 'gains', 'identity', 'gain', 'audible']);
+      assert.equal(gains.gains[0].audible, true);
+      assert.equal(gains.gains[0].gain, 0.8);
+    });
+  }
 });

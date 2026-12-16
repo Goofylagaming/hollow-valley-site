@@ -8,54 +8,259 @@
   <style>
     html, body { margin:0; background:#0b0f0c; color:#d7e4d9; font:13px/1.4 "Segoe UI", system-ui, sans-serif; }
     body.see-through { background:transparent; }
-    .wrap { padding:10px; max-width:360px; }
+    body.see-through .wrap { background:rgba(8,12,9,.55); border-radius:12px; }
+    .wrap { padding:10px; max-width:360px; box-sizing:border-box; }
     .map { position:relative; width:100%; aspect-ratio:1; border-radius:10px; overflow:hidden; border:1px solid #1f2b22; background:#0a120c; }
-    .map img { position:absolute; inset:0; width:100%; height:100%; opacity:.85; }
-    .dot { position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; border:2px solid #04210f; }
+    .world { position:absolute; inset:0; transform-origin:0 0; }
+    .world.moving { transition:transform 1.8s linear; }
+    .world img { position:absolute; inset:0; width:100%; height:100%; opacity:.85; }
+    .hv-layers { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+    .hv-layers .z { vector-effect:non-scaling-stroke; stroke-width:1; stroke-opacity:.9; fill-opacity:.16; }
+    .hv-layers .migrations { fill:#4ade5f; stroke:#4ade5f; }
+    .hv-layers .sanctuaries { fill:#ff7bd8; stroke:#ff7bd8; }
+    .hv-layers .patrolZones { fill:#f4483c; stroke:#f4483c; }
+    .hv-layers .salt { fill:#f5f1e6; stroke:#0b0c08; stroke-width:1.5; vector-effect:non-scaling-stroke; }
+    .dot { z-index:2; position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; border:2px solid #04210f; }
     .dot.me { background:#4ade80; width:14px; height:14px; margin:-7px 0 0 -7px; box-shadow:0 0 0 3px rgba(74,222,128,.35); }
     .dot.mate { background:#60a5fa; }
     .dot span { position:absolute; left:14px; top:-4px; white-space:nowrap; font-size:11px; text-shadow:0 1px 2px #000; }
-    .stats { display:flex; justify-content:space-between; margin:8px 0; color:#8aa391; }
+    .who { display:flex; align-items:center; gap:8px; margin:8px 0 4px; }
+    .who img { width:44px; height:34px; object-fit:cover; border-radius:6px; border:1px solid #1f2b22; }
+    .who b { display:block; font-size:13px; }
+    .who small { color:#8aa391; font-size:11px; }
+    .stats[hidden] { display:none; }
+    .stats { display:flex; justify-content:space-between; margin:4px 0 6px; color:#8aa391; }
+    .hv-stats { display:grid; gap:3px; margin:4px 0 8px; }
+    .hv-stat { display:grid; grid-template-columns:52px 1fr 34px; align-items:center; gap:6px; font-size:11px; }
+    .hv-stat-label { color:#a9bcae; }
+    .hv-stat-track { height:7px; border-radius:4px; background:rgba(255,255,255,.1); overflow:hidden; }
+    .hv-stat-fill { display:block; height:100%; border-radius:4px; transition:width .6s; }
+    .hv-stat-health .hv-stat-fill { background:#e85b65; }
+    .hv-stat-stamina .hv-stat-fill { background:#e4b951; }
+    .hv-stat-hunger .hv-stat-fill { background:#7cbf7c; }
+    .hv-stat-thirst .hv-stat-fill { background:#5fade8; }
+    .hv-stat.low .hv-stat-value { color:#ff8a8a; font-weight:700; }
+    .hv-stat-value { text-align:right; color:#d7e4d9; }
+    /* Sits over the bottom of the map so the window doesn't need to grow. */
+    .extras { position:absolute; left:6px; right:6px; bottom:6px; z-index:3; display:grid; gap:4px; }
+    .extras:empty, .extras:not(:has(> :not([hidden]))) { display:none; }
+    .pill { justify-self:start; padding:2px 8px; border-radius:10px; background:rgba(8,30,16,.85); border:1px solid rgba(74,222,128,.45); font-size:11px; }
+    .pill.talking { background:rgba(30,90,50,.9); }
+    .pill.none { background:rgba(10,14,11,.85); border-color:rgba(255,255,255,.15); color:#a9bcae; }
+    .quest { display:grid; grid-template-columns:1fr 60px; gap:6px; align-items:center; padding:3px 8px; border-radius:6px; background:rgba(8,12,9,.82); font-size:11px; color:#d7e4d9; }
+    .quest > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .quest .track { height:5px; border-radius:3px; background:rgba(255,255,255,.1); overflow:hidden; }
+    .quest .track span { display:block; height:100%; background:#a3d63a; }
+    /* Territory Wars (app 1.7.0): status strip over the map, alert banner, zone circles. */
+    .tw { padding:4px 8px; border-radius:6px; background:rgba(8,12,9,.86); border:1px solid rgba(255,255,255,.15); font-size:11px; }
+    .tw.counting { border-color:rgba(74,222,128,.7); }
+    .tw.inside { border-color:rgba(228,185,81,.7); }
+    .tw.fight { border-color:rgba(232,91,101,.75); }
+    .tw b { display:block; font-size:12px; }
+    .tw .twbar { height:5px; margin-top:3px; border-radius:3px; background:rgba(217,169,43,.4); overflow:hidden; }
+    .tw .twbar span { display:block; height:100%; background:#e85b65; transition:width .8s; }
+    .twalert { position:absolute; left:6px; right:6px; top:6px; z-index:4; padding:6px 10px; border-radius:6px; background:rgba(120,20,20,.9); border:1px solid #e85b65; color:#fff; font-weight:700; font-size:12px; text-align:center; }
+    .twalert.good { background:rgba(20,80,40,.92); border-color:#4ade80; }
+    .twzones { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+    .twzones circle { vector-effect:non-scaling-stroke; stroke-width:1.5; }
+    .twzones .bf { fill-opacity:.08; stroke-dasharray:4 3; }
+    .twzones .claim { fill-opacity:.3; }
+    .twzones .open { fill:#ece3cb; stroke:#ece3cb; } .twzones .held { fill:#d9a92b; stroke:#d9a92b; }
+    .twzones .mine { fill:#a3d63a; stroke:#a3d63a; } .twzones .fight { fill:#e85b65; stroke:#e85b65; }
     .actions { display:flex; flex-wrap:wrap; gap:6px; }
-    .actions a, .actions button { background:#111813; color:#d7e4d9; border:1px solid #1f2b22; border-radius:6px; padding:6px 9px; text-decoration:none; font:inherit; cursor:pointer; }
+    .actions a, .actions button { background:#111813; color:#d7e4d9; border:1px solid #1f2b22; border-radius:6px; padding:5px 8px; text-decoration:none; font:inherit; font-size:12px; cursor:pointer; }
     .actions kbd { color:#4ade80; margin-right:4px; }
     label.share { display:block; margin-top:8px; color:#8aa391; }
+    /* In the app the window is click-through and never focused, so links and keys can't be used there. */
+    body.app label.share, body.app .actions { display:none; }
+    body.app .wrap { max-width:none; padding:8px; }
+    body.app .hv-stats { grid-template-columns:1fr 1fr; column-gap:10px; }
+    body.app .hv-stat { grid-template-columns:44px 1fr 30px; gap:4px; }
+    body.app .who { margin:6px 0 2px; }
+    body.app .stats { margin:2px 0 0; font-size:11px; }
     .off { padding:20px; color:#8aa391; }
   </style>
 </head>
 <body>
   <div class="wrap" id="overlay">
-    <div class="map" id="map"><img src="/assets/gateway-map.webp?v=1" alt=""></div>
+    <div class="map" id="map"><div class="world" id="world"><img src="/assets/gateway-map.webp?v=1" alt=""></div>
+      <div class="twalert" id="tw-alert" hidden></div>
+      <div class="extras" id="extras">
+        <div class="tw" id="tw" hidden><b id="tw-title"></b><span id="tw-line"></span><div class="twbar" id="tw-bar" hidden><span id="tw-fill"></span></div></div>
+        <span class="pill" id="voice-pill" hidden></span>
+        <div class="quest" id="quest" hidden><span id="quest-title"></span><span class="track"><span id="quest-fill"></span></span></div>
+      </div>
+    </div>
+    <div class="who" id="who" hidden><img id="who-img" alt=""><div><b id="who-name"></b><small id="who-meta"></small></div></div>
+    <div id="bars"></div>
     <div class="stats"><span id="me-line">Connecting…</span><span id="grid"></span></div>
     <div class="actions" id="actions"></div>
     <label class="share"><input type="checkbox" id="share"> Share my position with my group</label>
   </div>
+  <script src="/assets/hv-dino-info.js?v=3"></script>
   <script>
   (() => {
     "use strict";
     // Keys 1-4 open the quick actions. Add ?clear=1 for a see-through background in the companion.
-    if (new URLSearchParams(location.search).get("clear") === "1") document.body.classList.add("see-through");
+    // What it shows (survival bars, map layers, follow my dinosaur) is chosen on the
+    // companion's Overlay page and kept in localStorage, shared with this window.
+    const q = new URLSearchParams(location.search);
+    if (q.get("clear") === "1") document.body.classList.add("see-through");
+    if (q.get("app") === "1") document.body.classList.add("app");
     const $ = (id) => document.getElementById(id);
-    let actions = [];
-    function dot(cls, pos, label) {
+    const D = window.HVDino;
+    const ZOOM = 2.6;
+    let actions = [], last = null, layersData = null;
+    function dot(cls, left, top, label) {
       const d = document.createElement("div");
       d.className = "dot " + cls;
-      d.style.left = (pos.left * 100) + "%";
-      d.style.top = (pos.top * 100) + "%";
+      d.style.left = left + "%";
+      d.style.top = top + "%";
       if (label) { const s = document.createElement("span"); s.textContent = label; d.append(s); }
       return d;
     }
+    function drawLayers() {
+      const world = $("world");
+      world.querySelector(".hv-layers")?.remove();
+      world.append(D.layersSvg(layersData, D.prefs()));
+    }
+    function drawMap(s) {
+      const map = $("map"), world = $("world"), p = D.prefs();
+      map.querySelectorAll(".dot").forEach((d) => d.remove());
+      const pos = s.me?.position;
+      const valid = (x) => x && Number.isFinite(x.left) && Number.isFinite(x.top);
+      if (p.follow && valid(pos)) {
+        world.classList.toggle("moving", world.dataset.follow === "1");
+        world.style.transform = `translate(${(0.5 - pos.left * ZOOM) * 100}%, ${(0.5 - pos.top * ZOOM) * 100}%) scale(${ZOOM})`;
+        world.dataset.follow = "1";
+        for (const m of s.groupMembers || []) {
+          if (!valid(m.position)) continue;
+          const dx = (m.position.left - pos.left) * ZOOM, dy = (m.position.top - pos.top) * ZOOM;
+          if (Math.hypot(dx, dy) > 0.48) continue;
+          map.append(dot("mate", 50 + dx * 100, 50 + dy * 100, m.name));
+        }
+        map.append(dot("me", 50, 50));
+      } else {
+        world.classList.remove("moving"); world.style.transform = ""; world.dataset.follow = "0";
+        for (const m of s.groupMembers || []) if (valid(m.position)) map.append(dot("mate", m.position.left * 100, m.position.top * 100, m.name));
+        if (valid(pos)) map.append(dot("me", pos.left * 100, pos.top * 100));
+      }
+    }
+    function drawDino(s) {
+      const m = s.me, p = D.prefs();
+      $("who").hidden = !m;
+      $("bars").replaceChildren();
+      if (!m) return;
+      const img = D.portrait(m.species);
+      $("who-img").hidden = !img;
+      if (img && $("who-img").getAttribute("src") !== img) $("who-img").src = img;
+      $("who-name").textContent = `${m.species || "Dinosaur"}${m.isPrime ? " · Prime" : ""}`;
+      const diet = D.diet(m.species);
+      $("who-meta").textContent = [D.growthPct(m.growth) != null ? D.growthPct(m.growth) + "% · " + D.growthStage(m.growth, m.isPrime) : "", diet ? diet[0].toUpperCase() + diet.slice(1) : "", m.grid || ""].filter(Boolean).join(" · ");
+      if (p.stats) { const bars = D.statBars(m); if (bars) $("bars").append(bars); }
+    }
+    function render() { if (!last) return; drawMap(last); drawDino(last); drawExtras(); }
+    // Nearby voice (a count, never names) comes from the app; the quest tracker from /api/quests.
+    let voice = null, quest = null;
+    function drawExtras() {
+      const p = D.prefs(), pill = $("voice-pill");
+      const vOn = p.voice && voice && voice.state === "on";
+      pill.hidden = !vOn;
+      if (vOn) {
+        const n = Number(voice.nearby) || 0;
+        pill.textContent = (voice.muted ? "Muted · " : "") + (n === 0 ? "Nobody in voice range" : n === 1 ? "1 player can hear you" : `${n} players can hear you`);
+        pill.className = "pill" + (n === 0 ? " none" : "") + (voice.someoneTalking ? " talking" : "");
+      }
+      const qOn = p.quest && quest && last?.me;
+      $("quest").hidden = !qOn;
+      if (qOn) { $("quest-title").textContent = quest.title; $("quest-fill").style.width = Math.round(quest.pct * 100) + "%"; }
+    }
+    window.hvCompanion?.voice?.onState?.((v) => { voice = v; drawExtras(); });
+    async function loadQuest() {
+      if (!D.prefs().quest) return;
+      try {
+        const r = await fetch("/api/quests", { credentials: "same-origin", cache: "no-store" });
+        quest = r.ok ? D.nextQuest(await r.json()) : null;
+      } catch { quest = null; }
+      drawExtras();
+    }
+    loadQuest(); setInterval(() => { if (!document.hidden) loadQuest(); }, 60000);
+    // ---- Territory Wars (app 1.7.0): same data as the companion's Territory Wars tab.
+    let tw = null, twPrev = null, twTimer = null;
+    const twLeft = (iso) => { const t = Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+    function twAlert(text, good) {
+      const a = $("tw-alert"); a.textContent = text; a.className = "twalert" + (good ? " good" : ""); a.hidden = false;
+      clearTimeout(twTimer); twTimer = setTimeout(() => { a.hidden = true; }, 9000);
+    }
+    function twAlerts(prev, next) {
+      if (!prev || !next || !next.zones) return;
+      const before = new Map(prev.zones.map((z) => [z.key, z]));
+      for (const z of next.zones) {
+        const o = before.get(z.key); if (!o) continue;
+        const held = z.holder && z.holder.label, was = o.holder && o.holder.label;
+        if (held && held !== was) { twAlert(z.holder.mine ? `Captured! ${z.name} is yours` : `${z.name} captured by ${held}`, z.holder.mine); continue; }
+        if (z.attack && !o.attack && z.side === "defender") twAlert(`${z.name} under attack by ${z.attack.attacker || "a group"}!`);
+        else if (z.attack && o.attack && z.attack.status === "active" && o.attack.status === "warning" && z.side) twAlert(`${z.name}: the attack has started`);
+        else if (!z.attack && o.attack && o.side === "defender" && z.holder && z.holder.mine) twAlert(`${z.name} defended!`, true);
+      }
+    }
+    function twDraw() {
+      const world = $("world");
+      if (!world) return;
+      world.querySelector(".twzones")?.remove();
+      const box = $("tw");
+      if (!D.prefs().territory || !tw || !tw.enabled || !tw.zones) { box.hidden = true; return; }
+      const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("viewBox", "0 0 1000 1000"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("class", "twzones");
+      for (const z of tw.zones) {
+        if (!z.map) continue;
+        const cls = z.attack ? "fight" : z.holder && z.holder.mine ? "mine" : z.holder ? "held" : "open";
+        for (const [r, kind] of [[z.map.battlefieldRadius, "bf"], [z.map.claimRadius, "claim"]]) {
+          const c = document.createElementNS(NS, "circle");
+          c.setAttribute("cx", z.map.left * 1000); c.setAttribute("cy", z.map.top * 1000); c.setAttribute("r", Math.max(2, r * 1000)); c.setAttribute("class", kind + " " + cls);
+          svg.append(c);
+        }
+      }
+      world.append(svg);
+      // The strip shows during a war window when you fight somewhere or stand on a battlefield.
+      const z = tw.window && tw.window.open ? (tw.zones.find((x) => x.standing && x.standing.counting) || tw.zones.find((x) => x.attack && x.side) || tw.zones.find((x) => x.me && x.me.inBattlefield)) : null;
+      box.hidden = !z;
+      if (!z) return;
+      box.className = "tw" + (z.standing.counting ? " counting" : z.standing.inClaim ? " inside" : z.attack ? " fight" : "");
+      $("tw-title").textContent = `${z.standing.counting ? "✔ Counting · " : z.standing.inClaim ? "Inside · " : ""}${z.name}`;
+      let line = z.standing.reason;
+      if (z.attack && z.attack.status === "warning" && z.attack.warningEndsAt) line = `Attack starts in ${twLeft(z.attack.warningEndsAt)}`;
+      else if (z.attack && z.attack.controlMovesAt && Date.parse(z.attack.controlMovesAt) > Date.now()) line = `Control moves in ${twLeft(z.attack.controlMovesAt)}`;
+      else if (!z.standing.counting && z.me && !z.me.inClaim) line = `${Math.max(0, z.me.distanceMetres - z.claimRadiusMetres)} m to the claim circle`;
+      $("tw-line").textContent = line;
+      $("tw-bar").hidden = !z.attack;
+      if (z.attack) $("tw-fill").style.width = `${Math.max(0, Math.min(100, z.control.challenger))}%`;
+    }
+    async function loadTw() {
+      if (!D.prefs().territory) { tw = null; twDraw(); return 30000; }
+      try {
+        const r = await fetch("/api/territory-wars/companion", { credentials: "same-origin", cache: "no-store" });
+        tw = r.ok ? await r.json() : null;
+      } catch { tw = null; }
+      twAlerts(twPrev, tw); if (tw && tw.enabled) twPrev = tw;
+      twDraw();
+      // Every 5 s during a war window, otherwise once a minute.
+      return tw && tw.enabled && tw.window && tw.window.open ? 5000 : 60000;
+    }
+    (async function twLoop() { const wait = document.hidden ? 5000 : await loadTw(); setTimeout(twLoop, wait); })();
+    setInterval(() => { if (tw && !$("tw").hidden) twDraw(); }, 1000);
+
     async function load() {
       const res = await fetch("/api/overlay/state", { credentials: "same-origin", cache: "no-store" });
       if (res.status === 401) { $("overlay").innerHTML = '<p class="off">Sign in with Steam on hollowvalleyisle.com to use the overlay.</p>'; return false; }
       const s = await res.json();
       if (!s.enabled) { $("overlay").innerHTML = '<p class="off">The overlay is not switched on yet.</p>'; return false; }
-      const map = $("map");
-      map.querySelectorAll(".dot").forEach((d) => d.remove());
-      for (const m of s.groupMembers) if (m.position) map.append(dot("mate", m.position, m.name));
-      if (s.me?.position) map.append(dot("me", s.me.position));
-      $("me-line").textContent = s.me ? `${s.me.species || "Dinosaur"} · ${Math.round((s.me.growth || 0) * (s.me.growth <= 1.5 ? 100 : 1))}%` : (s.serverOnline ? "You're not in game" : "Server offline");
-      $("grid").textContent = s.me ? `${s.me.grid || ""} ${s.me.region || ""}` : `${s.playerCount} online`;
+      last = s;
+      render();
+      // In game, the line under the portrait carries the grid; this line is for "not in game".
+      document.querySelector(".stats").hidden = Boolean(s.me);
+      $("me-line").textContent = s.serverOnline ? "You're not in game" : "Server offline";
+      $("grid").textContent = s.serverOnline ? `${s.playerCount} online` : "";
       $("share").checked = s.shareWithGroup;
       $("share").disabled = !s.group;
       actions = s.actions;
@@ -77,6 +282,9 @@
       const n = Number(e.key);
       if (n >= 1 && n <= actions.length) $("actions").children[n - 1].click();
     });
+    // The companion's Overlay page changes these; redraw straight away.
+    window.addEventListener("storage", (e) => { if (e.key === D.PREFS_KEY) { drawLayers(); render(); twDraw(); } });
+    D.mapData().then((d) => { layersData = d; drawLayers(); });
     load().then((ok) => { if (ok) setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 2000); }).catch(() => {});
   })();
   </script>

@@ -35,6 +35,14 @@
   <link rel="stylesheet" href="assets/livemap-wanted.css?v=1">
   <link rel="stylesheet" href="assets/livemap-loot.css?v=1">
   <link rel="stylesheet" href="assets/livemap-zones.css?v=1">
+  <link rel="stylesheet" href="/assets/livemap-embed.css?v=1">
+  <script>
+    // Inside the companion app the map shows alone, and links open outside it.
+    if (/[?&]embed=1(&|$)/.test(location.search) && window.top !== window) {
+      document.documentElement.classList.add("hv-embed");
+      document.write('<base target="_blank">');
+    }
+  </script>
   <link rel="stylesheet" href="/assets/hv-ui.css?v=5">
 </head>
 <body>

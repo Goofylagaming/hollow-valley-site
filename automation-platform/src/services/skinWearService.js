@@ -1,3 +1,4 @@
+const { gameColorValue } = require('./skinGameColor');
 const bridge = require('./commandBridgeService');
 const skinPresets = require('./skinPresetService');
 const statusService = require('./statusService');
@@ -9,7 +10,7 @@ function timeoutMs() {
 }
 
 function encodeColor(name, color) {
-  return `${name}=${['r','g','b','a'].map((channel) => Number(color[channel]).toFixed(6)).join(',')}`;
+  return `${name}=${gameColorValue(color)}`;
 }
 
 // probe: a staff-only test that writes the given pattern/theme/variation even

@@ -238,6 +238,13 @@ function renderGroup(data) {
 
   const canInvite = ["leader", "officer"].includes(String(group.role));
   setHidden("tw-group-invite-form", !canInvite);
+  const leave = document.getElementById("tw-group-leave");
+  if (leave) {
+    const others = (data.roster || []).length - 1;
+    leave.textContent = String(group.role) === "leader"
+      ? (others > 0 ? "Leave Group (leadership passes on)" : "Leave and close Group")
+      : "Leave Group";
+  }
 }
 
 function updateLineupCount() {
@@ -384,7 +391,8 @@ function renderEventEntry(data) {
   const registration = data?.eventRegistration;
   const status = document.getElementById("tw-event-entry-status");
   const empty = document.getElementById("tw-event-entry-empty");
-  const registerButton = document.getElementById("tw-event-register-group");
+  const registerButton = document.getElementById("tw-group-leave")?.addEventListener("click", leaveGroup);
+document.getElementById("tw-event-register-group");
 
   if (!group) {
     setHidden("tw-event-entry-state", true);
@@ -570,9 +578,20 @@ function renderRedesignPlayer(data) {
   if (lineup) lineup.hidden = false;
   const list = document.getElementById("tw-lineup-list");
   if (list) {
-    const selected = new Set((data.lineup || []).map((row) => row.steamId));
-    list.innerHTML = `<label class="tw-field">Territory<select id="tw-redesign-territory">${(data.holdings || []).map((item) => `<option value="${escapeText(item.key)}">${escapeText(item.name)}</option>`).join("")}</select></label>`
-      + (data.group.members || []).map((member) => `<label class="tw-check"><input type="checkbox" value="${escapeText(member.steamId)}" ${selected.has(member.steamId) ? "checked" : ""}> ${escapeText(member.username)}</label>`).join("");
+    // Keep the zone the owner picked across re-renders (a lineup save re-renders
+    // this panel), and tick only the fighters saved for that zone.
+    const holdings = data.holdings || [];
+    const previous = document.getElementById("tw-redesign-territory")?.value;
+    const current = holdings.some((item) => item.key === previous) ? previous : holdings[0]?.key;
+    list.innerHTML = `<label class="tw-field">Territory<select id="tw-redesign-territory">${holdings.map((item) => `<option value="${escapeText(item.key)}"${item.key === current ? " selected" : ""}>${escapeText(item.name)}</option>`).join("")}</select></label>`
+      + (data.group.members || []).map((member) => `<label class="tw-check"><input type="checkbox" value="${escapeText(member.steamId)}"> ${escapeText(member.username)}</label>`).join("");
+    const tickSaved = () => {
+      const key = document.getElementById("tw-redesign-territory")?.value;
+      const saved = new Set((data.lineup || []).filter((row) => row.territoryKey === key).map((row) => row.steamId));
+      list.querySelectorAll("input[type=checkbox]").forEach((node) => { node.checked = saved.has(node.value); });
+    };
+    document.getElementById("tw-redesign-territory")?.addEventListener("change", tickSaved);
+    tickSaved();
   }
   const actions = document.getElementById("tw-lineup-actions");
   if (actions) actions.hidden = false;
@@ -727,6 +746,32 @@ async function sendGroupInvite(event) {
     setMessage("tw-group-invite-message", data.duplicate ? "That player already has a pending invite." : "Group invite sent.");
   } catch (error) {
     setMessage("tw-group-invite-message", error.message || "Could not send Group invite.", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function leaveGroup() {
+  const group = currentPlayerState?.group;
+  if (!group) return;
+  const others = (currentPlayerState.roster || []).length - 1;
+  const prompt = String(group.role) === "leader" && others > 0
+    ? `Leave ${group.name}? Leadership passes to an officer or your longest-serving member.`
+    : others > 0 ? `Leave ${group.name}?` : `Leave ${group.name}? You're the last member, so the Group will close and its tag will be freed.`;
+  if (!window.confirm(prompt)) return;
+  const button = document.getElementById("tw-group-leave");
+  if (button) button.disabled = true;
+  setMessage("tw-group-leave-message", "Leaving Group…");
+  try {
+    await api("/api/territory-wars/group/leave", {
+      method: "POST",
+      body: JSON.stringify({ groupId: group.id }),
+    });
+    setMessage("tw-group-leave-message", "");
+    setMessage("tw-group-create-message", "You left the Group.");
+    await Promise.all([loadPlayerState(), loadPublicState()]);
+  } catch (error) {
+    setMessage("tw-group-leave-message", error.message || "Could not leave the Group.", true);
   } finally {
     if (button) button.disabled = false;
   }

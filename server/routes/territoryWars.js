@@ -503,6 +503,7 @@ function leaderboard() {
            COALESCE(s.zone_seconds, 0) AS zone_seconds
     FROM territory_groups g
     LEFT JOIN territory_group_stats s ON s.group_id = g.id
+    WHERE EXISTS (SELECT 1 FROM territory_group_members m WHERE m.group_id = g.id)
     ORDER BY wins DESC, captures DESC, kills DESC, zone_seconds DESC, g.name COLLATE NOCASE
     LIMIT 10
   `).all();
@@ -1191,6 +1192,66 @@ router.post("/group/invite/accept", requireAuth, (req, res) => {
   res.json({ ok: true, group: groupForUser(req.user.id), roster: groupRoster(invite.group_id) });
 });
 
+// Leave your permanent Territory Wars Group. A leaving leader hands the Group to
+// an officer (or the longest-serving member). When the last member leaves, the
+// Group is archived rather than deleted so its battle history stays intact.
+router.post("/group/leave", requireAuth, (req, res) => {
+  const group = groupForUser(req.user.id);
+  if (!group) return res.status(404).json({ error: "You are not in a Territory Wars Group" });
+  const expected = req.body?.groupId;
+  if (expected !== undefined && expected !== null && Number(expected) !== Number(group.id)) {
+    return res.status(409).json({ error: "Your Group changed. Refresh the page and try again." });
+  }
+  const liveAttack = db.prepare(`
+    SELECT id FROM territory_attacks
+    WHERE status IN ('warning', 'active') AND (attacker_group_id = ? OR defender_group_id = ?)
+    LIMIT 1
+  `).get(group.id, group.id);
+  if (liveAttack) {
+    return res.status(409).json({ error: "Your Group is in a live attack. You can leave once it ends." });
+  }
+
+  const outcome = runTransaction(() => {
+    db.prepare("DELETE FROM territory_group_members WHERE group_id = ? AND user_id = ?").run(group.id, req.user.id);
+    db.prepare(`
+      DELETE FROM territory_event_lineups
+      WHERE group_id = ? AND user_id = ?
+        AND event_id IN (SELECT id FROM territory_events WHERE status <> 'ended')
+    `).run(group.id, req.user.id);
+
+    const remaining = db.prepare(`
+      SELECT user_id, role FROM territory_group_members
+      WHERE group_id = ?
+      ORDER BY CASE role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, joined_at, user_id
+    `).all(group.id);
+
+    if (!remaining.length) {
+      db.prepare("UPDATE territory_group_invites SET status = 'cancelled', responded_at = datetime('now') WHERE group_id = ? AND status = 'pending'").run(group.id);
+      db.prepare(`
+        DELETE FROM territory_event_registrations
+        WHERE group_id = ? AND event_id IN (SELECT id FROM territory_events WHERE status <> 'ended')
+      `).run(group.id);
+      db.prepare(`
+        DELETE FROM territory_event_lineups
+        WHERE group_id = ? AND event_id IN (SELECT id FROM territory_events WHERE status <> 'ended')
+      `).run(group.id);
+      // Free the tag so it can be reused; keep the row for past battles and stats.
+      db.prepare("UPDATE territory_groups SET tag = NULL, leader_user_id = NULL, updated_at = datetime('now') WHERE id = ?").run(group.id);
+      return { closed: true, newLeaderUserId: null };
+    }
+
+    if (group.role === "leader" || Number(group.leader_user_id) === Number(req.user.id)) {
+      const next = remaining.find((member) => member.role === "leader") || remaining[0];
+      db.prepare("UPDATE territory_group_members SET role = 'leader' WHERE group_id = ? AND user_id = ?").run(group.id, next.user_id);
+      db.prepare("UPDATE territory_groups SET leader_user_id = ?, updated_at = datetime('now') WHERE id = ?").run(next.user_id, group.id);
+      return { closed: false, newLeaderUserId: next.user_id };
+    }
+    return { closed: false, newLeaderUserId: null };
+  });
+
+  res.json({ ok: true, left: true, groupClosed: outcome.closed, newLeaderUserId: outcome.newLeaderUserId });
+});
+
 router.post("/event-register", requireAuth, (req, res) => {
   const access = requireGroupRole(req, ["leader"]);
   if (access.error) return res.status(403).json({ error: access.error });
@@ -1207,6 +1268,29 @@ router.post("/event-register", requireAuth, (req, res) => {
   `).run(event.id, access.group.id, req.user.id);
   addLog(event.id, "registration", `${access.group.name} registered for the event`, req.user.id);
   res.json({ ok: true, eventRegistration: eventRegistration(event.id, access.group.id), lineup: eventLineup(event.id, access.group.id) });
+});
+
+// Companion app Territory Wars tab (app 1.7.0): zones, timers and whether the
+// player's own dinosaur counts, worked out exactly as the war runtime does.
+router.get("/companion", requireAuth, (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  if (process.env.TERRITORY_WARS_REDESIGN_ENABLED !== "1") return res.json({ ok: true, enabled: false });
+  try {
+    return res.json(require("../services/territoryCompanion").companionState(req.user));
+  } catch (error) {
+    console.warn("[territory-companion]", error.message);
+    return res.status(500).json({ error: "Territory Wars is unavailable right now." });
+  }
+});
+
+// A lineup fighter takes themselves out of one zone's lineup.
+router.post("/lineup/leave", requireAuth, (req, res) => {
+  if (process.env.TERRITORY_WARS_REDESIGN_ENABLED !== "1") return res.status(404).json({ error: "Territory Wars is not running." });
+  try {
+    return res.json(require("../services/territoryCompanion").leaveLineup(req.user.steam_id, req.body?.territoryKey));
+  } catch (error) {
+    return res.status(error.status || 400).json({ error: error.message });
+  }
 });
 
 router.post("/lineup", requireAuth, (req, res) => {

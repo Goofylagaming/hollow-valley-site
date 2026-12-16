@@ -44,3 +44,14 @@ test("summary lists active loot drops without coordinates", () => {
   assert.deepEqual(buildSummary({ status: null, events: [], friends: null, loot, signedIn: false }).lootDrops, [{ id: "7", region: "Hot Springs", coins: 500 }]);
   assert.deepEqual(buildSummary({ status: null, events: [], friends: null, loot: { enabled: false }, signedIn: false }).lootDrops, []);
 });
+
+test("summary gives Discord presence its app id and your own species only", () => {
+  const status = { characters: [{ steamId: "76561198000000001", species: "Carnotaurus", growth: 0.5, location: { x: 1, y: 2 } }, { steamId: "76561198000000002", species: "Rex" }] };
+  const s = buildSummary({ status, signedIn: true, steamId: "76561198000000001", discordClientId: "123456789012345678" });
+  assert.deepEqual(s.playing, { species: "Carnotaurus", growthPct: 50 });
+  assert.deepEqual(s.discord, { clientId: "123456789012345678" });
+  assert.equal(JSON.stringify(s).includes("location"), false);
+  const out = buildSummary({ status, signedIn: false, steamId: "76561198000000001", discordClientId: "bad" });
+  assert.equal(out.playing, null);
+  assert.equal(out.discord, null);
+});

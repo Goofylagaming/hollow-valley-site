@@ -12,7 +12,12 @@ const LINEUP_CAP = 6;
 const LIVE_SUB_DELAY_MS = 10 * 60 * 1000;
 const ATTACK_WARNING_MS = 5 * 60 * 1000;
 const CONTEST_ARM_MS = 2 * 60 * 1000;
-const MIN_ATTACKERS_TO_CONTEST = 2;
+// Fighters needed to declare, auto-claim and contest a zone. Two by default;
+// TERRITORY_WARS_MIN_FIGHTERS (1 to 6) lowers it, e.g. to 1 for solo testing.
+function minFighters(env = process.env) {
+  const value = Number(String(env.TERRITORY_WARS_MIN_FIGHTERS ?? "").trim() || 2);
+  return Number.isInteger(value) && value >= 1 && value <= 6 ? value : 2;
+}
 const REPEAT_KILL_COOLDOWN_MS = 10 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -398,8 +403,10 @@ function declareAttack(steamId, territoryKey, nowMs = Date.now()) {
   if (activeAttack(zone.key)) throw fail("This territory already has a challenge in progress.");
   if (outgoingAttack(group.id)) throw fail("Your group already has a challenge in progress.");
   const fighters = lineupRows(zone.key, group.id, nowMs + LIVE_SUB_DELAY_MS);
-  if (fighters.length < MIN_ATTACKERS_TO_CONTEST) {
-    throw fail("Choose at least two lineup fighters before declaring. New live substitutions wait 10 minutes.");
+  const needed = minFighters();
+  if (fighters.length < needed) {
+    const words = needed === 1 ? "one lineup fighter" : needed === 2 ? "two lineup fighters" : `${needed} lineup fighters`;
+    throw fail(`Choose at least ${words} before declaring. New live substitutions wait 10 minutes.`);
   }
   const starts = iso(nowMs + ATTACK_WARNING_MS);
   const attackId = Number(db.prepare(`
@@ -503,7 +510,7 @@ function defend(zone, attack, nowMs, reason) {
 function maybeAutoClaim(zone, row, nowMs) {
   if (row.owner_hv_group_id || activeAttack(zone.key)) return;
   const seen = presence(zone, null, nowMs);
-  const ready = [...seen.byGroup.entries()].filter(([, count]) => count >= MIN_ATTACKERS_TO_CONTEST);
+  const ready = [...seen.byGroup.entries()].filter(([, count]) => count >= minFighters());
   if (ready.length !== 1) return;
   const [groupId] = ready[0];
   const group = groupById(groupId);
@@ -549,7 +556,7 @@ function tickHolding(zone, nowMs, windowOpen) {
   if (attack.status !== "active") return;
   const seen = presence(zone, attack, nowMs);
   if (!seen.usable) return;
-  if (seen.attackers < MIN_ATTACKERS_TO_CONTEST) {
+  if (seen.attackers < minFighters()) {
     if (attack.contest_started_at) {
       db.prepare("UPDATE territory_holding_attacks SET contest_started_at = NULL, last_tick_at = ? WHERE id = ?").run(iso(nowMs), attack.id);
     }
@@ -1186,5 +1193,25 @@ module.exports = {
   onlineOnlyRewards,
   seasonEndAfter,
   protectionMinutes,
+  minFighters,
   LINEUP_CAP,
+  // Read-only helpers for the companion app's Territory Wars tab
+  // (server/services/territoryCompanion.js), so it counts presence exactly
+  // the way tickHolding does.
+  internals: {
+    decorateHolding,
+    holding,
+    activeAttack,
+    lineupRows,
+    characters,
+    positionOf,
+    presence,
+    momentumRate,
+    groupForSteam,
+    groupById,
+    tagName,
+    CONTEST_ARM_MS,
+    LIVE_SUB_DELAY_MS,
+    ATTACK_WARNING_MS,
+  },
 };
