@@ -234,7 +234,7 @@ try {
         }
         return @{
             sampledAt = $sampledAt
-            agentVersion = 'v0.9.4-wildpacks'
+            agentVersion = 'v0.9-world'
             allowTaskWrites = [bool]$AllowTaskWrites
             consoleActions = $true
             staffActions = $true
