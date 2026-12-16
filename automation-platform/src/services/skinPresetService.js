@@ -1,3 +1,4 @@
+const { gameColorValue } = require('./skinGameColor');
 const { randomBytes, randomUUID } = require('node:crypto');
 const store = require('./economyStore');
 const dinoStorage = require('./dinoStorageService');
@@ -562,8 +563,7 @@ function parkedSkinTokens(skinInput) {
   const skin = sanitizeSkin(skinInput);
   const values = {};
   for (const key of COLOR_KEYS) {
-    const color = skin[key];
-    values[key] = ['r','g','b','a'].map((channel) => Number(color[channel]).toFixed(6)).join(',');
+    values[key] = gameColorValue(skin[key]);
   }
   values.skinVariation = Number(skin.skinVariation);
   values.patternIndex = Number(skin.patternIndex);
