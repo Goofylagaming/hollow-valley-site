@@ -40,9 +40,18 @@
 -- measured from real in-zone bites once outzone_min_samples are seen (kept in
 -- Saved/outzone-k.txt across restarts), and outzone_k_fallback until then.
 -- Loose fruit (TIFruitBase) is covered as well as ground plants.
+--
+-- v002.7.1 (from the first live day, 16 Dec): a plant's FoodValue* is what is
+-- LEFT on it, so the bite size is the drop in that value between ticks, not
+-- the value itself. The eaten plant = the nearby plant whose value dropped.
+-- Loose fruit has no readable values: it pays outzone_fruit_share of a full
+-- bar per bite (nuts lipid, other fruit carb). Carnivores are skipped, our own
+-- fruit-drop bonus no longer pollutes learning, cached objects are checked by
+-- class (one bite resolved to TIWorldSettings), and learning restarts in
+-- Saved/outzone-k2.txt.
 
 local MOD_NAME    = "HerbiCare"
-local MOD_VERSION = "v002.7"
+local MOD_VERSION = "v002.7.1"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -158,6 +167,8 @@ local DEFAULTS = {
     outzone_k_fallback            = "1.0",   -- used by auto until enough in-zone bites are measured
     outzone_min_samples           = "3",     -- in-zone bites needed before the learned value is used
     outzone_include_fruit         = "true",  -- also cover loose fruit (TIFruitBase)
+    outzone_fruit_share           = "0.03",  -- loose fruit: share of a full bar per bite (fruit values are unreadable)
+    outzone_exclude               = "Tyrannosaurus,Allosaurus,Carnotaurus,Ceratosaurus,Deinosuchus,Herrerasaurus,Dilophosaurus,Troodon,Pteranodon",
     outzone_radius_m              = "6",     -- the plant being eaten is the nearest one within this
     outzone_max_raw_per_bite      = "600",   -- safety cap per nutrient per bite
     fruitdrop_kinds               = "orange,mango,melon,papaya,banana,jackfruit,coconut,pumpkin,cashew,brazilnut",
@@ -967,6 +978,7 @@ end
 -- Bite mode: watch dropped plants; when a herbivore near one gains food, that
 -- was a bite, so give a slice of the drop's nutrient pool to that dino.
 ---------------------------------------------------------------------------
+local bonusTick = {} -- pawn address -> true when the fruit-drop bonus was paid this tick
 local watches = {}   -- { plant, owner, pool, given, bites, expires, lastSum }
 local lastFood = {}  -- pawn address -> food value at the previous tick
 
@@ -1029,6 +1041,8 @@ local function biteTick()
                     local ok, msg = giveNutrients(d, slice)
                     if ok then
                         w.given = w.given + slice
+                        local pa = addrOf(d)
+                        if pa then bonusTick[pa] = true end
                         w.bites = w.bites + 1
                         local who = steamOf(d)
                         if who then
@@ -1068,20 +1082,25 @@ local function refreshPlantCache()
         for _, pl in ipairs(findAll(kind)) do
             if valid(pl) then
                 local loc = location(pl)
-                if loc then list[#list + 1] = { obj = pl, loc = loc } end
+                if loc then list[#list + 1] = { obj = pl, loc = loc, cls = className(pl), fruit = (kind == "TIFruitBase") } end
             end
         end
     end
     plantCache.list, plantCache.at = list, now
 end
 
-local function nearestPlant(loc, radius)
-    local best, bestD = nil, radius * radius
+-- cached entries within radius, nearest first; an entry whose object now has
+-- another class (freed and reused) is dropped
+local function nearbyPlants(loc, radius)
+    local r2, out = radius * radius, {}
     for _, e in ipairs(plantCache.list) do
         local d = dist2(loc, e.loc)
-        if d <= bestD and valid(e.obj) then best, bestD = e.obj, d end
+        if d <= r2 and valid(e.obj) and className(e.obj) == e.cls then
+            out[#out + 1] = { e = e, d = math.sqrt(d) / 100 }
+        end
     end
-    return best, best and math.sqrt(bestD) / 100 or nil
+    table.sort(out, function(a, b) return a.d < b.d end)
+    return out
 end
 
 local function readNut(pawn)
@@ -1133,7 +1152,7 @@ local function inZone(pawn, plant)
     return r == true
 end
 
-local OZ_K_PATH = SAVED_DIR .. "/outzone-k.txt"
+local OZ_K_PATH = SAVED_DIR .. "/outzone-k2.txt"
 local function loadLearnedK()
     local body = readAll(OZ_K_PATH)
     if body then
@@ -1155,62 +1174,122 @@ local function effectiveK()
     return cfgNum("outzone_k_fallback"), string.format("fallback (%d/%d bites learned)", oz.learnN, cfgNum("outzone_min_samples"))
 end
 
+-- plant address -> { v = values at the last settled point, seen = time }.
+-- A drop accumulates until a food-rise bite is matched to it, so the bite and
+-- the plant change may land in different ticks.
+local plantBase = {}
+
+local function excluded(pawn)
+    local cn = className(pawn)
+    for w in tostring(cfg.outzone_exclude or ""):gmatch("[^,%s]+") do
+        if cn:find(w, 1, true) then return true end
+    end
+    return false
+end
+
+local function plantValues(plant)
+    local out = {}
+    for k, f in pairs(PLANT_FOOD) do out[k] = num(prop(plant, f)) or 0 end
+    return out
+end
+
 local function outzoneTick()
     if not oz.loadedK then loadLearnedK() end
     local on, learn = cfgBool("outzone_enabled"), cfgBool("outzone_learn")
-    if not on and not learn then oz.lastFood, oz.lastNut = {}, {}; return end
+    if not on and not learn then oz.lastFood, oz.lastNut, plantBase = {}, {}, {}; bonusTick = {}; return end
     refreshPlantCache()
     local radius = cfgNum("outzone_radius_m") * 100
     local foodNow, nutNow = {}, {}
+    local now = os.time()
     for _, d in ipairs(playerPawns()) do
         local a = addrOf(d)
-        if a then
+        local loc = location(d)
+        if a and loc and not excluded(d) then
             local food, nut = foodOf(d), readNut(d)
             foodNow[a], nutNow[a] = food, nut
+            local near = nearbyPlants(loc, radius)
+            -- the plant eaten = the nearby plant whose remaining food dropped
+            local eaten, drop, dropVals, dist = nil, 0, nil, nil
+            for _, n in ipairs(near) do
+                local pa = addrOf(n.e.obj)
+                if pa and not n.e.fruit then
+                    local v = plantValues(n.e.obj)
+                    local b = plantBase[pa]
+                    if b == nil then
+                        plantBase[pa] = { v = v, seen = now }
+                    else
+                        b.seen = now
+                        local dv, sum, rose = {}, 0, false
+                        for k in pairs(PLANT_FOOD) do
+                            dv[k] = math.max(0, (b.v[k] or 0) - (v[k] or 0)); sum = sum + dv[k]
+                            if (v[k] or 0) > (b.v[k] or 0) + 0.01 then rose = true end
+                        end
+                        if rose then b.v = v -- regrown: new baseline
+                        elseif sum > drop then eaten, drop, dropVals, dist = n.e, sum, dv, n.d end
+                    end
+                end
+            end
             local before, nb = oz.lastFood[a], oz.lastNut[a]
             if food and before and food > before + 0.01 and nb then
-                local loc = location(d)
-                local plant, dist = nil, nil
-                if loc then plant, dist = nearestPlant(loc, radius) end
-                if plant then
+                if eaten == nil and #near > 0 and near[1].e.fruit then eaten, dist = near[1].e, near[1].d end
+                if eaten then
+                    local plant = eaten.obj
+                    if not eaten.fruit then
+                        local pa = addrOf(plant)
+                        if pa and plantBase[pa] then plantBase[pa].v = plantValues(plant) end -- settled
+                    end
                     local z = inZone(d, plant)
-                    local should, total = plantNutrients(plant)
+                    local nm = num(prop(plant, "NutrientMultiplier")) or 1
                     local gained = 0
                     for k in pairs(NUT_FIELDS) do
                         if nut[k] and nb[k] then gained = gained + math.max(0, nut[k] - nb[k]) end
                     end
                     if z == true then
                         oz.inZoneBites = oz.inZoneBites + 1
-                        if learn and total > 0 and gained > 0 then
+                        local basis = drop * nm
+                        if learn and basis > 0 and gained > 0 and not bonusTick[a] and not eaten.fruit then
                             oz.learnN = oz.learnN + 1
-                            oz.learnSum = oz.learnSum + gained / total
+                            oz.learnSum = oz.learnSum + gained / basis
                             saveLearnedK()
                         end
                         if learn then
-                            log(string.format("outzone learn: in-zone bite %s food %s->%s plant %s at %.1f m, gained %.1f raw, plant value %.1f, ratio %s (avg %s over %d)",
-                                className(d), fmt(before), fmt(food), className(plant), dist, gained, total,
-                                total > 0 and fmt(gained / total) or "n/a", oz.learnN > 0 and fmt(oz.learnSum / oz.learnN) or "n/a", oz.learnN))
+                            log(string.format("outzone learn: in-zone bite %s food %s->%s plant %s at %.1f m, gained %.1f raw, plant drop %.1f x NM %.2f, ratio %s%s (avg %s over %d)",
+                                className(d), fmt(before), fmt(food), eaten.cls, dist, gained, drop, nm,
+                                basis > 0 and fmt(gained / basis) or "n/a", bonusTick[a] and " [skipped: fruit-drop bonus this tick]" or "",
+                                oz.learnN > 0 and fmt(oz.learnSum / oz.learnN) or "n/a", oz.learnN))
                         end
-                    else -- false, or no answer (loose fruit): only pays when the game gave nothing
-                        if on and gained < 1 then
-                            local k = effectiveK()
-                            local share, cap = cfgNum("outzone_share"), cfgNum("outzone_max_raw_per_bite")
-                            local add = {}
-                            for nk, v in pairs(should) do add[nk] = math.min(cap, v * k * share) end
-                            local ok, msg = addRaw(d, add)
-                            if ok then oz.given = oz.given + 1 end
-                            log(string.format("outzone: %s ate %s outside zone at %.1f m -> %s", className(d), className(plant), dist, tostring(msg)))
+                    elseif on and gained < 1 then
+                        local k = effectiveK()
+                        local share, cap = cfgNum("outzone_share"), cfgNum("outzone_max_raw_per_bite")
+                        local add = {}
+                        if eaten.fruit then
+                            local full = fullFor(d) or cfgNum("nutrient_full_value")
+                            local amt = math.min(cap, full * cfgNum("outzone_fruit_share") * share)
+                            local cn = eaten.cls:lower()
+                            local lipid = false
+                            for _, w in ipairs({ "nut", "cashew", "coconut", "brazil", "seed" }) do
+                                if cn:find(w, 1, true) then lipid = true end
+                            end
+                            if lipid then add.lip = amt else add.carb = amt end
                         else
-                            oz.skipped = oz.skipped + 1
-                            log(string.format("outzone: %s ate %s outside zone at %.1f m, game gave %.1f raw (%s)", className(d), className(plant),
-                                dist, gained, on and "game already paid" or "switched off"))
+                            for nk, v in pairs(dropVals) do add[nk] = math.min(cap, v * nm * k * share) end
                         end
+                        local ok, msg = addRaw(d, add)
+                        if ok then oz.given = oz.given + 1 end
+                        log(string.format("outzone: %s ate %s outside zone at %.1f m (drop %.1f) -> %s", className(d), eaten.cls, dist, drop,
+                            ok and tostring(msg) or "nothing to add"))
+                    else
+                        oz.skipped = oz.skipped + 1
+                        log(string.format("outzone: %s ate %s outside zone at %.1f m, game gave %.1f raw (%s)", className(d), eaten.cls,
+                            dist, gained, on and "game already paid" or "switched off"))
                     end
                 end
             end
         end
     end
     oz.lastFood, oz.lastNut = foodNow, nutNow
+    for pa, b in pairs(plantBase) do if now - b.seen > 60 then plantBase[pa] = nil end end
+    bonusTick = {}
 end
 
 local function outzoneStatus()
