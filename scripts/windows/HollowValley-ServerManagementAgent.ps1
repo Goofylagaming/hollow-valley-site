@@ -933,6 +933,12 @@ try {
                 }
                 return Invoke-EventAi -Admin -Arguments @('bossspawn', $target) -JobId $Job.id
             }
+            'wild_groups' {
+                # EventAI pack 9.5 wild groups: protected SmartQueue verb (owner + session checked by the mod)
+                $mode = [string]$p.mode
+                if ($mode -notin @('on', 'off', 'status')) { throw 'Rejected: unsupported wild packs setting.' }
+                return Invoke-EventAi -Admin -Arguments @('wildgroup', $mode) -JobId $Job.id
+            }
             'deino_land' {
                 $mode = [string]$p.mode
                 if ($mode -notin @('on', 'off', 'status')) { throw 'Rejected: unsupported Deino land setting.' }
