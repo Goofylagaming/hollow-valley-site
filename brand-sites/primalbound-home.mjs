@@ -10,6 +10,7 @@ export const primalboundLinks = {
   newsletter: ''
 };
 
+import { roadmapSection, roadmapStyles } from './primalbound-roadmap.mjs';
 const game = 'https://primalboundgame.com/web/';
 const updatesMail = 'mailto:support@primalboundgame.com?subject=Keep%20me%20posted%20on%20Primalbound&body=Please%20add%20me%20to%20the%20Primalbound%20update%20list.';
 const pressContact = 'contact@hollowvalleystudios.com';
@@ -20,7 +21,7 @@ const steamButton = (secondary = false) => primalboundLinks.steam ? button(prima
 const discordButton = primalboundLinks.discord ? button(primalboundLinks.discord, 'Join the Discord', true) : soon('Discord · opening soon');
 const updatesButton = button(primalboundLinks.newsletter || updatesMail, 'Get email updates', true);
 
-export const primalboundStyles = `
+export const primalboundStyles = roadmapStyles + `
 .trailer{margin:10px 0 0;background:#000;border:1px solid var(--line)}.trailer video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000}
 .soon{opacity:.6;cursor:default}.soon:hover{color:var(--ink);background:transparent}
 .features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:30px 0 20px}.features h3{margin:8px 0}.features p{font-size:16px}
@@ -60,6 +61,7 @@ export const primalboundHome = `<section class="hero"><img class="hero-logo" src
 <section class="section"><div class="eyebrow">Screenshots</div><h2>From the current build.</h2>${gallery}<p class="note"><a href="/press/">More media in the press kit →</a></p></section>
 <section class="section" id="follow"><div class="eyebrow">Follow development</div><h2>Be there for Early Access.</h2><p>Primalbound World is heading for Early Access. Wishlist it, join the community and get an email when there’s news.</p><div class="actions">${steamButton(true)}${discordButton}${updatesButton}</div></section>
 <div class="grid"><article class="card"><span class="number">01 / PC</span><h2>Primalbound World</h2><p>The main game, now being rebuilt in Unreal Engine 5. A new playtest is coming soon.</p><a href="/world/">About the playtest →</a></article><article class="card"><span class="number">02 / BROWSER</span><h2>Primalbound Web</h2><p>The browser RPG with its own cloud account service. Play at primalboundgame.com/web/.</p><a href="${game}">Enter Primalbound Web →</a></article></div>
+${roadmapSection}
 <section class="section"><h2>Find your bearings.</h2><p>Playing Primalbound Web? Its player guide and patch notes are here. A new World guide will arrive with the new playtest.</p><div class="actions">${button('/web/wiki/', 'Web player guide', true)}${button('/patch-notes/', 'Patch notes', true)}</div></section>`;
 
 export const primalboundWorld = `<section class="hero"><a class="crumb" href="/">← Primalbound</a><div class="eyebrow">Primalbound World · PC · Playtest coming soon</div><h1>A new playtest<br>is on its way.</h1><p class="lead">Primalbound World has been rebuilt from the ground up in Unreal Engine 5, with new combat, companions, skills, dungeons and bosses. The old playtest builds have been retired. The new playtest is coming soon.</p><div class="actions">${discordButton}${steamButton(true)}${updatesButton}</div>${trailer}</section>
