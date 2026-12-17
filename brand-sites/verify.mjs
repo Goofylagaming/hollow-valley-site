@@ -157,7 +157,9 @@ assert.ok(approvedGameLinks.some(url=>intro.includes('href="'+url+'"')),'Unrecog
 if(production) assert.ok(intro.includes('href="https://primalbound-cloud-preview.onrender.com/"')&&intro.includes('Open hosted game fallback'),'Static fallback must be explicit and must not loop');
 assert.ok(!intro.includes('href="https://primalboundgame.com/web/"'),'Web gateway must not redirect its Play button to itself');
 const worldIntro=await readFile(join(base,'world/index.html'),'utf8');
-assert.match(worldIntro,/primalbound-downloads\/releases\/latest/);
+// The Godot playtest is retired: the World page must not offer its downloads.
+assert.doesNotMatch(worldIntro,/primalbound-downloads\/releases/,'World page must not link to the retired playtest downloads');
+assert.match(worldIntro,/Playtest coming soon/);
 const notesHome=await readFile(join(base,'patch-notes/index.html'),'utf8');
 const webNotes=await readFile(join(base,'web/patch-notes/index.html'),'utf8');
 const worldNotes=await readFile(join(base,'world/patch-notes/index.html'),'utf8');
