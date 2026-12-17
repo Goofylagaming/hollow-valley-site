@@ -37,7 +37,7 @@ export const roadmapStages = [
     ['0.10.2', 'Controller and Steam Deck', 'Full controller play and text sized for small screens.'],
     ['0.10.3', 'What players found', 'Fixes and balance from the playtest.'],
     ['0.11.0', 'Demo', 'The first 10 lands and 500 stages as a free demo for Steam Next Fest.'],
-    ['1.0 EA', 'Early access', 'The launch version, with a new trailer, wiki and player guide. Planned for July 2027.']
+    ['1.0 EA', 'Early access', 'The launch version, with a new trailer, wiki and player guide.']
   ]},
   { title: 'Already in the game', tagline: 'Finished since the move to Unreal Engine 5', status: 'complete', items: [
     ['0.9.12', 'Family attacks and a busy town', 'An attack for each dinosaur family, and townspeople who work and chat.'],
