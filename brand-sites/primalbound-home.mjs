@@ -1,0 +1,74 @@
+// primalboundgame.com: the game's home page and press kit.
+// Fill in a link below when it exists and the button turns on by itself.
+export const primalboundLinks = {
+  // Steam store page, e.g. https://store.steampowered.com/app/1234567/Primalbound/
+  steam: '',
+  // Permanent Discord invite, e.g. https://discord.gg/yourinvite
+  discord: '',
+  // Mailing-list sign-up page (Buttondown, Mailchimp, Kit...). Until then the
+  // "Get updates" button opens an email to the support inbox.
+  newsletter: ''
+};
+
+const game = 'https://primalboundgame.com/web/';
+const updatesMail = 'mailto:support@primalboundgame.com?subject=Keep%20me%20posted%20on%20Primalbound&body=Please%20add%20me%20to%20the%20Primalbound%20update%20list.';
+const pressContact = 'contact@hollowvalleystudios.com';
+
+const button = (href, text, secondary = false) => `<a class="button ${secondary ? 'secondary' : ''}" href="${href}">${text} ↗</a>`;
+const soon = (text) => `<span class="button secondary soon" aria-disabled="true">${text}</span>`;
+const steamButton = (secondary = false) => primalboundLinks.steam ? button(primalboundLinks.steam, 'Wishlist on Steam', secondary) : soon('Wishlist on Steam · page coming soon');
+const discordButton = primalboundLinks.discord ? button(primalboundLinks.discord, 'Join the Discord', true) : soon('Discord · opening soon');
+const updatesButton = button(primalboundLinks.newsletter || updatesMail, 'Get email updates', true);
+
+export const primalboundStyles = `
+.trailer{margin:10px 0 0;background:#000;border:1px solid var(--line)}.trailer video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000}
+.soon{opacity:.6;cursor:default}.soon:hover{color:var(--ink);background:transparent}
+.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:30px 0 20px}.features h3{margin:8px 0}.features p{font-size:16px}
+.gallery{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:30px 0}.gallery a{display:block}.gallery img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--line)}
+.facts{display:grid;grid-template-columns:200px 1fr;gap:8px 24px;margin:24px 0;max-width:760px}.facts dt{color:var(--accent);font-size:13px;letter-spacing:.12em;text-transform:uppercase;padding-top:3px}.facts dd{margin:0;color:var(--muted)}
+.logo-preview{max-width:600px;width:100%;height:auto;border:1px solid var(--line);display:block;margin:20px 0}
+@media(max-width:800px){.features,.gallery{grid-template-columns:1fr}.facts{grid-template-columns:1fr;gap:2px}.facts dd{margin-bottom:12px}}
+`;
+
+const trailer = `<div class="trailer" id="trailer"><video controls preload="metadata" playsinline poster="/media/trailer-poster.jpg" aria-label="Primalbound World trailer"><source src="/media/primalbound-world-trailer.mp4" type="video/mp4">Your browser can’t play this video. <a href="/media/primalbound-world-trailer.mp4">Download the trailer</a>.</video></div>`;
+
+const shots = [
+  ['screenshot-mosswatch-fight.jpg', 'A hunter and raptor companion fighting in the Mosswatch forest'],
+  ['screenshot-catacombs.jpg', 'Exploring the Rootbound Catacombs'],
+  ['screenshot-ashen-badlands.jpg', 'Riding Ember across the lava fields of the Ashen Badlands'],
+  ['screenshot-boss-fight.jpg', 'Facing a boss dinosaur in the wild']
+];
+const gallery = `<div class="gallery">${shots.map(([file, alt]) => `<a href="/media/${file}"><img src="/media/${file}" alt="${alt}" loading="lazy" width="1280" height="720"></a>`).join('')}</div>`;
+
+const features = `<div class="features">
+<article class="card"><span class="number">EXPLORE</span><h3>A living wild</h3><p>Travel from the Mosswatch forest to the catacombs beneath it and on into the Ashen Badlands.</p></article>
+<article class="card"><span class="number">FIGHT</span><h3>Sword, shield, companion</h3><p>Block, strike and use special moves with a dinosaur companion fighting at your side.</p></article>
+<article class="card"><span class="number">RIDE</span><h3>Tame and ride</h3><p>Raise companions, saddle up and ride into the hunt.</p></article>
+<article class="card"><span class="number">GATHER</span><h3>Chop, mine, fish, cook</h3><p>Skills that keep working while you’re away, with your haul waiting when you return.</p></article>
+<article class="card"><span class="number">CRAFT</span><h3>Smith, craft, brew</h3><p>Forge ten tiers of gear and armour, brew potions and kit out your hunter.</p></article>
+<article class="card"><span class="number">CONQUER</span><h3>Bosses and story</h3><p>Clear every chamber, face the guardians and follow the story chapter by chapter.</p></article>
+</div>`;
+
+export const primalboundHome = `<section class="hero"><div class="eyebrow">Primalbound World · PC · In development</div><h1>Ride, fight and build<br>in a wild dinosaur world.</h1><p class="lead">Primalbound World is an adventure about exploring wild lands, raising dinosaur companions and bringing down the beasts that rule them. Now being built in Unreal Engine 5.</p><div class="actions">${steamButton()}${button('#trailer', 'Watch the trailer', true)}${button(game, 'Play on the web', true)}</div>${trailer}</section>
+<section class="section"><div class="eyebrow">What you’ll do</div><h2>One hunter. A whole wild world.</h2>${features}</section>
+<section class="section"><div class="eyebrow">Screenshots</div><h2>From the current build.</h2>${gallery}<p class="note"><a href="/press/">More media in the press kit →</a></p></section>
+<section class="section" id="follow"><div class="eyebrow">Follow development</div><h2>Be there for Early Access.</h2><p>Primalbound World is heading for Early Access. Wishlist it, join the community and get an email when there’s news.</p><div class="actions">${steamButton(true)}${discordButton}${updatesButton}</div></section>
+<div class="grid"><article class="card"><span class="number">01 / PC</span><h2>Primalbound World</h2><p>The main game. Read about the current playtest, downloads and patch notes.</p><a href="/world/">World details & downloads →</a></article><article class="card"><span class="number">02 / BROWSER</span><h2>Primalbound Web</h2><p>The browser RPG with its own cloud account service. Play at primalboundgame.com/web/.</p><a href="${game}">Enter Primalbound Web →</a></article></div>
+<section class="section"><h2>Find your bearings.</h2><p>World and Web have their own guides. Choose the right wiki for the version you play.</p><div class="actions">${button('/world/wiki/', 'World field guide', true)}${button('/web/wiki/', 'Web player guide', true)}${button('/patch-notes/', 'Patch notes', true)}</div></section>`;
+
+export const primalboundPress = `<section class="hero"><a class="crumb" href="/">← Primalbound</a><div class="eyebrow">Press kit</div><h1>Primalbound World<br>press kit.</h1><p class="lead">Everything you need to write about Primalbound World. Use any of these assets in coverage of the game.</p><div class="actions">${button('/media/primalbound-world-trailer.mp4', 'Download the trailer (MP4)')}${button('mailto:' + pressContact + '?subject=Primalbound%20press%20enquiry', 'Contact the studio', true)}</div></section>
+<section class="section" id="facts"><div class="eyebrow">Fact sheet</div><h2>At a glance.</h2><dl class="facts">
+<dt>Game</dt><dd>Primalbound World</dd>
+<dt>Developer</dt><dd>Hollow Valley Studios, an independent studio in Queensland, Australia</dd>
+<dt>Platform</dt><dd>Windows PC</dd>
+<dt>Engine</dt><dd>Unreal Engine 5</dd>
+<dt>Status</dt><dd>In development, heading for Early Access</dd>
+<dt>Genre</dt><dd>Action adventure with dinosaur companions, gathering and crafting</dd>
+<dt>Website</dt><dd><a href="https://primalboundgame.com/">primalboundgame.com</a></dd>
+<dt>Press contact</dt><dd><a href="mailto:${pressContact}">${pressContact}</a></dd>
+</dl></section>
+<section class="section" id="about"><div class="eyebrow">Description</div><h2>About the game.</h2><p><strong>Short:</strong> Ride, fight and build in a wild dinosaur world.</p><p><strong>Long:</strong> Primalbound World is an adventure about exploring wild lands, raising dinosaur companions and bringing down the beasts that rule them. Fight with sword and shield alongside your companion, gather and craft your way through ten tiers of gear, delve into catacombs and cross into the Ashen Badlands to face the bosses waiting there.</p>${features}</section>
+<section class="section" id="trailer-section"><div class="eyebrow">Trailer</div><h2>Watch and download.</h2>${trailer}<p class="note"><a href="/media/primalbound-world-trailer.mp4">Download the trailer (MP4, 720p)</a>. Ask us for the 1080p master.</p></section>
+<section class="section" id="screenshots"><div class="eyebrow">Screenshots</div><h2>Click for full size.</h2>${gallery}</section>
+<section class="section" id="logo"><div class="eyebrow">Logo</div><h2>Wordmark.</h2><img class="logo-preview" src="/media/primalbound-wordmark.svg" alt="Primalbound wordmark" width="1200" height="300"><p><a href="/media/primalbound-wordmark.svg">Download the wordmark (SVG)</a></p></section>
+<section class="section" id="studio"><div class="eyebrow">Studio</div><h2>Hollow Valley Studios.</h2><p>An independent studio in Queensland, Australia. Everything we make right now goes into Primalbound. <a href="https://hollowvalleystudios.com/">hollowvalleystudios.com</a></p></section>`;
