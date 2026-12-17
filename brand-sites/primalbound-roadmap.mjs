@@ -57,24 +57,18 @@ export const roadmapStages = [
 const pad = n => String(n).padStart(2, '0');
 const upcoming = roadmapStages.filter(s => s.status !== 'complete').reduce((n, s) => n + s.items.length, 0);
 
-const stage = (s, i) => `<details class="rm-stage${s.status === 'complete' ? ' rm-done' : ''}"><summary><span class="rm-num">${pad(i + 1)}</span><span class="rm-head"><strong>${s.title}</strong><small>${s.tagline} · ${s.items.length} ${s.status === 'complete' ? 'updates' : 'features'}</small></span><span class="rm-plus" aria-hidden="true"></span></summary><ol class="rm-items">${s.items.map(([v, name, text]) => `<li><span class="rm-ver">${v}</span><div><strong>${name}</strong>${s.status === 'complete' ? ' <span class="rm-tag">Complete</span>' : ''}<p>${text}</p></div></li>`).join('')}</ol></details>`;
+// The roadmap is shown as one graphic (media/roadmap/primalbound-world-roadmap.jpg,
+// 2160x2700, made from roadmapStages). Re-make the graphic when the stages change.
+// The same stages are kept as a hidden list for screen readers and search engines.
+const textList = roadmapStages.filter(s => s.status !== 'complete').map((s, i) => `<li>${pad(i + 1)} ${s.title}: ${s.items.map(([v, n]) => `${n} (${v})`).join(', ')}.</li>`).join('');
+const done = roadmapStages.find(s => s.status === 'complete');
 
-export const roadmapSection = `<section class="roadmap" id="roadmap"><div class="rm-top"><div><div class="eyebrow">The road ahead</div><h2>The future of<br><em>Primalbound World.</em></h2></div><div class="rm-count"><b>${upcoming}</b><span>features planned</span></div></div><p class="rm-lead">Explore what’s coming. Open a stage to see each update.</p><p class="rm-note">Version numbers and order can change as the game grows. Complete means it’s already in the game.</p><div class="rm-grid">${roadmapStages.map(stage).join('')}</div></section>`;
+export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg"><img src="/media/roadmap/primalbound-world-roadmap.jpg" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: six stages on the road to early access, with ${upcoming} features planned and ${done.items.length} updates already in the game."></a><ol class="rm-sr">${textList}</ol><p class="rm-note">Order and version numbers can change as the game grows.</p></section>`;
 
 export const roadmapStyles = `
-.roadmap{margin:60px 0;padding:44px 42px;border:1px solid #2f4a3c;border-radius:22px;background:linear-gradient(160deg,#16291f,#0f1d17 60%,#12221b)}
-.rm-top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px}.roadmap .eyebrow{color:#d9bf7a;font-weight:700}.roadmap h2{font-variant:small-caps;font-size:clamp(34px,4.4vw,52px);line-height:1.05;margin:16px 0 0;font-weight:700}.roadmap h2 em{font-style:normal;color:#7fd99b}
-.rm-count{text-align:center;padding-top:10px}.rm-count b{display:block;font:400 48px/1 Georgia,serif;color:#e6c97f}.rm-count span{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#e6c97f}
-.rm-lead{margin:26px 0 4px;color:var(--ink)}.rm-note{font-size:14px;margin:0 0 26px}
-.rm-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;align-items:start}
-.rm-stage{border-top:1px solid #2f4a3c}.rm-stage summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:16px;padding:20px 0}.rm-stage summary::-webkit-details-marker{display:none}
-.rm-num{flex:0 0 38px;height:38px;border:1px solid #4a6b55;border-radius:50%;display:grid;place-items:center;font-size:15px;color:#e6c97f}
-.rm-head{flex:1;min-width:0}.rm-head strong{display:block;font-size:17px}.rm-head small{display:block;font-size:14px;color:var(--muted)}
-.rm-plus:before{content:'+';font-size:24px;color:#7fd99b}.rm-stage[open] .rm-plus:before{content:'−'}
-.rm-stage summary:hover strong{color:#7fd99b}.rm-stage summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
-.rm-items{list-style:none;margin:0 0 20px;padding:0 0 0 54px;display:grid;gap:14px}.rm-items li{display:flex;gap:14px}.rm-items strong{font-size:15px}.rm-items p{margin:2px 0 0;font-size:14px;line-height:1.55}
-.rm-ver{flex:0 0 62px;font-size:12px;letter-spacing:.06em;color:#e6c97f;padding-top:3px}
-.rm-tag{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7fd99b;border:1px solid #3e6a4d;border-radius:20px;padding:1px 8px;margin-left:4px}
-.rm-done .rm-num{border-color:#7fd99b;color:#7fd99b}
-@media(max-width:800px){.roadmap{padding:30px 22px;border-radius:16px}.rm-grid{grid-template-columns:1fr}.rm-top{flex-direction:column}.rm-items{padding-left:0}.rm-count{text-align:left}}
+.roadmap{max-width:640px;margin:60px auto;text-align:center}
+.rm-pic{display:block;border-radius:20px;overflow:hidden;border:1px solid #2f4a3c;box-shadow:0 24px 60px rgba(0,0,0,.45)}.rm-pic img{display:block;width:100%;height:auto}
+.rm-pic:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.roadmap .rm-note{font-size:14px;margin:14px 0 0;color:var(--muted)}
+.rm-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 `;
