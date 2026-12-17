@@ -26,8 +26,10 @@ export const primalboundStyles = `
 .features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:30px 0 20px}.features h3{margin:8px 0}.features p{font-size:16px}
 .gallery{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:30px 0}.gallery a{display:block}.gallery img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--line)}
 .facts{display:grid;grid-template-columns:200px 1fr;gap:8px 24px;margin:24px 0;max-width:760px}.facts dt{color:var(--accent);font-size:13px;letter-spacing:.12em;text-transform:uppercase;padding-top:3px}.facts dd{margin:0;color:var(--muted)}
-.logo-preview{max-width:600px;width:100%;height:auto;border:1px solid var(--line);display:block;margin:20px 0}
-@media(max-width:800px){.features,.gallery{grid-template-columns:1fr}.facts{grid-template-columns:1fr;gap:2px}.facts dd{margin-bottom:12px}}
+.brand-logo{display:block;height:44px;width:auto}
+.hero-logo{display:block;width:min(360px,75%);height:auto;margin:-40px 0 22px}
+.logos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:24px 0}.logos figure{margin:0;border:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:10px}.logos figure.light{background:#efe9dc}.logos img{width:100%;height:150px;object-fit:contain}.logos figcaption{font-size:14px;color:var(--muted)}.logos figure.light figcaption{color:#3b3a33}.logos figcaption a{margin-right:12px}
+@media(max-width:800px){.logos{grid-template-columns:1fr}.features,.gallery{grid-template-columns:1fr}.facts{grid-template-columns:1fr;gap:2px}.facts dd{margin-bottom:12px}}
 `;
 
 const trailer = `<div class="trailer" id="trailer"><video controls preload="metadata" playsinline poster="/media/trailer-poster.jpg" aria-label="Primalbound World trailer"><source src="/media/primalbound-world-trailer.mp4" type="video/mp4">Your browser can’t play this video. <a href="/media/primalbound-world-trailer.mp4">Download the trailer</a>.</video></div>`;
@@ -40,6 +42,10 @@ const shots = [
 ];
 const gallery = `<div class="gallery">${shots.map(([file, alt]) => `<a href="/media/${file}"><img src="/media/${file}" alt="${alt}" loading="lazy" width="1280" height="720"></a>`).join('')}</div>`;
 
+const logoLink = (file, label) => `<a href="/media/logo/primalbound-world-${file}.png">${label}</a>`;
+const logoCard = (name, label, light = false) => `<figure${light ? ' class="light"' : ''}><img src="/media/logo/primalbound-world-${name}-${light ? 'colour-for-light-backgrounds' : 'colour'}.png" alt="Primalbound World ${label.toLowerCase()}" loading="lazy"><figcaption><strong>${label}</strong><br>${light ? logoLink(name + '-colour-for-light-backgrounds', 'Colour (light backgrounds)') + logoLink(name + '-black', 'Black') : logoLink(name + '-colour', 'Colour') + logoLink(name + '-white', 'White')}</figcaption></figure>`;
+const logoGrid = `<div class="logos">${logoCard('stacked', 'Stacked logo')}${logoCard('stacked', 'Stacked logo', true)}${logoCard('horizontal', 'Horizontal logo')}${logoCard('horizontal', 'Horizontal logo', true)}${logoCard('wordmark', 'Wordmark')}${logoCard('wordmark', 'Wordmark', true)}<figure><img src="/media/logo/primalbound-world-emblem-colour.png" alt="Primalbound World emblem" loading="lazy"><figcaption><strong>Emblem</strong><br>${logoLink('emblem-colour', 'Colour')}${logoLink('emblem-white', 'White')}${logoLink('emblem-black', 'Black')}</figcaption></figure></div>`;
+
 const features = `<div class="features">
 <article class="card"><span class="number">EXPLORE</span><h3>A living wild</h3><p>Travel from the Mosswatch forest to the catacombs beneath it and on into the Ashen Badlands.</p></article>
 <article class="card"><span class="number">FIGHT</span><h3>Sword, shield, companion</h3><p>Block, strike and use special moves with a dinosaur companion fighting at your side.</p></article>
@@ -49,7 +55,7 @@ const features = `<div class="features">
 <article class="card"><span class="number">CONQUER</span><h3>Bosses and story</h3><p>Clear every chamber, face the guardians and follow the story chapter by chapter.</p></article>
 </div>`;
 
-export const primalboundHome = `<section class="hero"><div class="eyebrow">Primalbound World · PC · In development</div><h1>Ride, fight and build<br>in a wild dinosaur world.</h1><p class="lead">Primalbound World is an adventure about exploring wild lands, raising dinosaur companions and bringing down the beasts that rule them. Now being built in Unreal Engine 5.</p><div class="actions">${steamButton()}${button('#trailer', 'Watch the trailer', true)}${button(game, 'Play on the web', true)}</div>${trailer}</section>
+export const primalboundHome = `<section class="hero"><img class="hero-logo" src="/media/logo/hero.png" alt="Primalbound World logo" width="1000" height="673"><div class="eyebrow">PC · In development</div><h1>Ride, fight and build<br>in a wild dinosaur world.</h1><p class="lead">Primalbound World is an adventure about exploring wild lands, raising dinosaur companions and bringing down the beasts that rule them. Now being built in Unreal Engine 5.</p><div class="actions">${steamButton()}${button('#trailer', 'Watch the trailer', true)}${button(game, 'Play on the web', true)}</div>${trailer}</section>
 <section class="section"><div class="eyebrow">What you’ll do</div><h2>One hunter. A whole wild world.</h2>${features}</section>
 <section class="section"><div class="eyebrow">Screenshots</div><h2>From the current build.</h2>${gallery}<p class="note"><a href="/press/">More media in the press kit →</a></p></section>
 <section class="section" id="follow"><div class="eyebrow">Follow development</div><h2>Be there for Early Access.</h2><p>Primalbound World is heading for Early Access. Wishlist it, join the community and get an email when there’s news.</p><div class="actions">${steamButton(true)}${discordButton}${updatesButton}</div></section>
@@ -70,5 +76,5 @@ export const primalboundPress = `<section class="hero"><a class="crumb" href="/"
 <section class="section" id="about"><div class="eyebrow">Description</div><h2>About the game.</h2><p><strong>Short:</strong> Ride, fight and build in a wild dinosaur world.</p><p><strong>Long:</strong> Primalbound World is an adventure about exploring wild lands, raising dinosaur companions and bringing down the beasts that rule them. Fight with sword and shield alongside your companion, gather and craft your way through ten tiers of gear, delve into catacombs and cross into the Ashen Badlands to face the bosses waiting there.</p>${features}</section>
 <section class="section" id="trailer-section"><div class="eyebrow">Trailer</div><h2>Watch and download.</h2>${trailer}<p class="note"><a href="/media/primalbound-world-trailer.mp4">Download the trailer (MP4, 720p)</a>. Ask us for the 1080p master.</p></section>
 <section class="section" id="screenshots"><div class="eyebrow">Screenshots</div><h2>Click for full size.</h2>${gallery}</section>
-<section class="section" id="logo"><div class="eyebrow">Logo</div><h2>Wordmark.</h2><img class="logo-preview" src="/media/primalbound-wordmark.svg" alt="Primalbound wordmark" width="1200" height="300"><p><a href="/media/primalbound-wordmark.svg">Download the wordmark (SVG)</a></p></section>
+<section class="section" id="logo"><div class="eyebrow">Logo</div><h2>Logos and emblem.</h2><p>Use the colour versions on dark backgrounds and the “for light backgrounds” versions on light ones. Transparent PNGs, 3000 px wide (emblem 2048 px).</p>${logoGrid}<p><a href="/media/logo/primalbound-world-logo.pdf">Download the full logo sheet (PDF)</a></p></section>
 <section class="section" id="studio"><div class="eyebrow">Studio</div><h2>Hollow Valley Studios.</h2><p>An independent studio in Queensland, Australia. Everything we make right now goes into Primalbound. <a href="https://hollowvalleystudios.com/">hollowvalleystudios.com</a></p></section>`;
