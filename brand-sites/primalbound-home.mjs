@@ -27,7 +27,7 @@ export const primalboundStyles = `
 .gallery{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:30px 0}.gallery a{display:block}.gallery img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--line)}
 .facts{display:grid;grid-template-columns:200px 1fr;gap:8px 24px;margin:24px 0;max-width:760px}.facts dt{color:var(--accent);font-size:13px;letter-spacing:.12em;text-transform:uppercase;padding-top:3px}.facts dd{margin:0;color:var(--muted)}
 .brand-logo{display:block;height:44px;width:auto}
-.hero-logo{display:block;width:min(440px,80%);height:auto;margin:0 0 28px}
+.hero-logo{display:block;width:min(360px,75%);height:auto;margin:-40px 0 22px}
 .logos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:24px 0}.logos figure{margin:0;border:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:10px}.logos figure.light{background:#efe9dc}.logos img{width:100%;height:150px;object-fit:contain}.logos figcaption{font-size:14px;color:var(--muted)}.logos figure.light figcaption{color:#3b3a33}.logos figcaption a{margin-right:12px}
 @media(max-width:800px){.logos{grid-template-columns:1fr}.features,.gallery{grid-template-columns:1fr}.facts{grid-template-columns:1fr;gap:2px}.facts dd{margin-bottom:12px}}
 `;
@@ -55,7 +55,7 @@ const features = `<div class="features">
 <article class="card"><span class="number">CONQUER</span><h3>Bosses and story</h3><p>Clear every chamber, face the guardians and follow the story chapter by chapter.</p></article>
 </div>`;
 
-export const primalboundHome = `<section class="hero"><img class="hero-logo" src="/media/logo/hero.png" alt="Primalbound World logo" width="1000" height="673"><div class="eyebrow">Primalbound World · PC · In development</div><h1>Ride, fight and build<br>in a wild dinosaur world.</h1><p class="lead">Primalbound World is an adventure about exploring wild lands, raising dinosaur companions and bringing down the beasts that rule them. Now being built in Unreal Engine 5.</p><div class="actions">${steamButton()}${button('#trailer', 'Watch the trailer', true)}${button(game, 'Play on the web', true)}</div>${trailer}</section>
+export const primalboundHome = `<section class="hero"><img class="hero-logo" src="/media/logo/hero.png" alt="Primalbound World logo" width="1000" height="673"><div class="eyebrow">PC · In development</div><h1>Ride, fight and build<br>in a wild dinosaur world.</h1><p class="lead">Primalbound World is an adventure about exploring wild lands, raising dinosaur companions and bringing down the beasts that rule them. Now being built in Unreal Engine 5.</p><div class="actions">${steamButton()}${button('#trailer', 'Watch the trailer', true)}${button(game, 'Play on the web', true)}</div>${trailer}</section>
 <section class="section"><div class="eyebrow">What you’ll do</div><h2>One hunter. A whole wild world.</h2>${features}</section>
 <section class="section"><div class="eyebrow">Screenshots</div><h2>From the current build.</h2>${gallery}<p class="note"><a href="/press/">More media in the press kit →</a></p></section>
 <section class="section" id="follow"><div class="eyebrow">Follow development</div><h2>Be there for Early Access.</h2><p>Primalbound World is heading for Early Access. Wishlist it, join the community and get an email when there’s news.</p><div class="actions">${steamButton(true)}${discordButton}${updatesButton}</div></section>
