@@ -1,6 +1,7 @@
 // Public Hollow Valley Studios website offer.
 // Checkout on the site is the one-off AUD $500 Website Setup Payment Link only.
 // The monthly managed-service payment link is sent privately on launch day.
+import { showBusinessServices } from './business-visibility.mjs';
 
 export const websiteSetupCheckout = 'https://buy.stripe.com/dRm6oIffs4n1fdBc831oI00';
 
@@ -58,9 +59,41 @@ const homeBusiness = {
   '@graph': [business]
 };
 
+// While business services are hidden the homepage describes a game studio only.
+const homeStudio = {
+  '@context': 'https://schema.org',
+  '@graph': [{
+    '@type': 'Organization',
+    '@id': 'https://hollowvalleystudios.com/#studio',
+    name: 'Hollow Valley Studios',
+    url: 'https://hollowvalleystudios.com/',
+    email: 'contact@hollowvalleystudios.com',
+    description: 'Independent Queensland game studio making Primalbound.',
+    sameAs: [
+      'https://primalboundgame.com/',
+      'https://www.facebook.com/hollowvalleystudios',
+      'https://www.instagram.com/hollowvalleystudios/'
+    ]
+  }]
+};
+
 const jsonLd = (data) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
 
-export const studioHomeHead = `<link rel="canonical" href="https://hollowvalleystudios.com/">
+export const studioDescription = 'Hollow Valley Studios is an independent Queensland game studio making Primalbound, a dinosaur adventure for PC and the browser.';
+
+const gamesHomeHead = `<link rel="canonical" href="https://hollowvalleystudios.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hollow Valley Studios">
+<meta property="og:locale" content="en_AU">
+<meta property="og:url" content="https://hollowvalleystudios.com/">
+<meta property="og:title" content="Hollow Valley Studios — Home of Primalbound">
+<meta property="og:description" content="${studioDescription}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Hollow Valley Studios — Home of Primalbound">
+<meta name="twitter:description" content="${studioDescription}">
+${jsonLd(homeStudio)}`;
+
+const businessHomeHead = `<link rel="canonical" href="https://hollowvalleystudios.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Hollow Valley Studios">
 <meta property="og:locale" content="en_AU">
@@ -71,6 +104,8 @@ export const studioHomeHead = `<link rel="canonical" href="https://hollowvalleys
 <meta name="twitter:title" content="Hollow Valley Studios — Games, websites & digital tools">
 <meta name="twitter:description" content="Managed websites for local businesses: AUD $500 setup + AUD $50/month. Queensland-built games and digital tools.">
 ${jsonLd(homeBusiness)}`;
+
+export const studioHomeHead = showBusinessServices ? businessHomeHead : gamesHomeHead;
 
 export const websitesHead = `<link rel="canonical" href="https://hollowvalleystudios.com/websites/">
 <meta property="og:type" content="website">
@@ -198,7 +233,24 @@ export const websitesAfter = `<nav class="hvs-ctabar" id="hvs-ctabar" aria-label
 })();
 </script>`;
 
-export const hollowValleySitemap = `<?xml version="1.0" encoding="UTF-8"?>
+const gamesSitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://hollowvalleystudios.com/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://hollowvalleystudios.com/merch/</loc>
+    <lastmod>2026-11-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+</urlset>
+`;
+
+const businessSitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://hollowvalleystudios.com/</loc>
@@ -262,6 +314,8 @@ export const hollowValleySitemap = `<?xml version="1.0" encoding="UTF-8"?>
   </url>
 </urlset>
 `;
+
+export const hollowValleySitemap = showBusinessServices ? businessSitemap : gamesSitemap;
 
 export const hollowValleyRobots = `User-agent: *
 Allow: /

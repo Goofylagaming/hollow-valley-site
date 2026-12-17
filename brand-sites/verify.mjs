@@ -2,6 +2,7 @@ import {readFile,readdir,stat} from 'node:fs/promises';
 import {relative,resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
+import {showBusinessServices,businessRoutes} from './business-visibility.mjs';
 const root=fileURLToPath(new URL('./dist/', import.meta.url));
 const production=process.argv.includes('--production');
 let count=0;
@@ -222,7 +223,10 @@ for(const site of ['primalbound','hollow-valley']){
 
 const hvs=resolve(root,'hollow-valley');
 const setupCheckout='https://buy.stripe.com/dRm6oIffs4n1fdBc831oI00';
-const publishedRoutes=[
+// While business services are hidden their built pages live in dist/hidden-business/,
+// outside the published folder; the business checks below still run against them.
+const biz=showBusinessServices?hvs:resolve(root,'hidden-business');
+const publishedRoutes=showBusinessServices?[
  'https://hollowvalleystudios.com/',
  'https://hollowvalleystudios.com/websites/',
  'https://hollowvalleystudios.com/tradie/',
@@ -233,7 +237,16 @@ const publishedRoutes=[
  'https://hollowvalleystudios.com/gigmatch/musician/',
  'https://hollowvalleystudios.com/gigmatch/venue/',
  'https://hollowvalleystudios.com/merch/'
+]:[
+ 'https://hollowvalleystudios.com/',
+ 'https://hollowvalleystudios.com/merch/'
 ];
+if(!showBusinessServices){
+ for(const route of businessRoutes){
+  await assert.rejects(stat(join(hvs,route)),'Hidden business route is still published: /'+route+'/');
+  await stat(join(biz,route));
+ }
+}
 const sitemap=await readFile(join(hvs,'sitemap.xml'),'utf8');
 assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]),publishedRoutes,'Sitemap must list the live Hollow Valley routes');
 const robots=await readFile(join(hvs,'robots.txt'),'utf8');
@@ -252,8 +265,8 @@ async function scanPublished(dir){
  }
 }
 await scanPublished(hvs);
-assert.deepEqual([...new Set(stripeUrls)],[setupCheckout+'\nwebsites/index.html'],'Only the AUD $500 setup Payment Link is published');
-const websites=await readFile(join(hvs,'websites','index.html'),'utf8');
+assert.deepEqual([...new Set(stripeUrls)],showBusinessServices?[setupCheckout+'\nwebsites/index.html']:[],'Only the AUD $500 setup Payment Link is published');
+const websites=await readFile(join(biz,'websites','index.html'),'utf8');
 assert.match(websites,/content="Managed websites for Queensland tradies and local businesses:/);
 assert.match(websites,/rel="canonical" href="https:\/\/hollowvalleystudios\.com\/websites\/"/);
 assert.match(websites,/property="og:title" content="Managed Business Websites in Queensland \| Hollow Valley Studios"/);
@@ -271,12 +284,19 @@ assert.equal(offerLd['@graph'][1].offers.priceSpecification[1].price,'50.00');
 const studioHome=await readFile(join(hvs,'index.html'),'utf8');
 assert.match(studioHome,/rel="canonical" href="https:\/\/hollowvalleystudios\.com\/"/);
 assert.match(studioHome,/property="og:site_name" content="Hollow Valley Studios"/);
-assert.match(studioHome,/href="\/websites\/#hvs-enquire"/);
 assert.doesNotMatch(studioHome,/buy\.stripe\.com|checkout\.stripe\.com/);
 const homeLd=JSON.parse(studioHome.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
-assert.ok([].concat(homeLd['@graph'][0]['@type']).includes('LocalBusiness'));
-assert.match(await readFile(join(hvs,'daymark','index.html'),'utf8'),/Can we cover Saturday\?/);
-const daymarkPage=await readFile(join(hvs,'daymark','index.html'),'utf8');
+if(showBusinessServices){
+ assert.match(studioHome,/href="\/websites\/#hvs-enquire"/);
+ assert.ok([].concat(homeLd['@graph'][0]['@type']).includes('LocalBusiness'));
+}else{
+ assert.ok(![].concat(homeLd['@graph'][0]['@type']).includes('LocalBusiness'),'Studio homepage must not advertise business services while hidden');
+ assert.doesNotMatch(studioHome,/\/websites\/|\/tradie\/|\/daymark\/|\/council\/|\/gigmatch\/|AUD|\$50|Business Tools|Websites for Businesses/,'Studio homepage must not show business services while hidden');
+ assert.match(studioHome,/Home of Primalbound/);
+ assert.match(studioHome,/href="https:\/\/primalboundgame\.com\/"/);
+}
+assert.match(await readFile(join(biz,'daymark','index.html'),'utf8'),/Can we cover Saturday\?/);
+const daymarkPage=await readFile(join(biz,'daymark','index.html'),'utf8');
 const pilot=daymarkPage.match(/<section class="panel pilot" id="pilot"[\s\S]*?<\/section>/);
 assert.ok(pilot,'The Daymark page explains what a pilot includes');
 assert.match(pilot[0],/four-week/);
@@ -289,7 +309,7 @@ assert.match(pilot[0],/href="mailto:contact@hollowvalleystudios\.com\?subject=Da
   const elements={};
   const element=id=>elements[id]??={textContent:'',value:0,hidden:id==='saturday-row',disabled:false,href:'',listeners:{},setAttribute(){},addEventListener(type,fn){this.listeners[type]=fn;}};
   const desk={dataset:{budget:attr('budget'),base:attr('base'),extra:attr('extra')}};
-  runInNewContext(await readFile(join(hvs,'daymark','demo.js'),'utf8'),{Number,String,document:{querySelector:s=>s==='[data-desk]'?desk:null,getElementById:element}});
+  runInNewContext(await readFile(join(biz,'daymark','demo.js'),'utf8'),{Number,String,document:{querySelector:s=>s==='[data-desk]'?desk:null,getElementById:element}});
   assert.equal(element('cost').textContent,'$960');
   assert.equal(element('balance').textContent,'$340');
   element('change').listeners.click();
@@ -301,7 +321,7 @@ assert.match(pilot[0],/href="mailto:contact@hollowvalleystudios\.com\?subject=Da
   element('change').listeners.click();
   assert.equal(element('balance').textContent,'$340','Removing Saturday restores the remaining wage budget');
 }
-assert.match(await readFile(join(hvs,'council','index.html'),'utf8'),/HVS Civic AI/);
+assert.match(await readFile(join(biz,'council','index.html'),'utf8'),/HVS Civic AI/);
 if(production){
  const indexable=[];
  async function collectIndexable(dir){
