@@ -63,12 +63,11 @@ const upcoming = roadmapStages.filter(s => s.status !== 'complete').reduce((n, s
 const textList = roadmapStages.filter(s => s.status !== 'complete').map((s, i) => `<li>${pad(i + 1)} ${s.title}: ${s.items.map(([v, n]) => `${n} (${v})`).join(', ')}.</li>`).join('');
 const done = roadmapStages.find(s => s.status === 'complete');
 
-export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg"><img src="/media/roadmap/primalbound-world-roadmap.jpg" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: six stages on the road to early access, with ${upcoming} features planned and ${done.items.length} updates already in the game."></a><ol class="rm-sr">${textList}</ol><p class="rm-note">Order and version numbers can change as the game grows.</p></section>`;
+export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg"><img src="/media/roadmap/primalbound-world-roadmap.jpg" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: six stages on the road to early access, with ${upcoming} features planned and ${done.items.length} updates already in the game."></a><ol class="rm-sr">${textList}</ol></section>`;
 
 export const roadmapStyles = `
 .roadmap{max-width:640px;margin:60px auto;text-align:center}
 .rm-pic{display:block;border-radius:20px;overflow:hidden;border:1px solid #2f4a3c;box-shadow:0 24px 60px rgba(0,0,0,.45)}.rm-pic img{display:block;width:100%;height:auto}
 .rm-pic:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
-.roadmap .rm-note{font-size:14px;margin:14px 0 0;color:var(--muted)}
 .rm-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 `;
