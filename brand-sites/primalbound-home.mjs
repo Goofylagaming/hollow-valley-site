@@ -33,15 +33,33 @@ export const primalboundStyles = roadmapStyles + `
 @media(max-width:800px){.logos{grid-template-columns:1fr}.features,.gallery{grid-template-columns:1fr}.facts{grid-template-columns:1fr;gap:2px}.facts dd{margin-bottom:12px}}
 `;
 
-const trailer = `<div class="trailer" id="trailer"><video controls preload="metadata" playsinline poster="/media/trailer-poster.jpg" aria-label="Primalbound World trailer"><source src="/media/primalbound-world-trailer.mp4" type="video/mp4">Your browser can’t play this video. <a href="/media/primalbound-world-trailer.mp4">Download the trailer</a>.</video></div>`;
+const trailer = `<div class="trailer" id="trailer"><video controls preload="metadata" playsinline poster="/media/trailer-poster.jpg?v=0913" aria-label="Primalbound World trailer"><source src="/media/primalbound-world-trailer.mp4?v=0913" type="video/mp4">Your browser can’t play this video. <a href="/media/primalbound-world-trailer.mp4">Download the trailer</a>.</video></div>`;
 
+// Screenshots from version 0.9.13 (the new dinosaurs), 1920x1080 in media/screenshots/.
 const shots = [
-  ['screenshot-mosswatch-fight.jpg', 'A hunter and raptor companion fighting in the Mosswatch forest'],
-  ['screenshot-catacombs.jpg', 'Exploring the Rootbound Catacombs'],
-  ['screenshot-ashen-badlands.jpg', 'Riding Ember across the lava fields of the Ashen Badlands'],
-  ['screenshot-boss-fight.jpg', 'Facing a boss dinosaur in the wild']
+  ['01-tyrannosaurus-mossjaw-alpha', 'The Mossjaw Alpha, a T. rex, in the Mosswatch forest'],
+  ['02-spinosaurus', 'A Spinosaurus in the Mosswatch forest'],
+  ['03-infernal-allosaurus', 'The Infernal Allosaurus in the Ashen Badlands'],
+  ['04-carnotaurus', 'A Carnotaurus in the Ashen Badlands'],
+  ['05-frosthowl', 'Frosthowl, an ice-crusted horned dinosaur, in the snow'],
+  ['06-ironjaw-abomination', 'The Ironjaw Abomination in the snow'],
+  ['07-therizinosaurus', 'A Therizinosaurus among desert ruins'],
+  ['08-triceratops', 'A Triceratops among desert ruins'],
+  ['09-void-stalker', 'The Void Stalker on the Glimmerhold Approach'],
+  ['10-deinocheirus', 'A Deinocheirus near a village'],
+  ['11-stegosaurus', 'A Stegosaurus near a village'],
+  ['12-riding-ember', 'The hunter riding Ember, a raptor companion'],
+  ['13-riding-veilstalker', 'The hunter riding Veilstalker'],
+  ['14-riding-tidefang', 'The hunter riding Tidefang'],
+  ['15-carnotaurus-charge', 'A Carnotaurus charging the hunter'],
+  ['16-mossjaw-alpha-fight', 'The hunter and a raptor companion fighting the Mossjaw Alpha'],
+  ['17-mossjaw-alpha-stomp', 'The Mossjaw Alpha lunging at the hunter'],
+  ['18-mossjaw-alpha-charge', 'The Mossjaw Alpha stomping the ground']
 ];
-const gallery = `<div class="gallery">${shots.map(([file, alt]) => `<a href="/media/${file}"><img src="/media/${file}" alt="${alt}" loading="lazy" width="1280" height="720"></a>`).join('')}</div>`;
+const homeShots = ['16-mossjaw-alpha-fight', '14-riding-tidefang', '03-infernal-allosaurus', '05-frosthowl', '09-void-stalker', '02-spinosaurus'];
+const galleryOf = list => `<div class="gallery">${list.map(([file, alt]) => `<a href="/media/screenshots/${file}.jpg"><img src="/media/screenshots/${file}.jpg" alt="${alt}" loading="lazy" width="1920" height="1080"></a>`).join('')}</div>`;
+const gallery = galleryOf(homeShots.map(id => shots.find(([file]) => file === id)));
+const pressGallery = galleryOf(shots);
 
 const logoLink = (file, label) => `<a href="/media/logo/primalbound-world-${file}.png">${label}</a>`;
 const logoCard = (name, label, light = false) => `<figure${light ? ' class="light"' : ''}><img src="/media/logo/primalbound-world-${name}-${light ? 'colour-for-light-backgrounds' : 'colour'}.png" alt="Primalbound World ${label.toLowerCase()}" loading="lazy"><figcaption><strong>${label}</strong><br>${light ? logoLink(name + '-colour-for-light-backgrounds', 'Colour (light backgrounds)') + logoLink(name + '-black', 'Black') : logoLink(name + '-colour', 'Colour') + logoLink(name + '-white', 'White')}</figcaption></figure>`;
@@ -81,6 +99,6 @@ export const primalboundPress = `<section class="hero"><a class="crumb" href="/"
 </dl></section>
 <section class="section" id="about"><div class="eyebrow">Description</div><h2>About the game.</h2><p><strong>Short:</strong> Ride, fight and build in a wild dinosaur world.</p><p><strong>Long:</strong> Primalbound World is an adventure about exploring wild lands, raising dinosaur companions and bringing down the beasts that rule them. Fight with sword and shield alongside your companion, gather and craft your way through ten tiers of gear, delve into catacombs and cross into the Ashen Badlands to face the bosses waiting there.</p>${features}</section>
 <section class="section" id="trailer-section"><div class="eyebrow">Trailer</div><h2>Watch and download.</h2>${trailer}<p class="note"><a href="/media/primalbound-world-trailer.mp4">Download the trailer (MP4, 720p)</a>. Ask us for the 1080p master.</p></section>
-<section class="section" id="screenshots"><div class="eyebrow">Screenshots</div><h2>Click for full size.</h2>${gallery}</section>
+<section class="section" id="screenshots"><div class="eyebrow">Screenshots</div><h2>Click for full size.</h2>${pressGallery}</section>
 <section class="section" id="logo"><div class="eyebrow">Logo</div><h2>Logos and emblem.</h2><p>Use the colour versions on dark backgrounds and the “for light backgrounds” versions on light ones. Transparent PNGs, 3000 px wide (emblem 2048 px).</p>${logoGrid}<p><a href="/media/logo/primalbound-world-logo.pdf">Download the full logo sheet (PDF)</a></p></section>
 <section class="section" id="studio"><div class="eyebrow">Studio</div><h2>Hollow Valley Studios.</h2><p>An independent studio in Queensland, Australia. Everything we make right now goes into Primalbound. <a href="https://hollowvalleystudios.com/">hollowvalleystudios.com</a></p></section>`;
