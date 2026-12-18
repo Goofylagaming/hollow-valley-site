@@ -5,7 +5,7 @@
   if(!lists.length)return;
   const WEB_FEED="https://primalbound-web-preview.onrender.com/release-info.json";
   const WORLD_FEED="https://api.github.com/repos/Goofylagaming/primalbound-downloads/releases?per_page=75";
-  const rank=value=>{const match=String(value).match(/^[WM](\d+)(?:\.(\d+))?$/i);return match?Number(match[1])*1000+Number(match[2]||0):-1;};
+  const rank=value=>{const unreal=String(value).match(/^(\d+)\.(\d+)\.(\d+)$/);if(unreal)return 10000000+Number(unreal[1])*1000000+Number(unreal[2])*1000+Number(unreal[3]);const match=String(value).match(/^[WM](\d+)(?:\.(\d+))?$/i);return match?Number(match[1])*1000+Number(match[2]||0):-1;};
   const key=value=>String(value).toLowerCase().replace(/[^a-z0-9]+/g,"-");
   const allowedUrl=url=>typeof url==="string"&&(
     url.startsWith("https://github.com/Goofylagaming/primalbound-downloads/releases/tag/")||
@@ -107,5 +107,7 @@
       }
     }
   });}
-  [...new Set(lists.map(x=>x.dataset.releaseList))].filter(x=>x==="web"||x==="world").forEach(fetchFeed);
+  // World's Godot releases were retired and Unreal builds go to a private playtest channel,
+  // so World notes come from the archive only. normalizeWorld stays for a future public feed.
+  [...new Set(lists.map(x=>x.dataset.releaseList))].filter(x=>x==="web").forEach(fetchFeed);
 })();

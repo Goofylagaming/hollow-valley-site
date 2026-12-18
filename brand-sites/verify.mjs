@@ -175,6 +175,8 @@ for(const [guide,label] of [[web,'web'],[world,'world']]){
  assert.ok(guide.includes('href="'+(label==='web'?'/patch-notes/web/':'/world/patch-notes/')+'"'),'Patch notes cross-link missing');
 }
 assert.ok(notesHome.includes('href="/patch-notes/web/"')&&notesHome.includes('href="/world/patch-notes/"'));
+// Unreal versions (0.9.x) sort above the archived Godot M versions.
+assert.ok(worldNotes.indexOf('data-release-key="0.9.15"')>-1&&worldNotes.indexOf('data-release-key="0.9.15"')<worldNotes.indexOf('data-release-key="M36.7"'),'World patch notes must list 0.9.15 above the Godot archive');
 assert.ok(notesJs.includes('normalizeWeb')&&notesJs.includes('normalizeWorld'),'Live release listeners missing');
 assert.ok(notesCss.includes('.release-card'),'Patch note styles missing');
 const merchHome=await readFile(join(root,'hollow-valley','index.html'),'utf8');

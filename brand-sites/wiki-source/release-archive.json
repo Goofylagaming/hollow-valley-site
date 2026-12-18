@@ -768,6 +768,123 @@
   ],
   "world": [
     {
+      "version": "0.9.15",
+      "title": "Primalbound World 0.9.15 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "18 new animals. Sarcosuchus, Kaprosuchus, Megalania and Dimetrodon share a new crocodile body with jaws that open, and 14 new meat eaters run from Compsognathus to Carcharodontosaurus.",
+        "Deinosuchus is rebuilt as a real crocodile.",
+        "Each land now has its own animals and its own guardians.",
+        "The outfitter works her camp, and townspeople come in four bodies and three colours.",
+        "Bows, crossbows and thrown weapons have their own skills on keys 2 to 4: a fan of shots, a vault shot, and Arrow Rain, Piercing Bolt or Blade Barrage.",
+        "Riding is fixed: the hunter sits on his companion's back with his legs around it, on all 47 rideable animals at every size."
+      ]
+    },
+    {
+      "version": "0.9.14",
+      "title": "Primalbound World 0.9.14 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "Loot comes in five grades and lies on the ground as the real weapon or armour piece.",
+        "Homesteads follow their land, and each land's resources go to its stockpile.",
+        "Press Z to sheathe or draw your weapon.",
+        "Two-handed weapons are held properly in both hands."
+      ]
+    },
+    {
+      "version": "0.9.13",
+      "title": "Primalbound World 0.9.13 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "New bodies, skin and moves for 39 of the 40 dinosaurs, built from a new set of models.",
+        "Smoother bodies, scaly skin, better eyes and teeth, and markings of their own for each species."
+      ]
+    },
+    {
+      "version": "0.9.12",
+      "title": "Primalbound World 0.9.12 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "Every dinosaur family has an attack of its own.",
+        "Townspeople go about their work and chat with each other."
+      ]
+    },
+    {
+      "version": "0.9.11",
+      "title": "Primalbound World 0.9.11 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "Graphics settings are picked to suit your PC on first start.",
+        "New How to Play pages."
+      ]
+    },
+    {
+      "version": "0.9.10",
+      "title": "Primalbound World 0.9.10 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "Story Chapter Two, with Cindra.",
+        "More help through your first half hour."
+      ]
+    },
+    {
+      "version": "0.9.9",
+      "title": "Primalbound World 0.9.9 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "Nest raids, outposts and arena events.",
+        "Storage space doubled."
+      ]
+    },
+    {
+      "version": "0.9.8",
+      "title": "Primalbound World 0.9.8 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "Perks for your skills.",
+        "Town jobs.",
+        "Finds of its own for each land."
+      ]
+    },
+    {
+      "version": "0.9.7",
+      "title": "Primalbound World 0.9.7 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "Breeding, with a family tree and heirs for your companions."
+      ]
+    },
+    {
+      "version": "0.9.6",
+      "title": "Primalbound World 0.9.6 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "Species that counter each other.",
+        "Roles for each companion in your pack."
+      ]
+    },
+    {
+      "version": "0.9.5",
+      "title": "Primalbound World 0.9.5 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "Pack orders and formations."
+      ]
+    },
+    {
+      "version": "0.9.4",
+      "title": "Primalbound World 0.9.4 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "Champions carry their own weapons.",
+        "A dodge roll and better blocking.",
+        "Feet stay planted on the ground."
+      ]
+    },
+    {
+      "version": "0.9.3",
+      "title": "Primalbound World 0.9.3 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "Skilling areas are spread out across each land, so there is room to work."
+      ]
+    },
+    {
+      "version": "0.9.2",
+      "title": "Primalbound World 0.9.2 \u2014 Unreal Engine 5 playtest",
+      "notes": [
+        "Gathering spots last longer, and loot that doesn't fit piles up on the ground.",
+        "Auto-skilling on a timer."
+      ]
+    },
+    {
       "version": "M36.7",
       "title": "Primalbound World M36.7 \u2014 Windows playtest",
       "notes": [
