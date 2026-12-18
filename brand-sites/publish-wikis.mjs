@@ -8,7 +8,8 @@ const archive=JSON.parse(await readFile(join(src,'release-archive.json'),'utf8')
 const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const plain=x=>String(x??'').replace(/\*\*/g,'').replace(/\x60/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1');
 const slug=x=>String(x).toLowerCase().replace(/[^a-z0-9]+/g,'-');
-const rank=x=>{const m=String(x).match(/^[WM](\d+)(?:\.(\d+))?$/);return m?Number(m[1])*1000+Number(m[2]||0):-1;};
+// W82.3 (Web), M36.7 (Godot World) and 0.9.15 (Unreal World). Unreal versions sort above the Godot ones.
+const rank=x=>{const u=String(x).match(/^(\d+)\.(\d+)\.(\d+)$/);if(u)return 10000000+Number(u[1])*1000000+Number(u[2])*1000+Number(u[3]);const m=String(x).match(/^[WM](\d+)(?:\.(\d+))?$/);return m?Number(m[1])*1000+Number(m[2]||0):-1;};
 for(const mode of ['web','world']){
  const arr=archive[mode];
  if(!Array.isArray(arr)||arr.length<3)throw Error('Missing archived releases: '+mode);
@@ -34,13 +35,13 @@ function frame(title,desc,url,main,dynamic=false){
 }
 function notesPage(mode){
  const label=mode==='web'?'Web':'World / Desktop';
- const desc=mode==='web'?'Verified browser-game updates, fixes and save changes.':'Published Windows playtest features, fixes and save compatibility.';
+ const desc=mode==='web'?'Verified browser-game updates, fixes and save changes.':'Unreal Engine 5 playtest updates since the move, then the archived notes from the earlier Godot playtest.';
  const latest=ordered(mode)[0];
  const body='<main class="notes-page" id="main-content"><p class="eyebrow">Primalbound '+label+' · Release history</p><h1>'+label+' Patch Notes</h1><p class="portal-intro">'+desc+'</p><div class="notes-actions"><a class="btn" href="/'+mode+'/wiki/">Read the Player Guide</a><a class="btn secondary" href="/'+(mode==='web'?'world':'web')+'/patch-notes/">Other game patch notes</a></div><section class="release-area" data-release-area><label class="release-label" for="release-search">Search changes and versions</label><input id="release-search" type="search" class="search-input" data-release-search placeholder="Search patch notes…"><p class="feed-status" data-release-status role="status">Archived through '+esc(latest.version)+'; checking for newer published notes.</p>'+list(mode)+'</section><p class="notes-disclaimer">Web patch notes follow the verified Web Preview build. World patch notes follow published Windows releases. These games have separate saves and progression.</p></main>';
  return frame(label+' Patch Notes',desc,'/'+mode+'/patch-notes/',body,true);
 }
 function hub(){
- const cards=['web','world'].map(mode=>'<section class="portal-card"><p class="card-label">'+esc(ordered(mode)[0].version)+' · Latest archived</p><h2>Primalbound '+(mode==='web'?'Web':'World / Desktop')+'</h2><p>'+(mode==='web'?'Browser game updates, fixes, balance and save changes.':'Windows playtest releases, mechanics and save compatibility.')+'</p><div class="card-buttons"><a class="btn" href="/'+mode+'/patch-notes/">View Patch Notes</a><a class="btn secondary" href="/'+mode+'/wiki/">Player Guide</a></div></section>').join('');
+ const cards=['web','world'].map(mode=>'<section class="portal-card"><p class="card-label">'+esc(ordered(mode)[0].version)+' · Latest archived</p><h2>Primalbound '+(mode==='web'?'Web':'World / Desktop')+'</h2><p>'+(mode==='web'?'Browser game updates, fixes, balance and save changes.':'Unreal Engine 5 playtest updates, plus the archived Godot playtest notes.')+'</p><div class="card-buttons"><a class="btn" href="/'+mode+'/patch-notes/">View Patch Notes</a><a class="btn secondary" href="/'+mode+'/wiki/">Player Guide</a></div></section>').join('');
  return frame('Primalbound Patch Notes','Web and World version history.','/patch-notes/','<main class="notes-page" id="main-content"><p class="eyebrow">Release history</p><h1>Primalbound Patch Notes</h1><p class="portal-intro">Choose your game to see verified updates and the current player guide.</p><div class="portal-grid">'+cards+'</div></main>',false);
 }
 function wiki(mode,source){
