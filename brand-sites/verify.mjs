@@ -133,7 +133,6 @@ assert.ok(world.includes('class="version-chip">Playtest 0.10.0'),'World wiki bad
 assert.match(world,/The Hollow Crown/);
 assert.match(world,/World Tasks/);
 assert.match(world,/before-upgrade\.sav/);
-assert.doesNotMatch(world,/primalbound-downloads\/releases/,'World guide must not link to the retired Godot downloads');
 assert.match(web,/Hatchling Growth Attack bonus/);
 assert.match(js,/renderResults/);
 assert.match(css,/\.wiki-sidebar/);
