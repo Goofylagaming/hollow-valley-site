@@ -768,6 +768,21 @@
   ],
   "world": [
     {
+      "version": "0.11.0",
+      "title": "Primalbound World 0.11.0 \u2014 the Drowned Delta",
+      "notes": [
+        "The Drowned Delta opens as the third land with quests: the main quest The Drowned Count in five steps, and eight side quests.",
+        "Finishing The Drowned Count unseals the Delta's stage 150 guardian and opens gear tier 9. The Sunken Archive step opens gear tier 8.",
+        "Story Chapter Three, The Drowned Count: five scenes in Reedhaven and the Tideglass Shrine with Razorcrest.",
+        "Six World Tasks for the Delta, paid in Bones: Reed Cutter, Net and Line, Marsh Patrol, Light the Stilt Lamps, Into the Archive and Stalker Season.",
+        "A Saddle for a Giant gives the giant saddle, so the biggest companions can be ridden.",
+        "Win a duel with a wild Beipiaosaurus in A Feathered Flock to add it to your companions.",
+        "Fixed: champion duel buttons in the Quests tab now say where to go, instead of \"No such animal lives here\". This also fixes Emberjaw's duel.",
+        "Fixed: older saves past stage 150 now get gear tier 8 as well as tier 9.",
+        "Companion growth is rebalanced."
+      ]
+    },
+    {
       "version": "0.10.0",
       "title": "Primalbound World 0.10.0 \u2014 the core, reworked",
       "notes": [

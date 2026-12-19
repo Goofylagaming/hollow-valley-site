@@ -129,7 +129,8 @@ assert.match(web,/15 → 16/);
 assert.match(web,/Moss-Crowned Colossus/);
 assert.match(web,/9–13 stamina/);
 // The World guide follows the Unreal playtest (0.10.0); the Godot M36.7 guide is retired.
-assert.ok(world.includes('class="version-chip">Playtest 0.10.0'),'World wiki badge not updated to 0.10.0');
+assert.ok(world.includes('class="version-chip">Playtest 0.11.0'),'World wiki badge not updated to 0.11.0');
+assert.match(world,/Drowned Delta/);
 assert.match(world,/The Hollow Crown/);
 assert.match(world,/World Tasks/);
 assert.match(world,/before-upgrade\.sav/);
