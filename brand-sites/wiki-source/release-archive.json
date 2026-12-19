@@ -768,6 +768,30 @@
   ],
   "world": [
     {
+      "version": "0.11.2",
+      "title": "Primalbound World 0.11.2 \u2014 save backups, controllers and melee",
+      "notes": [
+        "Rolling save backups: one when your save loads and one every half hour of play, keeping the newest five of each.",
+        "New \"Restore a backup\" page on the start screen shows each backup's date, stage and play time. Restoring backs up your current game first.",
+        "If the game crashes, it writes a short crash report on your PC. The next start tells you and offers the folder. Nothing is sent anywhere.",
+        "Controllers and Steam Deck: you can enter a name with the pad alone, A lights the first button on a page, and the Deck gets bigger text and panels.",
+        "Smoother one-handed melee. Blade Flurry is one flowing combo, Whirlwind keeps the feet planted, and Leap keeps the shield in front.",
+        "Battleaxe, mace and warhammer get a real overhead Earthshatter slam and a new light combo.",
+        "Fixed: the Outfitter heading no longer runs under the Melee button."
+      ]
+    },
+    {
+      "version": "0.11.1",
+      "title": "Primalbound World 0.11.1 \u2014 Drowned Delta balance",
+      "notes": [
+        "Drowned Delta guardians at stages 110 to 140 now take about a minute to beat, and the sealed stage 150 guardian about a minute and a half.",
+        "The Razorcrest duel is a longer, fairer fight.",
+        "The Delta spitter roost gate is easier to break.",
+        "Buttons locked behind a quest (arena, outposts, nursery, homestead, Slayer) now look locked, with a padlock and the quest's name.",
+        "Older Trail Scout, Boneguard and Iron Warden gear keeps its name and level, but now has the stats of its gear tier."
+      ]
+    },
+    {
       "version": "0.11.0",
       "title": "Primalbound World 0.11.0 \u2014 the Drowned Delta",
       "notes": [
