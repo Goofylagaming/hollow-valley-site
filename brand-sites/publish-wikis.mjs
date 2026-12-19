@@ -47,7 +47,7 @@ function hub(){
 function wiki(mode,source){
  const verified=mode==='web'
   ? source.match(/Latest verified Web Preview:\s*(W\d+(?:\.\d+)?)/)?.[1]
-  : source.match(/published Primalbound World\/Desktop (M\d+(?:\.\d+)?)/i)?.[1];
+  : source.match(/published Primalbound World\/Desktop (M\d+(?:\.\d+)?|\d+\.\d+\.\d+)/i)?.[1];
  if(!verified||!archive[mode].some(x=>x.version===verified))throw Error('Wiki guide version is not archived: '+mode+' '+verified);
  let html=addNav(source),last=ordered(mode)[0],baseline=verified;
  if(mode==='web'){
