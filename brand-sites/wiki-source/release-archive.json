@@ -768,6 +768,22 @@
   ],
   "world": [
     {
+      "version": "0.10.0",
+      "title": "Primalbound World 0.10.0 \u2014 the core, reworked",
+      "notes": [
+        "Quests. 28 quests across the Verdant Expanse and the Ashen Badlands, led by the main quests The Hollow Crown and The Ember Crown. Each land's stage-50 guardian stays sealed until its main quest is done, and quests earn quest points.",
+        "World Tasks. Each land's smaller jobs for bones, coins and other prizes are now called World Tasks, so they don't get mixed up with story quests. The message log filter is now Quests & Tasks.",
+        "Combat level, and Combat is merged into Melee.",
+        "15 gear tiers, a new one every 5 to 10 levels, with new armour sets. Gear needs a level to wear and make.",
+        "Skill hoods at level 50 and capes at 99, each with stats and a perk, plus the Quest cape and the Max cape. Wearing two or more capes gives a trimmed cape.",
+        "Companions are won in a duel. New saves start without a free companion: win A Fair Fight to get your first. Saddles come in three sizes, bought for coins or made with Crafting, and any companion can be ridden.",
+        "Companions, the homestead, Slayer, breeding, outposts and arena events open through quests on new saves. Old saves keep everything they had, and quests you are already past are counted as done.",
+        "Making skills now keep working while the game is closed: pick one on the Skills page.",
+        "Balance: bosses and guardians retuned, and nest raids now take about a minute.",
+        "Music starts at 55% volume."
+      ]
+    },
+    {
       "version": "0.9.15",
       "title": "Primalbound World 0.9.15 \u2014 Unreal Engine 5 playtest",
       "notes": [
