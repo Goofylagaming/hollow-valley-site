@@ -3,15 +3,7 @@
 // when the plan changes; the feature count and numbering update themselves.
 // status: 'planned' | 'working' | 'complete'
 export const roadmapStages = [
-  { title: 'The core, reworked', tagline: 'Being designed now', status: 'working', items: [
-    ['', 'Idle play you can step into', 'Auto play does the grind, even while the game is closed. Stepping in clears stages faster and pays more.'],
-    ['', 'Quests that open the world', 'More than 20 quests, led by main quests such as The Hollow Crown and The Ember Crown. Each land’s guardian is sealed until its quests are done.'],
-    ['', 'Combat level and gear levels', 'One combat level shows how strong you are, and gear needs skill levels to wear and make.'],
-    ['', '15 gear tiers', 'A new tier every 5 to 10 levels, with more armour sets to work toward.'],
-    ['', 'Skill hoods and capes', 'A hood at level 50 and a cape at 99 in every skill, each with stats and a perk of its own.'],
-    ['', 'Duel to recruit, saddle to ride', 'Beat an animal in a duel to win it as a companion, then make or buy a saddle to ride it.']
-  ]},
-  { title: 'Dinosaur models', tagline: 'Every animal rebuilt', items: [
+  { title: 'Dinosaur models', tagline: 'Every animal rebuilt', status: 'working', items: [
     ['', 'Horned, armoured and long-necked', 'Plant eaters on the Triceratops, Stegosaurus and Parasaurolophus bodies, and the first long-necked giants.'],
     ['', 'Fliers and odd reptiles', 'A new Pteranodon body with flying moves, more pterosaurs, Lystrosaurus, Moschops, Carbonemys and Titanoboa.'],
     ['', 'Hybrids, mutants and bosses', 'New bodies for mutants, hybrids and boss dinosaurs, and colour varieties for each land.'],
@@ -45,6 +37,7 @@ export const roadmapStages = [
     ['', 'Early access', 'The launch version, with a new trailer, wiki and player guide.']
   ]},
   { title: 'Already in the game', tagline: 'Finished since the move to Unreal Engine 5', status: 'complete', items: [
+    ['0.10.0', 'The core, reworked', 'Quests that open the world, a combat level, 15 gear tiers, skill hoods and capes, duels to win companions, saddles to ride them, and making skills that keep working while the game is closed.'],
     ['0.9.15', 'New animals and real riding', '18 new animals including a crocodile family, animals of its own for each land, skills for bows and thrown weapons, and riders who sit properly on all 47 rideable animals.'],
     ['0.9.14', 'Real loot', 'Loot in five grades that lies on the ground as the real item, homesteads that follow their land, and a key to sheathe your weapon.'],
     ['0.9.13', 'New dinosaurs', 'New bodies, skin and moves for 39 of the 40 dinosaurs.'],
@@ -71,7 +64,7 @@ const upcoming = roadmapStages.filter(s => s.status !== 'complete').reduce((n, s
 const textList = roadmapStages.filter(s => s.status !== 'complete').map((s, i) => `<li>${pad(i + 1)} ${s.title}: ${s.items.map(([v, n]) => v ? `${n} (${v})` : n).join(', ')}.</li>`).join('');
 const done = roadmapStages.find(s => s.status === 'complete');
 
-export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg?v=20261218"><img src="/media/roadmap/primalbound-world-roadmap.jpg?v=20261218" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: the core of the game being reworked, then five more stages on the road to early access, with ${upcoming} features planned and ${done.items.length} updates already in the game."></a><ol class="rm-sr">${textList}</ol></section>`;
+export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg?v=20261219"><img src="/media/roadmap/primalbound-world-roadmap.jpg?v=20261219" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: new dinosaur models being built now, then four more stages on the road to early access, with ${upcoming} features planned and ${done.items.length} updates already in the game."></a><ol class="rm-sr">${textList}</ol></section>`;
 
 export const roadmapStyles = `
 .roadmap{max-width:640px;margin:60px auto;text-align:center}
