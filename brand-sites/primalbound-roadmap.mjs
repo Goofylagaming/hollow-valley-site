@@ -23,7 +23,6 @@ export const roadmapStages = [
     ['', 'Big town orders', 'Large shared orders that use up full stockpiles, with new homestead buildings as rewards.']
   ]},
   { title: 'Story and world', tagline: 'More to discover', items: [
-    ['', 'Chapter Three', 'New story in a new land with its own boss.'],
     ['', 'Chapter Four', 'The next part of the story, with quests that use your pack and homestead.'],
     ['', 'A fuller world', 'Field events, hidden places, weather that matters and more sounds in every land.'],
     ['', '10 to 15 hours of goals', 'Chapters, quests and unlocks tuned into one clear path for new players.']
@@ -37,6 +36,7 @@ export const roadmapStages = [
     ['', 'Early access', 'The launch version, with a new trailer, wiki and player guide.']
   ]},
   { title: 'Already in the game', tagline: 'Finished since the move to Unreal Engine 5', status: 'complete', items: [
+    ['0.11.0', 'The Drowned Delta', 'A third land with its own main quest, eight side quests, World Tasks and Story Chapter Three.'],
     ['0.10.0', 'The core, reworked', 'Quests that open the world, a combat level, 15 gear tiers, skill hoods and capes, duels to win companions, saddles to ride them, and making skills that keep working while the game is closed.'],
     ['0.9.15', 'New animals and real riding', '18 new animals including a crocodile family, animals of its own for each land, skills for bows and thrown weapons, and riders who sit properly on all 47 rideable animals.'],
     ['0.9.14', 'Real loot', 'Loot in five grades that lies on the ground as the real item, homesteads that follow their land, and a key to sheathe your weapon.'],
@@ -64,7 +64,7 @@ const upcoming = roadmapStages.filter(s => s.status !== 'complete').reduce((n, s
 const textList = roadmapStages.filter(s => s.status !== 'complete').map((s, i) => `<li>${pad(i + 1)} ${s.title}: ${s.items.map(([v, n]) => v ? `${n} (${v})` : n).join(', ')}.</li>`).join('');
 const done = roadmapStages.find(s => s.status === 'complete');
 
-export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg?v=20261219"><img src="/media/roadmap/primalbound-world-roadmap.jpg?v=20261219" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: new dinosaur models being built now, then four more stages on the road to early access, with ${upcoming} features planned and ${done.items.length} updates already in the game."></a><ol class="rm-sr">${textList}</ol></section>`;
+export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg?v=20261219b"><img src="/media/roadmap/primalbound-world-roadmap.jpg?v=20261219b" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: new dinosaur models being built now, then four more stages on the road to early access, with ${upcoming} features planned and ${done.items.length} updates already in the game."></a><ol class="rm-sr">${textList}</ol></section>`;
 
 export const roadmapStyles = `
 .roadmap{max-width:640px;margin:60px auto;text-align:center}
