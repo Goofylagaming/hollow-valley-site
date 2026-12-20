@@ -33,8 +33,9 @@
     if(item.published){
       const time=document.createElement("time");
       time.dateTime=item.published;
-      time.textContent=item.published;
-      meta.append(document.createTextNode(" · "),time);
+      const d=String(item.published).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      time.textContent=d?Number(d[3])+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(d[2])-1]+" "+d[1]:item.published;
+      meta.append(document.createTextNode(" · Added "),time);
     }
     const bullets=document.createElement("ul");
     for(const note of item.notes){

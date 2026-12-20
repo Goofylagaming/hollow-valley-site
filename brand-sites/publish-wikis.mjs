@@ -14,7 +14,7 @@ for(const mode of ['web','world']){
  const arr=archive[mode];
  if(!Array.isArray(arr)||arr.length<3)throw Error('Missing archived releases: '+mode);
  const seen=new Set();
- for(const x of arr){if(rank(x.version)<0||seen.has(x.version)||typeof x.title!=='string'||!Array.isArray(x.notes)||!x.notes.length||x.notes.some(s=>typeof s!=='string'||!s.trim()))throw Error('Invalid archived release: '+x.version);seen.add(x.version);}
+ for(const x of arr){if(rank(x.version)<0||seen.has(x.version)||typeof x.title!=='string'||!Array.isArray(x.notes)||!x.notes.length||x.notes.some(s=>typeof s!=='string'||!s.trim()))throw Error('Invalid archived release: '+x.version);if(mode==='world'&&/^\d+\.\d+\.\d+$/.test(x.version)&&!/^\d{4}-\d{2}-\d{2}$/.test(String(x.published||'')))throw Error('World patch note needs the date it went in (published: YYYY-MM-DD): '+x.version);seen.add(x.version);}
 }
 const webSource=await readFile(join(src,'web/wiki/index.html'),'utf8');
 const worldSource=await readFile(join(src,'world/wiki/index.html'),'utf8');
@@ -23,10 +23,13 @@ const navHeader=(addNav(webSource).match(/<header class="site-header">[\s\S]*?<\
 const footer=(webSource.match(/<footer class="footer">[\s\S]*?<\/footer>/)||[])[0];
 if(!navHeader||!footer)throw Error('Wiki header/footer unavailable');
 const ordered=mode=>archive[mode].slice().sort((a,b)=>rank(b.version)-rank(a.version));
+// Patch-note dates read "21 Dec 2026" (each Unreal entry's published day, Brisbane time).
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const niceDate=x=>{const m=String(x).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?Number(m[3])+' '+MONTHS[Number(m[2])-1]+' '+m[1]:String(x);};
 function card(entry,hidden=false){
  const source=String(entry.source||'');
  const safe=/^https:\/\/github\.com\/Goofylagaming\/primalbound-downloads\/releases\/tag\//.test(source);
- return '<article '+(hidden?'hidden ':'')+'class="release-card" id="release-'+slug(entry.version)+'" data-release-key="'+esc(entry.version)+'" data-release-rank="'+rank(entry.version)+'"><p class="release-meta"><strong>'+esc(entry.version)+'</strong>'+(entry.published?' · <time datetime="'+esc(entry.published)+'">'+esc(entry.published)+'</time>':'')+'</p><h3>'+esc(plain(entry.title))+'</h3><ul>'+entry.notes.map(note=>'<li>'+esc(plain(note))+'</li>').join('')+'</ul>'+(safe?'<a class="release-source" href="'+esc(source)+'" rel="noopener noreferrer">Release source</a>':'')+'</article>';
+ return '<article '+(hidden?'hidden ':'')+'class="release-card" id="release-'+slug(entry.version)+'" data-release-key="'+esc(entry.version)+'" data-release-rank="'+rank(entry.version)+'"><p class="release-meta"><strong>'+esc(entry.version)+'</strong>'+(entry.published?' · Added <time datetime="'+esc(entry.published)+'">'+esc(niceDate(entry.published))+'</time>':'')+'</p><h3>'+esc(plain(entry.title))+'</h3><ul>'+entry.notes.map(note=>'<li>'+esc(plain(note))+'</li>').join('')+'</ul>'+(safe?'<a class="release-source" href="'+esc(source)+'" rel="noopener noreferrer">Release source</a>':'')+'</article>';
 }
 function list(mode,limit=0){return '<div class="notes-list" data-release-list="'+mode+'"'+(limit?' data-limit="'+limit+'"':'')+'>'+ordered(mode).map((entry,i)=>card(entry,limit>0&&i>=limit)).join('\n')+'</div>';}
 function frame(title,desc,url,main,dynamic=false){
@@ -55,7 +58,7 @@ function wiki(mode,source){
   html=html.replace(/class="version-chip">(?:Web )?Preview W\d+(?:\.\d+)?(?: · full guide updated)?/,'class="version-chip">Web Preview '+esc(verified)+' · full guide updated');
   if(html===previous)throw Error('Missing Web wiki version badge');
  }
- const intro='<section class="release-area release-inline" data-release-area id="guide-release-updates"><div class="release-inline-heading"><p class="eyebrow">Updated gameplay instructions</p><h2>What changed in '+(mode==='web'?'Web':'World')+'</h2><p>Read these verified release changes alongside the detailed player guide. Release-specific instructions have been incorporated through '+baseline+' and should not be confused with newer gameplay updates.</p><p class="feed-status" data-release-status role="status">Latest verified release: '+esc(last.version)+(last.published?' ('+esc(last.published)+')':'')+'.</p></div>'+list(mode,3)+'<a class="btn secondary" href="/'+mode+'/patch-notes/">Read all '+(mode==='web'?'Web':'World')+' Patch Notes</a></section>';
+ const intro='<section class="release-area release-inline" data-release-area id="guide-release-updates"><div class="release-inline-heading"><p class="eyebrow">Updated gameplay instructions</p><h2>What changed in '+(mode==='web'?'Web':'World')+'</h2><p>Read these verified release changes alongside the detailed player guide. Release-specific instructions have been incorporated through '+baseline+' and should not be confused with newer gameplay updates.</p><p class="feed-status" data-release-status role="status">Latest verified release: '+esc(last.version)+(last.published?' (added '+esc(niceDate(last.published))+')':'')+'.</p></div>'+list(mode,3)+'<a class="btn secondary" href="/'+mode+'/patch-notes/">Read all '+(mode==='web'?'Web':'World')+' Patch Notes</a></section>';
  if(!html.includes('<div class="search-results"')||!html.includes('</body>'))throw Error('Unrecognized wiki HTML: '+mode);
  html=html.replace('<div class="search-results"',intro+'<div class="search-results"');
  html=html.replace('<p class="sidebar-title"','<a class="sidebar-patch-link" href="/'+mode+'/patch-notes/">Patch Notes</a><p class="sidebar-title"');
