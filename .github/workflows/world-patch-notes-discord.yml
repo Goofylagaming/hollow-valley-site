@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'World version to post again, e.g. 0.11.5'
+        description: 'World version to post again, e.g. 0.11.5, or all for every Unreal version oldest first'
         required: true
 concurrency:
   group: world-patch-notes-discord

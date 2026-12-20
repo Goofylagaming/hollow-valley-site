@@ -4,7 +4,7 @@
 //   node brand-sites/post-world-notes-discord.mjs --before <old release-archive.json>
 //       posts every World version that is in the current archive but not in the old one
 //   node brand-sites/post-world-notes-discord.mjs --version 0.11.5
-//       posts that one version again (manual run)
+//       posts that one version again (manual run); --version all posts every Unreal version, oldest first
 //   add --dry-run to print the messages instead of sending them
 //
 // The webhook URL comes from the DISCORD_WORLD_UPDATES_WEBHOOK environment variable
@@ -30,7 +30,10 @@ const niceDate = x => {const m = String(x || '').match(/^(\d{4})-(\d{2})-(\d{2})
 const plain = x => String(x ?? '').replace(/\*\*/g, '').replace(/`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
 
 let toPost;
-if (arg('--version')) {
+if (arg('--version') === 'all') {
+  // Every Unreal version, oldest first, so the newest ends up as the latest message.
+  toPost = current.filter(e => rank(e.version) >= 0);
+} else if (arg('--version')) {
   toPost = current.filter(e => e.version === arg('--version'));
   if (!toPost.length) throw Error('No World patch note for version ' + arg('--version'));
 } else if (arg('--before')) {
@@ -83,7 +86,7 @@ if (channel_id !== CHANNEL_ID) throw Error('The webhook posts to channel ' + cha
 for (const entry of toPost) {
   for (let attempt = 1; ; attempt++) {
     const res = await fetch(hook + '?wait=true', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(message(entry))});
-    if (res.ok) { console.log('Posted ' + entry.version + ' to Discord.'); break; }
+    if (res.ok) { const sent = await res.json().catch(() => ({})); console.log('Posted ' + entry.version + ' to Discord (message ' + (sent.id || '?') + ').'); break; }
     if (res.status === 429 && attempt < 4) {
       const wait = Number((await res.json().catch(() => ({}))).retry_after || 2);
       await new Promise(r => setTimeout(r, Math.ceil(wait * 1000) + 250));
