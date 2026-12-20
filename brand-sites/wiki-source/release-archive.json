@@ -768,6 +768,19 @@
   ],
   "world": [
     {
+      "version": "0.11.6",
+      "published": "2026-12-21",
+      "title": "Primalbound World 0.11.6 — painted hub icons and story frames",
+      "notes": [
+        "Painted hub icons, the ? button, the search glass, the NEW tag and the parchment help card replace the stand-ins.",
+        "Story scenes show the ornate dialogue frame with a brass nameplate, and a portrait ring for characters who have a portrait, such as Warden Maren.",
+        "Flarestep and Phase Step have their own spell icons.",
+        "The World atlas tier buttons show T1 to T11, so nothing is cut off.",
+        "Deinocheirus now walks on two legs.",
+        "This update is a bigger download than usual, about 419 MB."
+      ]
+    },
+    {
       "version": "0.11.5",
       "published": "2026-12-21",
       "title": "Primalbound World 0.11.5 — six menu hubs",
