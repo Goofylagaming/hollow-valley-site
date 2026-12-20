@@ -1,0 +1,49 @@
+name: Post World patch notes to Discord
+# When a new Primalbound World patch note lands on the website branch, post it to
+# the Discord "world updates" channel. Needs the repository secret
+# DISCORD_WORLD_UPDATES_WEBHOOK (a webhook made in that channel's settings).
+on:
+  push:
+    branches:
+      - production/brand-websites-20261026
+    paths:
+      - 'brand-sites/wiki-source/release-archive.json'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'World version to post again, e.g. 0.11.5'
+        required: true
+concurrency:
+  group: world-patch-notes-discord
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Archive before this push
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git fetch --depth=1 origin "$BEFORE" 2>/dev/null || true
+          git show "$BEFORE:brand-sites/wiki-source/release-archive.json" > /tmp/before.json 2>/dev/null \
+            || git show HEAD^:brand-sites/wiki-source/release-archive.json > /tmp/before.json
+      - name: Post new notes
+        if: github.event_name == 'push'
+        env:
+          DISCORD_WORLD_UPDATES_WEBHOOK: ${{ secrets.DISCORD_WORLD_UPDATES_WEBHOOK }}
+        run: node brand-sites/post-world-notes-discord.mjs --before /tmp/before.json
+      - name: Post one version
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DISCORD_WORLD_UPDATES_WEBHOOK: ${{ secrets.DISCORD_WORLD_UPDATES_WEBHOOK }}
+          VERSION: ${{ inputs.version }}
+        run: node brand-sites/post-world-notes-discord.mjs --version "$VERSION"

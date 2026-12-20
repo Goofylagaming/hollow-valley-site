@@ -158,6 +158,9 @@ const webNotes=await readFile(join(base,'web/patch-notes/index.html'),'utf8');
 const worldNotes=await readFile(join(base,'world/patch-notes/index.html'),'utf8');
 const notesJs=await readFile(join(base,'assets/release-notes.js'),'utf8');
 const notesCss=await readFile(join(base,'assets/release-notes.css'),'utf8');
+// Every World patch note shows the date it went in.
+assert.match(worldNotes,/<strong>0\.11\.5<\/strong> · Added <time datetime="2026-12-21">21 Dec 2026<\/time>/,'World patch notes must show the date each change went in');
+assert.match(worldNotes,/<strong>0\.9\.2<\/strong> · Added <time datetime="2026-12-17">17 Dec 2026<\/time>/);
 for(const [notes,label,expectedVersion] of [[webNotes,'web','W31'],[worldNotes,'world','M36.4']]){
  assert.match(notes,new RegExp(expectedVersion.replace('.','\\.')),'Missing release '+expectedVersion);
  assert.ok(notes.includes('data-release-list="'+label+'"'));

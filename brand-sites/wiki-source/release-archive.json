@@ -768,7 +768,44 @@
   ],
   "world": [
     {
+      "version": "0.11.5",
+      "published": "2026-12-21",
+      "title": "Primalbound World 0.11.5 — six menu hubs",
+      "notes": [
+        "The menus are merged into six hubs along the top: Hero (I), Quests (J), Pack (B), Town & Home (V), Challenges (U) and World (X), each with a few tabs.",
+        "Every tab has a ? that says what it is for, when to come there and what opens it.",
+        "Find a page (keyboard) looks a page up by its new or old name, for example \"stockpile\".",
+        "Tabs that a quest opens stay hidden until then, and are marked NEW the first time you see them.",
+        "Controller: LB and RB change hub, LT and RT change tab, and Y opens the ? card. K, M, T and O still open their pages."
+      ]
+    },
+    {
+      "version": "0.11.4",
+      "published": "2026-12-20",
+      "title": "Primalbound World 0.11.4 — a new look for every page",
+      "notes": [
+        "Painted wood panels with fossil corners, carved buttons and tabs, and gear slots ringed in their tier's colour.",
+        "A gold ring shows where the controller is on every page.",
+        "Pictures for gear, materials, skills, spells, combat moves, companions, Field Book species, buildings, lodge missions and the menu.",
+        "Story scenes have a dialogue frame with the speaker's portrait, and a loading screen shows while you travel.",
+        "Text sizes and layouts are as before."
+      ]
+    },
+    {
+      "version": "0.11.3",
+      "published": "2026-12-20",
+      "title": "Primalbound World 0.11.3 — bolder champion weapons and fight fixes",
+      "notes": [
+        "The champions' weapons are bigger and bolder: Emberjaw's molten axe head, Razorcrest's longer glowing twin blades, Nightquill's heavier venom bow and Sunleaf's larger sun staff.",
+        "Guardian fights no longer stall when the pack is called or a new sound plays.",
+        "Skarn's aura now shows properly.",
+        "A travelling champion who ends up inside the ground is stood back on it.",
+        "The download is about 70 MB smaller."
+      ]
+    },
+    {
       "version": "0.11.2",
+      "published": "2026-12-19",
       "title": "Primalbound World 0.11.2 \u2014 save backups, controllers and melee",
       "notes": [
         "Rolling save backups: one when your save loads and one every half hour of play, keeping the newest five of each.",
@@ -782,6 +819,7 @@
     },
     {
       "version": "0.11.1",
+      "published": "2026-12-19",
       "title": "Primalbound World 0.11.1 \u2014 Drowned Delta balance",
       "notes": [
         "Drowned Delta guardians at stages 110 to 140 now take about a minute to beat, and the sealed stage 150 guardian about a minute and a half.",
@@ -793,6 +831,7 @@
     },
     {
       "version": "0.11.0",
+      "published": "2026-12-19",
       "title": "Primalbound World 0.11.0 \u2014 the Drowned Delta",
       "notes": [
         "The Drowned Delta opens as the third land with quests: the main quest The Drowned Count in five steps, and eight side quests.",
@@ -808,6 +847,7 @@
     },
     {
       "version": "0.10.0",
+      "published": "2026-12-19",
       "title": "Primalbound World 0.10.0 \u2014 the core, reworked",
       "notes": [
         "Quests. 28 quests across the Verdant Expanse and the Ashen Badlands, led by the main quests The Hollow Crown and The Ember Crown. Each land's stage-50 guardian stays sealed until its main quest is done, and quests earn quest points.",
@@ -824,6 +864,7 @@
     },
     {
       "version": "0.9.15",
+      "published": "2026-12-18",
       "title": "Primalbound World 0.9.15 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "18 new animals. Sarcosuchus, Kaprosuchus, Megalania and Dimetrodon share a new crocodile body with jaws that open, and 14 new meat eaters run from Compsognathus to Carcharodontosaurus.",
@@ -836,6 +877,7 @@
     },
     {
       "version": "0.9.14",
+      "published": "2026-12-18",
       "title": "Primalbound World 0.9.14 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "Loot comes in five grades and lies on the ground as the real weapon or armour piece.",
@@ -846,6 +888,7 @@
     },
     {
       "version": "0.9.13",
+      "published": "2026-12-18",
       "title": "Primalbound World 0.9.13 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "New bodies, skin and moves for 39 of the 40 dinosaurs, built from a new set of models.",
@@ -854,6 +897,7 @@
     },
     {
       "version": "0.9.12",
+      "published": "2026-12-18",
       "title": "Primalbound World 0.9.12 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "Every dinosaur family has an attack of its own.",
@@ -862,6 +906,7 @@
     },
     {
       "version": "0.9.11",
+      "published": "2026-12-17",
       "title": "Primalbound World 0.9.11 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "Graphics settings are picked to suit your PC on first start.",
@@ -870,6 +915,7 @@
     },
     {
       "version": "0.9.10",
+      "published": "2026-12-17",
       "title": "Primalbound World 0.9.10 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "Story Chapter Two, with Cindra.",
@@ -878,6 +924,7 @@
     },
     {
       "version": "0.9.9",
+      "published": "2026-12-17",
       "title": "Primalbound World 0.9.9 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "Nest raids, outposts and arena events.",
@@ -886,6 +933,7 @@
     },
     {
       "version": "0.9.8",
+      "published": "2026-12-17",
       "title": "Primalbound World 0.9.8 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "Perks for your skills.",
@@ -895,6 +943,7 @@
     },
     {
       "version": "0.9.7",
+      "published": "2026-12-17",
       "title": "Primalbound World 0.9.7 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "Breeding, with a family tree and heirs for your companions."
@@ -902,6 +951,7 @@
     },
     {
       "version": "0.9.6",
+      "published": "2026-12-17",
       "title": "Primalbound World 0.9.6 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "Species that counter each other.",
@@ -910,6 +960,7 @@
     },
     {
       "version": "0.9.5",
+      "published": "2026-12-17",
       "title": "Primalbound World 0.9.5 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "Pack orders and formations."
@@ -917,6 +968,7 @@
     },
     {
       "version": "0.9.4",
+      "published": "2026-12-17",
       "title": "Primalbound World 0.9.4 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "Champions carry their own weapons.",
@@ -926,6 +978,7 @@
     },
     {
       "version": "0.9.3",
+      "published": "2026-12-17",
       "title": "Primalbound World 0.9.3 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "Skilling areas are spread out across each land, so there is room to work."
@@ -933,6 +986,7 @@
     },
     {
       "version": "0.9.2",
+      "published": "2026-12-17",
       "title": "Primalbound World 0.9.2 \u2014 Unreal Engine 5 playtest",
       "notes": [
         "Gathering spots last longer, and loot that doesn't fit piles up on the ground.",
