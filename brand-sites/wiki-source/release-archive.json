@@ -768,6 +768,33 @@
   ],
   "world": [
     {
+      "version": "0.11.8",
+      "published": "2026-12-21",
+      "title": "Primalbound World 0.11.8 — the first giants",
+      "notes": [
+        "Six long-necked giants now roam the wilds, one per land: Diplodocus in Sunfire Savanna (from stage 301), Brachiosaurus in Celestial Plateau (from 551), Dreadnoughtus in Eternal Prime Rift (from 701), Mamenchisaurus in Amber Temple (from 751), Brontosaurus in Ironroot Jungle (from 801) and the 35 m Argentinosaurus in Primordial Throne (from 951).",
+        "Giants graze, walk slowly and leave you alone until you hurt them.",
+        "An angry giant stamps in front and swings its tail behind. A ring on the ground warns you first, so step out of it.",
+        "Nothing can push or stagger a giant. Walk far enough away and it calms down and heals.",
+        "A beaten giant drops bones and coins, and another comes by about 15 minutes later.",
+        "Giants' feet follow the slope of the ground.",
+        "The Field Guide has six new pages, opened by seeing each giant.",
+        "The sound caption \"A guardian roars\" now reads \"A great roar\".",
+        "This update is a bigger download than usual, about 490 MB."
+      ]
+    },
+    {
+      "version": "0.11.7",
+      "published": "2026-12-21",
+      "title": "Primalbound World 0.11.7 — Maren's walkthrough",
+      "notes": [
+        "New explorers get a walkthrough of the first ten minutes with Warden Maren, built around Stick and Stone, Herbs for the Warden and A Fair Fight.",
+        "Only one guide talks during the walkthrough, with a nudge if you get stuck.",
+        "\"Skip the walkthrough\" is on the first screen and in Settings.",
+        "Existing saves skip the walkthrough."
+      ]
+    },
+    {
       "version": "0.11.6",
       "published": "2026-12-21",
       "title": "Primalbound World 0.11.6 — painted hub icons and story frames",
