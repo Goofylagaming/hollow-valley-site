@@ -768,6 +768,19 @@
   ],
   "world": [
     {
+      "version": "0.11.9",
+      "published": "2026-12-21",
+      "title": "Primalbound World 0.11.9 — eleven new herds",
+      "notes": [
+        "Eleven new dinosaurs graze in herds of 2 to 5, each kind in its own land: Iguanodon (Verdant Expanse), Euoplocephalus (Ashen Badlands), Lambeosaurus (Drowned Delta), Pachyrhinosaurus (Frostfang Reach), Styracosaurus (Sunfire Savanna), Edmontosaurus (Shattered Coast), Kentrosaurus (Thunderhead Highlands), Corythosaurus (Twilight Mangroves), Protoceratops (Bonegrave Wastes), Parasaurolophus (Verdigris Abyss) and Sauropelta (Ironroot Jungle).",
+        "They leave you alone until you hurt one. Then the horned ones turn on you together, the armoured ones fight back with their tails, and the Iguanodon and duck-bills run. Stay on a runner's heels and it kicks.",
+        "A red ring on the ground shows where each blow will land.",
+        "A beaten animal comes back after about 4 minutes.",
+        "The Field Guide has eleven new pages, each opened the first time you see that dinosaur.",
+        "Old saves carry over."
+      ]
+    },
+    {
       "version": "0.11.8",
       "published": "2026-12-21",
       "title": "Primalbound World 0.11.8 — the first giants",
