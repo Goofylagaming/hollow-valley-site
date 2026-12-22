@@ -27,3 +27,8 @@
 .notes-page .portal-grid{margin-top:38px}
 [hidden]{display:none!important}
 @media(max-width:620px){.notes-page{padding:35px 17px 70px}.notes-actions{gap:7px}.release-card{padding:18px}.release-card ul{padding-left:18px}}
+
+/* Build and test records moved from the Web player guide. */
+.build-records{margin-top:60px;border-top:1px solid #2a3c34;padding-top:30px}.build-records h2{font-size:clamp(24px,3vw,34px);margin:0 0 10px}
+.record-group{border:1px solid #2a3c34;border-radius:10px;margin:12px 0;padding:0 18px;background:#131b19}.record-group summary{cursor:pointer;padding:14px 0;font-weight:700;color:#edf1e8}.record-group[open] summary{border-bottom:1px solid #2a3c34;margin-bottom:10px}
+.record-group p,.record-list li{color:#b7cabb;overflow-wrap:anywhere}.record-group a{overflow-wrap:anywhere}.record-list{padding-left:20px}
