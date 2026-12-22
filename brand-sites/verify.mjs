@@ -90,6 +90,13 @@ assert.ok(verifiedWebVersion,'Missing independently verified Web guide version')
 assert.ok(web.includes('class="version-chip">Web Preview '+verifiedWebVersion+' · full guide updated'),'Web wiki badge does not match detailed player guide');
 assert.ok(web.includes('guide documents the verified Web Preview through '+verifiedWebVersion),'Web wiki introduction is stale');
 assert.ok(web.includes('Release-specific instructions have been incorporated through '+verifiedWebVersion),'Published Web guide coverage is stale');
+// Build commits, manifests and test results moved from the guide to the Web patch notes.
+const webAll=web+await readFile(join(base,'patch-notes/web/index.html'),'utf8');
+assert.doesNotMatch(web,/\b[0-9a-f]{40}\b|\b[0-9a-f]{64}\b/,'Build hashes belong in the Web patch notes, not the guide');
+assert.doesNotMatch(web.replace(/<[^>]+>/g,''),/\b\d[\d,]*\s+(?:gameplay |Web |cloud )?tests\b/,'Test counts belong in the Web patch notes, not the guide');
+assert.match(web,/<article class="wiki-article"><section class="wiki-topic" id="1-the-short-version-what-should-a-new-player-do">/,'The Web guide must open with what a new player should do');
+assert.ok(web.indexOf('id="guide-release-updates"')>web.indexOf('id="44-final-advice"'),'Recent release notes sit after the guide');
+assert.ok(web.includes('href="/web/about/"'),'The Web guide links to /web/about/');
 const world=await readFile(join(base,'world/wiki/index.html'),'utf8');
 const css=await readFile(join(base,'assets/wiki.css'),'utf8');
 const js=await readFile(join(base,'assets/wiki.js'),'utf8');
@@ -109,11 +116,11 @@ assert.match(web,/Expedition World Map/);
 assert.match(web,/Species Mastery/);
 assert.match(web,/Breeding Project/);
 assert.match(web,/Rift Legend/);
-assert.match(web,/d783b3a4a148d5472eaeed1cf30e972fb4b6b64f9c79e99732b9750e98b62279/);
-assert.match(web,/W50 verified save compatibility/);
+assert.match(webAll,/d783b3a4a148d5472eaeed1cf30e972fb4b6b64f9c79e99732b9750e98b62279/);
+assert.match(webAll,/W50 verified save compatibility/);
 assert.match(web,/format 30/);
 assert.match(web,/W42/);
-assert.match(web,/format 29/);
+assert.match(webAll,/format 29/);
 assert.match(web,/Pack Bonds/);
 assert.match(web,/Prime Forge/);
 assert.match(web,/W27\.1/);
@@ -152,7 +159,27 @@ assert.ok(!intro.includes('href="https://primalboundgame.com/web/"'),'Web gatewa
 const worldIntro=await readFile(join(base,'world/index.html'),'utf8');
 // The Godot playtest is retired: the World page must not offer its downloads.
 assert.doesNotMatch(worldIntro,/primalbound-downloads\/releases/,'World page must not link to the retired playtest downloads');
-assert.match(worldIntro,/Playtest coming soon/);
+// The closed World playtest is running; only the Steam page is still "coming soon".
+assert.match(worldIntro,/Primalbound World · PC · Closed playtest/);
+assert.match(worldIntro,/<h1>The closed playtest is underway\.<\/h1>/);
+assert.doesNotMatch(worldIntro.replace(/Wishlist on Steam · page coming soon/g,''),/coming soon/i,'World page must not say the playtest is coming soon');
+const pbHome=await readFile(join(base,'index.html'),'utf8');
+assert.match(pbHome,/A small closed playtest is running now, with limited places through our Discord\./);
+assert.doesNotMatch(pbHome.replace(/Wishlist on Steam · page coming soon/g,''),/coming soon|will arrive with the new playtest/i);
+assert.ok(pbHome.includes('href="/world/wiki/"')&&pbHome.includes('href="/web/about/"'),'Home links to the World guide and /web/about/');
+assert.match(world,/closed playtest/,'World guide must describe the closed playtest');
+// Search tags: one canonical per page, Open Graph kept in step, structured data that parses.
+const about=await readFile(join(base,'web/about/index.html'),'utf8');
+for(const [html,path,title] of [[pbHome,'/','Primalbound World | Dinosaur adventure game for PC'],[worldIntro,'/world/','Primalbound World playtest | PC dinosaur game'],[about,'/web/about/','What is Primalbound Web? | Browser dinosaur RPG'],[await readFile(join(base,'patch-notes/index.html'),'utf8'),'/patch-notes/','Primalbound patch notes | Web and World updates']]){
+ assert.equal((html.match(/rel="canonical"/g)||[]).length,1,'One canonical tag: '+path);
+ assert.ok(html.includes('<link rel="canonical" href="https://primalboundgame.com'+path+'">'),'Canonical: '+path);
+ assert.ok(html.includes('<title>'+title.replaceAll('&','&amp;')+'</title>')||html.includes('<title>'+title+'</title>'),'Title: '+path);
+ assert.ok(html.includes('<meta property="og:url" content="https://primalboundgame.com'+path+'">'),'og:url: '+path);
+ assert.equal((html.match(/property="og:title"/g)||[]).length,1,'One og:title: '+path);
+}
+assert.equal((pbHome.match(/property="og:image"/g)||[]).length,1,'Home keeps its og:image');
+for(const [,json] of pbHome.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g))assert.equal(JSON.parse(json)['@type'],'VideoGame');
+assert.match(about,/<h1>Primalbound Web: a dinosaur idle RPG in your browser<\/h1>/);
 const notesHome=await readFile(join(base,'patch-notes/index.html'),'utf8');
 const webNotes=await readFile(join(base,'web/patch-notes/index.html'),'utf8');
 const worldNotes=await readFile(join(base,'world/patch-notes/index.html'),'utf8');
@@ -251,8 +278,16 @@ const sitemap=await readFile(join(hvs,'sitemap.xml'),'utf8');
 assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]),publishedRoutes,'Sitemap must list the live Hollow Valley routes');
 const robots=await readFile(join(hvs,'robots.txt'),'utf8');
 assert.equal(robots,production?'User-agent: *\nAllow: /\n\nSitemap: https://hollowvalleystudios.com/sitemap.xml\n':'User-agent: *\nDisallow: /\n');
-assert.equal(await readFile(join(root,'primalbound','robots.txt'),'utf8'),production?'User-agent: *\nAllow: /\n':'User-agent: *\nDisallow: /\n');
-await assert.rejects(stat(join(root,'primalbound','sitemap.xml')));
+assert.equal(await readFile(join(root,'primalbound','robots.txt'),'utf8'),production?'User-agent: *\nAllow: /\n\nSitemap: https://primalboundgame.com/sitemap.xml\n':'User-agent: *\nDisallow: /\n');
+{
+ // Every sitemap URL must be a page this build publishes (/web/ is the game, served by the gateway).
+ const pbSitemap=await readFile(join(root,'primalbound','sitemap.xml'),'utf8');
+ const locs=[...pbSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
+ assert.ok(locs.length>=9&&locs[0]==='https://primalboundgame.com/','Primalbound sitemap');
+ for(const loc of locs){const path=new URL(loc).pathname;if(path!=='/web/')await stat(join(root,'primalbound',path,'index.html'));}
+ const llms=await readFile(join(root,'primalbound','llms.txt'),'utf8');
+ assert.match(llms,/^# Primalbound\n/);
+}
 const stripeUrls=[];
 async function scanPublished(dir){
  for(const name of await readdir(dir)){
