@@ -768,6 +768,21 @@
   ],
   "world": [
     {
+      "version": "0.11.11",
+      "published": "2026-12-22",
+      "title": "Primalbound World 0.11.11 — wings overhead",
+      "notes": [
+        "Five fliers now cross the skies, each in its own land: Dimorphodon (Obsidian Crown, from stage 201), Quetzalcoatlus (Celestial Plateau, from stage 551), Pteranodon (Stormscar Archipelago, from stage 651), Tapejara (Amber Temple, from stage 751) and Rhamphorhynchus (Lunar Basin, from stage 901).",
+        "Fliers circle high out of reach until you come close, then dive at you. A ring on the ground shows where the dive will land. Hit them as they dive and while they skim low. After a few dives they land and fight on foot.",
+        "The wild Pteranodon has a completely new body, with real wings and flying moves. One that walks with your pack keeps its old body for now.",
+        "Four odd reptiles join them: Carbonemys, a turtle as long as a car (Crystalline Caverns, from stage 251), Moschops (Eternal Prime Rift, from stage 701), Lystrosaurus (Sulfur Maw, from stage 851) and Titanoboa, a giant snake whose back reaches your waist (Primordial Throne, from stage 951).",
+        "The Field Guide has eight new pages, each with its own painting.",
+        "New loading screen: it shows where you are travelling, with a loading bar and a gameplay tip. The logo and painting are no longer stretched.",
+        "Fixed: the six long-necked giants were plain grey in the game. They now show their own skins.",
+        "Old saves carry over."
+      ]
+    },
+    {
       "version": "0.11.10",
       "published": "2026-12-22",
       "title": "Primalbound World 0.11.10 — a painting for every animal",
