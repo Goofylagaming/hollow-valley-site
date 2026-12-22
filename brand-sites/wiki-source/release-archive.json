@@ -768,6 +768,18 @@
   ],
   "world": [
     {
+      "version": "0.11.12",
+      "published": "2026-12-23",
+      "title": "Primalbound World 0.11.12 — steadier on their feet",
+      "notes": [
+        "Fixed: some animals started inside ruins and walked about under the ground, such as a Gallimimus in the Sunfire Savanna. Animals now start on clear ground, and any that end up underneath are put back on top.",
+        "Animals' feet follow the slope they stand on, instead of floating above it or sinking in. The long necks and herds already stood properly.",
+        "Tails and necks swing gently through a turn, the long necks and herds included.",
+        "Big predators and plated dinosaurs turn their bodies more slowly than small ones. They still reach you just as fast.",
+        "Old saves carry over."
+      ]
+    },
+    {
       "version": "0.11.11",
       "published": "2026-12-22",
       "title": "Primalbound World 0.11.11 — wings overhead",
