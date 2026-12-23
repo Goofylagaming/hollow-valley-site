@@ -7,11 +7,10 @@
 
 const site = 'https://primalboundgame.com';
 
-// The /web/* gateway sends every path to the game except /web/wiki/. Until
-// /web/about/ is exempted the same way, the live address shows the game, so
-// the page stays out of the sitemap. Set this to true once the live address
-// returns the about page.
-export const webAboutRouted = false;
+// The /web/* gateway sends every path to the game except /web/wiki/. The game
+// server serves its own copy of /web/about/ (primalbound PR #206), so the page
+// is listed once that Web release is live.
+export const webAboutRouted = true;
 
 const meta = (title, description, path) =>
   `<link rel="canonical" href="${site}${path}"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:url" content="${site}${path}">`;
