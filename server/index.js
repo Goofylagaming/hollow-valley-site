@@ -75,6 +75,14 @@ const { createPrimalboundRouter } = require("./middleware/primalboundGateway");
 
 const PORT = process.env.PORT || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
+// A known fallback secret would let anyone sign their own login cookie, so
+// production refuses to start without a real SESSION_SECRET.
+function sessionSecret() {
+  const secret = String(process.env.SESSION_SECRET || "").trim();
+  if (secret) return secret;
+  if (IS_PRODUCTION) throw new Error("SESSION_SECRET must be set in production.");
+  return "dev-secret-change-me";
+}
 // Defaults OFF: safe to merge code before a verified production DB backup.
 const TERRITORY_WARS_ADMIN_TEST_ENABLED = process.env.TERRITORY_WARS_ADMIN_TEST_ENABLED === "1";
 const TERRITORY_WARS_REDESIGN_ENABLED = process.env.TERRITORY_WARS_REDESIGN_ENABLED === "1";
@@ -154,7 +162,7 @@ function createApp() {
   app.use(
     session({
       store: new SqliteSessionStore(),
-      secret: process.env.SESSION_SECRET || "dev-secret-change-me",
+      secret: sessionSecret(),
       resave: false,
       saveUninitialized: false,
       rolling: true,
