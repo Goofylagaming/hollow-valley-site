@@ -690,7 +690,9 @@ try {
     # AdminActions mod (v009+) reads one JSON line per call; fixed verbs only.
     # HerbiCare player messages (v0.8.1). The mod can't reach the chat box
     # itself, so it leaves {"steam":"...","text":"..."} lines for the agent.
-    # v0.9.1: boss Rex appeared / died lines from EventAI pack 9.4 (ModsEventAISavedoss_events.ndjson).
+    # v0.9.1: boss Rex appeared / died lines from EventAI pack 9.4 (Mods\EventAI\Saved\boss_events.ndjson).
+    # v0.9.2: wild AI pack lines (type "wildgroup", EventAI pack 9.5) use the same file and route; the
+    # website queues every event for HerbyBot's Discord events channel.
     # Each fresh line (under 2 minutes old) is announced in game with the RCON announcement (0x10) and posted
     # to the website (/boss-events) for the Discord alert and rewards. Only known fields are forwarded.
     function Send-BossEvents {
@@ -700,20 +702,40 @@ try {
             if (-not (Test-Path -LiteralPath $outbox)) { return 0 }
             Move-Item -LiteralPath $outbox -Destination $stash -Force
         }
-        $lines = @(Get-Content -LiteralPath $stash -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -match 'S' })
+        $lines = @(Get-Content -LiteralPath $stash -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '\S' })
         $events = New-Object System.Collections.Generic.List[object]
         foreach ($line in ($lines | Select-Object -Last 10)) {
             try {
                 $m = $line | ConvertFrom-Json
                 $type = [string]$m.type
-                if ($type -notin @('appeared', 'died')) { continue }
-                if ([string]$m.id -notmatch '^[w-]{3,40}$') { continue }
+                $herd = $type -in @('herd_start', 'herd_kill', 'herd_escort', 'herd_arrived', 'herd_gone')
+                if (-not $herd -and $type -notin @('appeared', 'died', 'wildgroup')) { continue }
+                if ([string]$m.id -notmatch '^[\w-]{3,40}$') { continue }
                 $at = 0L
                 if (-not [long]::TryParse([string]$m.at, [ref]$at)) { continue }
                 if (([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - $at) -gt 120) { continue }
-                $nearby = @(@($m.nearby) | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^d{17}$' } | Select-Object -First 20)
-                $events.Add(@{ type = $type; id = [string]$m.id; at = $at; x = [double]$m.x; y = [double]$m.y; lived = [int]$m.lived; nearby = $nearby })
-                $text = if ($type -eq 'appeared') { 'BOSS REX HAS APPEARED! The Inferno Tyrant is hunting - bring friends.' } else { 'BOSS REX HAS FALLEN! Rewards go to everyone who was close.' }
+                if ($herd) {
+                    # v0.9.4: herd migration (EventAI pack 9.6). The mod shows its own in-game pop-ups, so no RCON announcement here.
+                    $names = @([string]$m.species, [string]$m.from, [string]$m.to)
+                    if (@($names | Where-Object { $_ -notmatch '^[A-Za-z ]{2,30}$' }).Count -gt 0) { continue }
+                    $seq = 0
+                    if (-not [int]::TryParse([string]$m.seq, [ref]$seq) -or $seq -lt 1) { continue }
+                    $players = @(@($m.players) | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^\d{17}$' } | Select-Object -First 20)
+                    $events.Add(@{ type = $type; id = [string]$m.id; seq = $seq; at = $at; species = $names[0]; from = $names[1]; to = $names[2]; left = [int]$m.left; players = $players })
+                    continue
+                }
+                $nearby = @(@($m.nearby) | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^\d{17}$' } | Select-Object -First 20)
+                if ($type -eq 'wildgroup') {
+                    $species = [string]$m.species
+                    $sizes = [string]$m.sizes
+                    $count = 0
+                    if ($species -notmatch '^[A-Za-z ]{2,30}$' -or $sizes -notmatch '^\d{1,3}(/\d{1,3}){0,5}$' -or -not [int]::TryParse([string]$m.count, [ref]$count) -or $count -lt 1 -or $count -gt 6) { continue }
+                    $events.Add(@{ type = $type; id = [string]$m.id; at = $at; x = [double]$m.x; y = [double]$m.y; species = $species; count = $count; sizes = $sizes })
+                    $text = 'WILD PACK SPOTTED! ' + $count + ' ' + $species + ' are on the hunt - stay alert.'
+                } else {
+                    $events.Add(@{ type = $type; id = [string]$m.id; at = $at; x = [double]$m.x; y = [double]$m.y; lived = [int]$m.lived; nearby = $nearby })
+                    $text = if ($type -eq 'appeared') { 'BOSS REX HAS APPEARED! The Inferno Tyrant is hunting - bring friends.' } else { 'BOSS REX HAS FALLEN! Rewards go to everyone who was close.' }
+                }
                 try { $null = Invoke-HVRcon -Code 0x10 -Arguments $text } catch { Write-Warning ('Boss announce failed: ' + $_.Exception.GetType().Name) }
             } catch {
                 Write-Warning ('Boss event skipped: ' + $_.Exception.GetType().Name)
@@ -722,7 +744,7 @@ try {
         # the stash is removed before posting, so an announcement is never repeated if the website is down
         Remove-Item -LiteralPath $stash -Force -ErrorAction SilentlyContinue
         if ($events.Count -gt 0) {
-            $null = Send-Json -Path '/boss-events' -Body @{ events = @($events) }
+            $null = Send-Json -Path '/boss-events' -Body @{ events = $events.ToArray() } # @($events) throws "Argument types do not match" in PowerShell 5.1
         }
         return $events.Count
     }
