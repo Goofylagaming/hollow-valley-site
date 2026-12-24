@@ -381,6 +381,8 @@ function createApp() {
   app.use("/api/dino-care", require("./routes/dinoCare"));
   app.use("/api/streamers", require("./routes/streamers"));
   app.use("/api/live-feed", require("./routes/liveFeed").createRouter());
+  app.use("/api/live-boards", require("./routes/liveBoards").createBoardsRouter());
+  app.use("/api/discord-posts", require("./routes/liveBoards").createPostsRouter());
   app.use("/api/loot-drops", require("./routes/lootDrops"));
   app.use("/api/nesting-leaderboard", require("./routes/nestingLeaderboard"));
   app.use("/api/pack-check", require("./routes/packCheck").router);
