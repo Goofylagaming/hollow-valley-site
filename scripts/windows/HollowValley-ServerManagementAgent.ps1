@@ -603,7 +603,7 @@ try {
     function Invoke-EventAi {
         param([string[]]$Arguments, [switch]$Admin, [string]$JobId)
         foreach ($a in $Arguments) {
-            if ($a -notmatch '^[A-Za-z0-9]{1,20}$') { throw 'Rejected: invalid EventAI argument.' }
+            if ($a -notmatch '^[A-Za-z0-9_]{1,40}$') { throw 'Rejected: invalid EventAI argument.' }
         }
         $id = 'console-' + $JobId
         $line = @{ id = $id; steam = $EventAiOwner; args = @($Arguments) }
@@ -1037,6 +1037,39 @@ try {
                     'list' { return Invoke-EventAi -Arguments @('deinoanchors') -JobId $Job.id }
                     default { throw 'Rejected: unsupported Deino water setting.' }
                 }
+            }
+            'spawn_point' {
+                # EventAI pack 9.7: !aianchor add (at an online player) and clear
+                $name = [string]$p.name
+                if ($name -notmatch '^[A-Za-z0-9]{1,20}$') { throw 'Rejected: invalid spawn point name.' }
+                switch ([string]$p.mode) {
+                    'add' { return Invoke-EventAi -Arguments @('aianchor', 'add', $name, (Assert-SteamId $p.steamId)) -JobId $Job.id }
+                    'clear' { return Invoke-EventAi -Arguments @('aianchor', 'clear', $name) -JobId $Job.id }
+                    default { throw 'Rejected: unsupported spawn point setting.' }
+                }
+            }
+            'ai_packs' {
+                # EventAI pack 9.7: !aievent status, stop and list
+                $mode = [string]$p.mode
+                if ($mode -notin @('status', 'stop', 'list')) { throw 'Rejected: unsupported pack setting.' }
+                return Invoke-EventAi -Arguments @('aievent', $mode) -JobId $Job.id
+            }
+            'ai_test' {
+                # EventAI pack 9.7: !aitest next to an approved admin (the mod checks the admin list)
+                $testArgs = @('aitest', (Assert-SteamId $p.steamId))
+                switch ([string]$p.mode) {
+                    'list' { $testArgs += 'list' }
+                    'spawn' {
+                        if ([string]$p.species -notin $EventAiSpecies) { throw 'Rejected: species not in the allowlist.' }
+                        $testArgs += @('spawn', [string]$p.species, [string][int](Assert-Number $p.growth 25 100 -Integer))
+                    }
+                    'ability' {
+                        if ([string]$p.ability -notmatch '^[A-Za-z0-9_]{3,40}$') { throw 'Rejected: invalid ability name.' }
+                        $testArgs += [string]$p.ability
+                    }
+                    default { throw 'Rejected: unsupported ability test.' }
+                }
+                return Invoke-EventAi -Arguments $testArgs -JobId $Job.id
             }
             'herd_event' {
                 # EventAI pack 9.6 herd migration: same protected inbox, same verbs as !herd in game

@@ -401,7 +401,45 @@
             <div class="row span"><button type="submit" class="btn danger">Spawn</button></div>
           </form>
           <div class="row mt" id="sp-quick"></div>
-          <p class="help">Save a point in game with <code>!aianchor add name</code> (letters and numbers only) where you stand. It shows up here within a minute. EventAI keeps at most 8 alive and spawns one every 5 seconds. Deinos only spawn within 150 m of a saved water point unless <code>!deinoland on</code> is set.</p>
+          <div class="row mt"><button type="button" class="btn sm" data-aipacks="status">Pack status</button><button type="button" class="btn sm" data-aipacks="list">What can spawn</button><button type="button" class="btn sm" data-aipacks="stop">Stop packs</button></div>
+          <form class="line" id="pt-form"><label for="pt-name">Save a new point where a player stands</label><div class="row"><input id="pt-name" maxlength="20" pattern="[A-Za-z0-9]{1,20}" placeholder="Name" autocomplete="off" required><select id="pt-player"><option value="">Loading players…</option></select><button type="submit" class="btn sm">Save point</button></div></form>
+          <form class="line" id="pt-clear-form"><label for="pt-clear">Remove a saved point</label><div class="row"><select id="pt-clear"><option value="">No saved points</option></select><button type="submit" class="btn ghost-danger sm">Remove</button></div></form>
+          <p class="help">Stop packs cancels spawns still waiting; AI already out keeps hunting. Point names use letters and numbers only, and saving an existing name moves it. Same as <code>!aianchor add name</code> in game. New points show up here within a minute. EventAI keeps at most 8 alive and spawns one every 5 seconds. Deinos only spawn within 150 m of a saved water point unless <code>!deinoland on</code> is set.</p>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Ability test</h2><span class="chip">Testing only</span></div>
+          <form id="at-form" class="form">
+            <label>Next to admin<select id="at-player" required><option value="">Loading players…</option></select></label>
+            <label>Test<select id="at-mode"><option value="list">List the nearest AI's abilities</option><option value="ability">Fire one ability at the admin</option><option value="spawn">Spawn one test AI</option></select></label>
+            <label>Ability<input id="at-ability" maxlength="40" pattern="[A-Za-z0-9_]{3,40}" autocomplete="off"></label>
+            <label>Species<select id="at-species">
+              <option value="rex">Rex</option>
+              <option value="deino">Deinosuchus</option>
+              <option value="omni">Omniraptor</option>
+              <option value="carno">Carnotaurus</option>
+              <option value="allo">Allosaurus</option>
+              <option value="austro">Austroraptor</option>
+              <option value="beipi">Beipiaosaurus</option>
+              <option value="cerato">Ceratosaurus</option>
+              <option value="diablo">Diabloceratops</option>
+              <option value="dryo">Dryosaurus</option>
+              <option value="galli">Gallimimus</option>
+              <option value="herrera">Herrerasaurus</option>
+              <option value="hypsi">Hypsilophodon</option>
+              <option value="kentro">Kentrosaurus</option>
+              <option value="maia">Maiasaura</option>
+              <option value="ovi">Oviraptor</option>
+              <option value="pachy">Pachycephalosaurus</option>
+              <option value="ptera">Pteranodon</option>
+              <option value="stego">Stegosaurus</option>
+              <option value="teno">Tenontosaurus</option>
+              <option value="trike">Triceratops</option>
+              <option value="troodon">Troodon</option>
+            </select></label>
+            <label>Growth <small>%</small><input id="at-growth" type="number" min="25" max="100" step="1" value="100"></label>
+            <div class="row span"><button type="submit" class="btn">Run test</button></div>
+          </form>
+          <p class="help">Only works next to one of the approved in-game admins, who must be alive and within 50 m of the AI. Same as <code>!aitest</code> in game.</p>
         </section>
         <section class="card">
           <div class="card-head"><h2>Last EventAI spawn steps</h2></div>
@@ -437,6 +475,6 @@
     </div>
   </div>
 
-  <script src="/assets/console.js?v=15"></script>
+  <script src="/assets/console.js?v=16"></script>
 </body>
 </html>
