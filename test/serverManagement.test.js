@@ -357,7 +357,7 @@ test("console herd controls match the in-game !herd verbs", () => {
 
 test("the agent handles every EventAI and loot action the site can queue", () => {
   const script = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
-  for (const action of ["wild_ai", "wild_groups", "herd_event", "ai_species", "deino_water", "deino_land", "ai_boss", "ai_spawn", "loot_carcass", "loot_guard"]) {
+  for (const action of ["wild_ai", "wild_groups", "herd_event", "ai_species", "deino_water", "spawn_point", "ai_packs", "ai_test", "deino_land", "ai_boss", "ai_spawn", "loot_carcass", "loot_guard"]) {
     assert.ok(script.includes(`'${action}' {`), action);
   }
   assert.match(script, /Invoke-EventAi -Admin -Arguments @\('herd', \$mode\)/);
@@ -373,6 +373,15 @@ test("console wild pack now, AI species and Deino water points are allowlisted o
       ok: [{ mode: "list" }, { mode: "list", species: "teno" }, { mode: "probe" }, { mode: "on", species: "carno" },
         { mode: "off", species: "carno" }, { mode: "ctrl", species: "carno", controller: "auto" }],
       bad: [{}, { mode: "on" }, { mode: "off", species: "mosasaur" }, { mode: "ctrl", species: "carno", controller: "x" }],
+    },
+    spawn_point: {
+      ok: [{ mode: "add", name: "Lake9", steamId }, { mode: "clear", name: "Lake9" }],
+      bad: [{ mode: "add", name: "Lake9" }, { mode: "clear", name: "a b" }, { mode: "add", name: "near", steamId }, { mode: "x", name: "a" }],
+    },
+    ai_packs: { ok: [{ mode: "status" }, { mode: "stop" }, { mode: "list" }], bad: [{ mode: "killall" }, {}] },
+    ai_test: {
+      ok: [{ mode: "list", steamId }, { mode: "spawn", steamId, species: "teno", growth: 75 }, { mode: "ability", steamId, ability: "GA_Bite" }],
+      bad: [{ mode: "list" }, { mode: "spawn", steamId, species: "x", growth: 75 }, { mode: "ability", steamId, ability: "/Game/x" }, { mode: "ability", steamId, ability: "spawn" }],
     },
     deino_water: { ok: [{ mode: "list" }, { mode: "add", steamId }], bad: [{ mode: "add" }, { mode: "clear" }, {}] },
   };
@@ -390,5 +399,5 @@ test("console wild pack now, AI species and Deino water points are allowlisted o
   assert.deepEqual(pageKeys, agentKeys);
   for (const species of agentKeys) assert.deepEqual(CONSOLE_ACTIONS.ai_species.params({ mode: "on", species }), { mode: "on", species });
   const js = read("public/assets/console.js");
-  for (const [, id] of js.matchAll(/\$\("((?:wg|as|dw)-[a-z-]+)"\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const [, id] of js.matchAll(/\$\("((?:wg|as|dw|pt|at)-[a-z-]+)"\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });

@@ -209,6 +209,41 @@ const CONSOLE_ACTIONS = Object.freeze({
       }
       return out;
     } },
+  // EventAI pack 9.7+: !aianchor add (at an online player) and clear.
+  spawn_point: { label: "AI spawn points", cooldownMs: 1_000,
+    params: (p) => {
+      const mode = String(p.mode || "");
+      const name = String(p.name || "").trim();
+      if (!/^[A-Za-z0-9]{1,20}$/.test(name) || /^(near|all|list|add|clear|mix)$/i.test(name)) reject("Point names are 1 to 20 letters and numbers.");
+      if (mode === "add") return { mode, name, steamId: consoleSteamId(p.steamId) };
+      if (mode === "clear") return { mode, name };
+      return reject("Choose add or clear.");
+    } },
+  // EventAI pack 9.7+: !aievent status, stop and list.
+  ai_packs: { label: "AI packs", cooldownMs: 1_000,
+    params: (p) => {
+      const mode = String(p.mode || "");
+      if (["status", "stop", "list"].includes(mode)) return { mode };
+      return reject("Choose status, stop or list.");
+    } },
+  // EventAI pack 9.7+: !aitest next to an approved admin (the mod checks the admin list).
+  ai_test: { label: "AI ability test", cooldownMs: 3_000,
+    params: (p) => {
+      const mode = String(p.mode || "");
+      const steamId = consoleSteamId(p.steamId);
+      if (mode === "list") return { mode, steamId };
+      if (mode === "spawn") {
+        const species = String(p.species || "");
+        if (!AI_SPECIES.includes(species)) reject("Choose a species from the list.");
+        return { mode, steamId, species, growth: consoleNumber(p.growth, "Growth", 25, 100, { integer: true }) };
+      }
+      if (mode === "ability") {
+        const ability = String(p.ability || "").trim();
+        if (!/^[A-Za-z0-9_]{3,40}$/.test(ability) || /^(list|spawn)$/i.test(ability)) reject("Ability names use letters, numbers and _ only.");
+        return { mode, steamId, ability };
+      }
+      return reject("Choose list, spawn or ability.");
+    } },
   // !deinowater (saves a swimming player's position) and !deinoanchors.
   deino_water: { label: "Deino water points", cooldownMs: 2_000,
     params: (p) => {
