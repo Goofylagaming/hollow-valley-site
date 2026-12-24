@@ -340,3 +340,25 @@ test("console random wild packs switch uses the protected EventAI inbox", () => 
   const html = fs.readFileSync(path.join(__dirname, "..", "server/pages/console.html"), "utf8");
   for (const m of ["on", "off", "status"]) assert.match(html, new RegExp(`data-wildgroup="${m}"`));
 });
+
+test("console herd controls match the in-game !herd verbs", () => {
+  const { CONSOLE_ACTIONS } = require("../server/services/serverManagement");
+  const access = require("../server/services/consoleAccess");
+  const modes = ["start", "stop", "on", "off", "status"];
+  const herd = CONSOLE_ACTIONS.herd_event;
+  for (const mode of modes) assert.deepEqual(herd.params({ mode, extra: 1 }), { mode });
+  for (const bad of [{ mode: "now" }, {}]) assert.throws(() => herd.params(bad));
+  assert.equal(access.ACTION_PERMISSIONS.herd_event, "ai.events");
+  const html = fs.readFileSync(path.join(__dirname, "..", "server/pages/console.html"), "utf8");
+  for (const m of modes) assert.match(html, new RegExp(`data-herd="${m}"`));
+  const js = fs.readFileSync(path.join(__dirname, "..", "public/assets/console.js"), "utf8");
+  assert.match(js, /runAction\("herd_event", \{ mode: herd\.dataset\.herd \}\)/);
+});
+
+test("the agent handles every EventAI and loot action the site can queue", () => {
+  const script = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
+  for (const action of ["wild_ai", "wild_groups", "herd_event", "deino_land", "ai_boss", "ai_spawn", "loot_carcass", "loot_guard"]) {
+    assert.ok(script.includes(`'${action}' {`), action);
+  }
+  assert.match(script, /Invoke-EventAi -Admin -Arguments @\('herd', \$mode\)/);
+});

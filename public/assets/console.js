@@ -1270,6 +1270,8 @@
     if (deinoLand && !deinoLand.disabled) { runAction("deino_land", { mode: deinoLand.dataset.deinoland }); return; }
     const wildGroup = t.closest("[data-wildgroup]");
     if (wildGroup && !wildGroup.disabled) { runAction("wild_groups", { mode: wildGroup.dataset.wildgroup }); return; }
+    const herd = t.closest("[data-herd]");
+    if (herd && !herd.disabled) { runAction("herd_event", { mode: herd.dataset.herd }); return; }
     const flank = t.closest("[data-flank]");
     if (flank && !flank.disabled) runAction("wild_ai", { mode: "flank", enabled: flank.dataset.flank === "true" });
   });
