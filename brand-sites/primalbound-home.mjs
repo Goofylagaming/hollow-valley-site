@@ -33,30 +33,30 @@ export const primalboundStyles = roadmapStyles + `
 @media(max-width:800px){.logos{grid-template-columns:1fr}.features,.gallery{grid-template-columns:1fr}.facts{grid-template-columns:1fr;gap:2px}.facts dd{margin-bottom:12px}}
 `;
 
-const trailer = `<div class="trailer" id="trailer"><video controls preload="metadata" playsinline poster="/media/trailer-poster.jpg?v=0913" aria-label="Primalbound World trailer"><source src="/media/primalbound-world-trailer.mp4?v=0913" type="video/mp4">Your browser can’t play this video. <a href="/media/primalbound-world-trailer.mp4">Download the trailer</a>.</video></div>`;
+const trailer = `<div class="trailer" id="trailer"><video controls preload="metadata" playsinline poster="/media/trailer-poster.jpg?v=01116" aria-label="Primalbound World trailer"><source src="/media/primalbound-world-trailer.mp4?v=0913" type="video/mp4">Your browser can’t play this video. <a href="/media/primalbound-world-trailer.mp4">Download the trailer</a>.</video></div>`;
 
-// Screenshots from version 0.9.13 (the new dinosaurs), 1920x1080 in media/screenshots/.
+// Screenshots from version 0.11.16 (build 50), 1920x1080 in media/screenshots/.
 const shots = [
-  ['01-tyrannosaurus-mossjaw-alpha', 'The Mossjaw Alpha, a T. rex, in the Mosswatch forest'],
-  ['02-spinosaurus', 'A Spinosaurus in the Mosswatch forest'],
-  ['03-infernal-allosaurus', 'The Infernal Allosaurus in the Ashen Badlands'],
-  ['04-carnotaurus', 'A Carnotaurus in the Ashen Badlands'],
-  ['05-frosthowl', 'Frosthowl, an ice-crusted horned dinosaur, in the snow'],
-  ['06-ironjaw-abomination', 'The Ironjaw Abomination in the snow'],
-  ['07-therizinosaurus', 'A Therizinosaurus among desert ruins'],
-  ['08-triceratops', 'A Triceratops among desert ruins'],
-  ['09-void-stalker', 'The Void Stalker on the Glimmerhold Approach'],
-  ['10-deinocheirus', 'A Deinocheirus near a village'],
-  ['11-stegosaurus', 'A Stegosaurus near a village'],
-  ['12-riding-ember', 'The hunter riding Ember, a raptor companion'],
-  ['13-riding-veilstalker', 'The hunter riding Veilstalker'],
-  ['14-riding-tidefang', 'The hunter riding Tidefang'],
-  ['15-carnotaurus-charge', 'A Carnotaurus charging the hunter'],
-  ['16-mossjaw-alpha-fight', 'The hunter and a raptor companion fighting the Mossjaw Alpha'],
-  ['17-mossjaw-alpha-stomp', 'The Mossjaw Alpha lunging at the hunter'],
-  ['18-mossjaw-alpha-charge', 'The Mossjaw Alpha stomping the ground']
+  ['01-mossjaw-alpha-fight', 'The Mossjaw Alpha, a T. rex, lunging at the hunter and a raptor companion in the Verdant Expanse'],
+  ['02-triceratops-ride', 'The hunter riding a Triceratops through the Verdant Expanse'],
+  ['03-infernal-allosaurus-ashen', 'The Infernal Allosaurus beside the lava in the Ashen Badlands'],
+  ['04-skarn', 'Skarn, a Giganotosaurus with a crown of black bone, glowing violet'],
+  ['05-deepwater-spinosaurus', 'The Deepwater Spinosaurus at the water’s edge in the Drowned Delta'],
+  ['06-brachiosaurus', 'A Brachiosaurus towering over the hunter on the Celestial Plateau'],
+  ['07-cindra', 'Cindra, a horned dinosaur with a burning crown, in front of the lava in the Ashen Badlands'],
+  ['08-firecrest-therizinosaurus', 'The Firecrest Therizinosaurus standing upright with its claws out in the Ashen Badlands'],
+  ['09-volcanic-ankylosaurus', 'The Volcanic Ankylosaurus swinging its tail in the Ashen Badlands'],
+  ['10-alpha-carnotaurus', 'The Alpha Carnotaurus charging the hunter in the Verdant Expanse'],
+  ['11-ancient-triceratops', 'The Ancient Triceratops in the Verdant Expanse'],
+  ['12-ancient-deinosuchus', 'The Ancient Deinosuchus in the shallows of the Drowned Delta'],
+  ['13-hunter-trail-scout', 'The hunter in Trail Scout leathers in Mosswatch village'],
+  ['14-hunter-shield-block', 'The hunter blocking a raptor with a shield in the Verdant Expanse'],
+  ['15-iguanodon-herd', 'The hunter running past three Iguanodons in the Verdant Expanse'],
+  ['16-quetzalcoatlus', 'A Quetzalcoatlus gliding over the Celestial Plateau'],
+  ['17-catacombs-torchlight', 'The hunter in the Rootbound Catacombs by torchlight'],
+  ['18-fishing-catch', 'The hunter with a freshly caught fish on the line in the Drowned Delta']
 ];
-const homeShots = ['16-mossjaw-alpha-fight', '14-riding-tidefang', '03-infernal-allosaurus', '05-frosthowl', '09-void-stalker', '02-spinosaurus'];
+const homeShots = ['01-mossjaw-alpha-fight', '02-triceratops-ride', '03-infernal-allosaurus-ashen', '04-skarn', '05-deepwater-spinosaurus', '06-brachiosaurus'];
 const galleryOf = list => `<div class="gallery">${list.map(([file, alt]) => `<a href="/media/screenshots/${file}.jpg"><img src="/media/screenshots/${file}.jpg" alt="${alt}" loading="lazy" width="1920" height="1080"></a>`).join('')}</div>`;
 const gallery = galleryOf(homeShots.map(id => shots.find(([file]) => file === id)));
 const pressGallery = galleryOf(shots);
@@ -70,7 +70,7 @@ const features = `<div class="features">
 <article class="card"><span class="number">FIGHT</span><h3>Sword, shield, companion</h3><p>Block, strike and use special moves with a dinosaur companion fighting at your side.</p></article>
 <article class="card"><span class="number">RIDE</span><h3>Tame and ride</h3><p>Raise companions, saddle up and ride into the hunt.</p></article>
 <article class="card"><span class="number">GATHER</span><h3>Chop, mine, fish, cook</h3><p>Skills that keep working while you’re away, with your haul waiting when you return.</p></article>
-<article class="card"><span class="number">CRAFT</span><h3>Smith, craft, brew</h3><p>Forge ten tiers of gear and armour, brew potions and kit out your hunter.</p></article>
+<article class="card"><span class="number">CRAFT</span><h3>Smith, craft, brew</h3><p>Forge fifteen tiers of gear and armour, brew potions and kit out your hunter.</p></article>
 <article class="card"><span class="number">CONQUER</span><h3>Bosses and story</h3><p>Clear every chamber, face the guardians and follow the story chapter by chapter.</p></article>
 </div>`;
 
@@ -97,7 +97,7 @@ export const primalboundPress = `<section class="hero"><a class="crumb" href="/"
 <dt>Website</dt><dd><a href="https://primalboundgame.com/">primalboundgame.com</a></dd>
 <dt>Press contact</dt><dd><a href="mailto:${pressContact}">${pressContact}</a></dd>
 </dl></section>
-<section class="section" id="about"><div class="eyebrow">Description</div><h2>About the game.</h2><p><strong>Short:</strong> Ride, fight and build in a wild dinosaur world.</p><p><strong>Long:</strong> Primalbound World is an adventure about exploring wild lands, raising dinosaur companions and bringing down the beasts that rule them. Fight with sword and shield alongside your companion, gather and craft your way through ten tiers of gear, delve into catacombs and cross into the Ashen Badlands to face the bosses waiting there.</p>${features}</section>
+<section class="section" id="about"><div class="eyebrow">Description</div><h2>About the game.</h2><p><strong>Short:</strong> Ride, fight and build in a wild dinosaur world.</p><p><strong>Long:</strong> Primalbound World is an adventure about exploring wild lands, raising dinosaur companions and bringing down the beasts that rule them. Fight with sword and shield alongside your companion, gather and craft your way through fifteen tiers of gear, delve into catacombs and cross into the Ashen Badlands to face the bosses waiting there.</p>${features}</section>
 <section class="section" id="trailer-section"><div class="eyebrow">Trailer</div><h2>Watch and download.</h2>${trailer}<p class="note"><a href="/media/primalbound-world-trailer.mp4">Download the trailer (MP4, 720p)</a>. Ask us for the 1080p master.</p></section>
 <section class="section" id="screenshots"><div class="eyebrow">Screenshots</div><h2>Click for full size.</h2>${pressGallery}</section>
 <section class="section" id="logo"><div class="eyebrow">Logo</div><h2>Logos and emblem.</h2><p>Use the colour versions on dark backgrounds and the “for light backgrounds” versions on light ones. Transparent PNGs, 3000 px wide (emblem 2048 px).</p>${logoGrid}<p><a href="/media/logo/primalbound-world-logo.pdf">Download the full logo sheet (PDF)</a></p></section>
