@@ -74,9 +74,11 @@ function consoleNumber(value, label, min, max, { integer = false, step = null } 
   return n;
 }
 
-// Species and packs EventAI's anchorspawn accepts from the console (carno and
-// allo stay out until EventAI enables them for packs).
-const AI_SPAWN_SPECIES = Object.freeze(["rex", "deino", "omni", "rexpack", "raptors", "carnopack", "mix"]);
+// EventAI species keys, and the species and packs its anchorspawn accepts. EventAI
+// itself refuses a species that is switched off (see ai_species).
+const AI_SPECIES = Object.freeze(["rex", "deino", "omni", "carno", "allo", "austro", "beipi", "cerato", "diablo", "dryo", "galli",
+  "herrera", "hypsi", "kentro", "maia", "ovi", "pachy", "ptera", "stego", "teno", "trike", "troodon"]);
+const AI_SPAWN_SPECIES = Object.freeze([...AI_SPECIES, "rexpack", "raptors", "carnopack", "mix", "herbs"]);
 
 // Big herbivores a loot drop can leave as a carcass (BodyDrop species names).
 const LOOT_CARCASS_SPECIES = Object.freeze(["Triceratops", "Stegosaurus", "Maiasaura", "Tenontosaurus", "Diabloceratops", "Pachycephalosaurus"]);
@@ -184,11 +186,36 @@ const CONSOLE_ACTIONS = Object.freeze({
     } },
   // EventAI pack 9.5: random wild packs (3-4 Rex/raptors near a random player every 10 min).
   // Protected SmartQueue verb, runtime only: off again after every restart.
+  // "now" sends one pack straight away, near steamId or a random player, even while packs are off.
   wild_groups: { label: "Random wild packs", cooldownMs: 2_000,
     params: (p) => {
       const mode = String(p.mode || "");
       if (mode === "on" || mode === "off" || mode === "status") return { mode };
-      return reject("Choose on, off or status.");
+      if (mode === "now") return p.steamId ? { mode, steamId: consoleSteamId(p.steamId) } : { mode };
+      return reject("Choose on, off, now or status.");
+    } },
+  // !aispecies: which species may join packs and spawns. Runtime only, resets on restart.
+  ai_species: { label: "AI species", cooldownMs: 1_000,
+    params: (p) => {
+      const mode = String(p.mode || "");
+      if (!["list", "on", "off", "probe", "ctrl"].includes(mode)) reject("Choose list, on, off, probe or controller.");
+      const species = String(p.species || "");
+      if (species && !AI_SPECIES.includes(species)) reject("Choose a species from the list.");
+      if (!species && mode !== "list" && mode !== "probe") reject("Choose a species from the list.");
+      const out = species ? { mode, species } : { mode };
+      if (mode === "ctrl") {
+        out.controller = String(p.controller || "");
+        if (!/^(auto|[1-9])$/.test(out.controller)) reject("Controller must be auto or 1 to 9.");
+      }
+      return out;
+    } },
+  // !deinowater (saves a swimming player's position) and !deinoanchors.
+  deino_water: { label: "Deino water points", cooldownMs: 2_000,
+    params: (p) => {
+      const mode = String(p.mode || "");
+      if (mode === "list") return { mode };
+      if (mode === "add") return { mode, steamId: consoleSteamId(p.steamId) };
+      return reject("Choose add or list.");
     } },
   // EventAI pack 9.6: herd migration random event. Same verbs as !herd in game; on again after every restart.
   herd_event: { label: "Herd migration", cooldownMs: 2_000,
