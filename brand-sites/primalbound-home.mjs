@@ -4,7 +4,7 @@ export const primalboundLinks = {
   // Steam store page, e.g. https://store.steampowered.com/app/1234567/Primalbound/
   steam: '',
   // Permanent Discord invite, e.g. https://discord.gg/yourinvite
-  discord: 'https://discord.gg/P5tPdhDYQ',
+  discord: 'https://discord.gg/x7h8gdestv',
   // Mailing-list sign-up page (Buttondown, Mailchimp, Kit...). Until then the
   // "Get updates" button opens an email to the support inbox.
   newsletter: ''
