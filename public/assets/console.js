@@ -853,7 +853,35 @@
     if (keep && [...anchor.options].some((o) => o.value === keep)) anchor.value = keep;
     renderSpawnPoints(ev.anchors || []);
     renderBoss(ev.anchors || []);
+    fillPlayers($("wg-player"), "Near a random player");
+    fillPlayers($("dw-player"), livePlayers.length ? "Choose a player" : "No players online");
   }
+  function fillPlayers(sel, first) {
+    const keep = sel.value;
+    sel.textContent = "";
+    sel.add(new Option(first, ""));
+    for (const p of livePlayers) sel.add(new Option(`${p.name || p.steamId} (${p.species || "?"})`, p.steamId));
+    if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
+  }
+  $("wg-now-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const steamId = $("wg-player").value;
+    const who = steamId ? (livePlayers.find((p) => p.steamId === steamId)?.name || steamId) : "a random player";
+    const ok = await ask({ title: "Send a wild pack now?",
+      body: `3 or 4 hunting carnivores spawn near ${who}. At most 2 packs can be out.`, ok: "Send pack", danger: true });
+    if (ok) runAction("wild_groups", steamId ? { mode: "now", steamId } : { mode: "now" });
+  });
+  $("as-ctrl-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    runAction("ai_species", { mode: "ctrl", species: $("as-species").value, controller: $("as-ctrl").value });
+  });
+  $("dw-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const steamId = $("dw-player").value;
+    if (!steamId) { toast("Pick an online player who is swimming.", "bad"); return; }
+    runAction("deino_water", { mode: "add", steamId });
+  });
+  $("dw-list").addEventListener("click", () => runAction("deino_water", { mode: "list" }));
   function renderBoss(points) {
     const who = $("boss-player");
     const keepWho = who.value || selected || "";
@@ -1269,6 +1297,12 @@
     const deinoLand = t.closest("[data-deinoland]");
     if (deinoLand && !deinoLand.disabled) { runAction("deino_land", { mode: deinoLand.dataset.deinoland }); return; }
     const wildGroup = t.closest("[data-wildgroup]");
+    const speciesBtn = t.closest("[data-aispecies]");
+    if (speciesBtn && !speciesBtn.disabled) {
+      const mode = speciesBtn.dataset.aispecies;
+      runAction("ai_species", mode === "all" ? { mode: "list" } : { mode, species: $("as-species").value });
+      return;
+    }
     if (wildGroup && !wildGroup.disabled) { runAction("wild_groups", { mode: wildGroup.dataset.wildgroup }); return; }
     const herd = t.closest("[data-herd]");
     if (herd && !herd.disabled) { runAction("herd_event", { mode: herd.dataset.herd }); return; }

@@ -291,7 +291,7 @@ test("console AI spawn at a saved point is allowlisted on both sides", () => {
   assert.deepEqual(spawn.params({ species: "rex", anchor: "test1", count: "2", growth: 75, extra: "x" }),
     { species: "rex", anchor: "test1", count: 2, growth: 75 });
   for (const bad of [
-    { species: "allo", anchor: "test1", count: 1, growth: 100 },
+    { species: "mosasaur", anchor: "test1", count: 1, growth: 100 },
     { species: "rex", anchor: "a b", count: 1, growth: 100 },
     { species: "rex", anchor: "test1", count: 7, growth: 100 },
     { species: "rex", anchor: "test1", count: 1, growth: 0.75 },
@@ -357,8 +357,38 @@ test("console herd controls match the in-game !herd verbs", () => {
 
 test("the agent handles every EventAI and loot action the site can queue", () => {
   const script = fs.readFileSync(path.join(__dirname, "..", "scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
-  for (const action of ["wild_ai", "wild_groups", "herd_event", "deino_land", "ai_boss", "ai_spawn", "loot_carcass", "loot_guard"]) {
+  for (const action of ["wild_ai", "wild_groups", "herd_event", "ai_species", "deino_water", "deino_land", "ai_boss", "ai_spawn", "loot_carcass", "loot_guard"]) {
     assert.ok(script.includes(`'${action}' {`), action);
   }
   assert.match(script, /Invoke-EventAi -Admin -Arguments @\('herd', \$mode\)/);
+});
+
+test("console wild pack now, AI species and Deino water points are allowlisted on both sides", () => {
+  const { CONSOLE_ACTIONS } = require("../server/services/serverManagement");
+  const access = require("../server/services/consoleAccess");
+  const steamId = "76561198038977506";
+  const cases = {
+    wild_groups: { ok: [{ mode: "now" }, { mode: "now", steamId }], bad: [{ mode: "now", steamId: "123" }] },
+    ai_species: {
+      ok: [{ mode: "list" }, { mode: "list", species: "teno" }, { mode: "probe" }, { mode: "on", species: "carno" },
+        { mode: "off", species: "carno" }, { mode: "ctrl", species: "carno", controller: "auto" }],
+      bad: [{}, { mode: "on" }, { mode: "off", species: "mosasaur" }, { mode: "ctrl", species: "carno", controller: "x" }],
+    },
+    deino_water: { ok: [{ mode: "list" }, { mode: "add", steamId }], bad: [{ mode: "add" }, { mode: "clear" }, {}] },
+  };
+  for (const [action, { ok, bad }] of Object.entries(cases)) {
+    for (const p of ok) assert.deepEqual(CONSOLE_ACTIONS[action].params({ ...p, extra: 1 }), p);
+    for (const p of bad) assert.throws(() => CONSOLE_ACTIONS[action].params(p), undefined, action + JSON.stringify(p));
+    assert.equal(access.ACTION_PERMISSIONS[action], "ai.events");
+  }
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  const script = read("scripts/windows/HollowValley-ServerManagementAgent.ps1");
+  const html = read("server/pages/console.html");
+  const agentKeys = script.match(/\$EventAiSpecies = @\(([^)]*)\)/)[1].match(/[a-z]+/g);
+  const pageKeys = [...html.slice(html.indexOf('id="as-species"')).split("</select>")[0].matchAll(/value="(\w+)"/g)].map((m) => m[1]);
+  assert.equal(agentKeys.length, 22);
+  assert.deepEqual(pageKeys, agentKeys);
+  for (const species of agentKeys) assert.deepEqual(CONSOLE_ACTIONS.ai_species.params({ mode: "on", species }), { mode: "on", species });
+  const js = read("public/assets/console.js");
+  for (const [, id] of js.matchAll(/\$\("((?:wg|as|dw)-[a-z-]+)"\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });

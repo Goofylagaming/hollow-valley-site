@@ -595,6 +595,10 @@ try {
         return "Queue skip list saved: $($want.Count) supporter(s), $($manual.Count) hand-added VIP(s) kept (backup $(Split-Path -Leaf $backup)). Applies at the next restart.$queue"
     }
 
+    # EventAI species keys (EventSquads.lua). Species that are off in packs are refused by the mod itself.
+    $EventAiSpecies = @('rex', 'deino', 'omni', 'carno', 'allo', 'austro', 'beipi', 'cerato', 'diablo', 'dryo', 'galli',
+        'herrera', 'hypsi', 'kentro', 'maia', 'ovi', 'pachy', 'ptera', 'stego', 'teno', 'trike', 'troodon')
+
     # EventAI reads one JSON line per command from its inbox and answers in a results file.
     function Invoke-EventAi {
         param([string[]]$Arguments, [switch]$Admin, [string]$JobId)
@@ -962,7 +966,7 @@ try {
             }
             'ai_spawn' {
                 $species = [string]$p.species
-                if ($species -notin @('rex', 'deino', 'omni', 'rexpack', 'raptors', 'carnopack', 'mix')) { throw 'Rejected: species not in the allowlist.' }
+                if ($species -notin ($EventAiSpecies + @('rexpack', 'raptors', 'carnopack', 'mix', 'herbs'))) { throw 'Rejected: species not in the allowlist.' }
                 $anchorName = [string]$p.anchor
                 if ($anchorName -notmatch '^[A-Za-z0-9]{1,20}$') { throw 'Rejected: invalid spawn point name.' }
                 $count = [string][int](Assert-Number $p.count 1 6 -Integer)
@@ -1001,8 +1005,38 @@ try {
             'wild_groups' {
                 # EventAI pack 9.5 wild groups: protected SmartQueue verb (owner + session checked by the mod)
                 $mode = [string]$p.mode
+                if ($mode -eq 'now') {
+                    # one pack straight away, near the given player or (no player) a random one
+                    $packArgs = @('wildgroup', 'now')
+                    if ($p.steamId) { $packArgs += (Assert-SteamId $p.steamId) }
+                    return Invoke-EventAi -Admin -Arguments $packArgs -JobId $Job.id
+                }
                 if ($mode -notin @('on', 'off', 'status')) { throw 'Rejected: unsupported wild packs setting.' }
                 return Invoke-EventAi -Admin -Arguments @('wildgroup', $mode) -JobId $Job.id
+            }
+            'ai_species' {
+                # !aispecies: which species may join packs and spawns. Runtime only, resets on restart.
+                $mode = [string]$p.mode
+                $key = [string]$p.species
+                if ($key -and $key -notin $EventAiSpecies) { throw 'Rejected: species not in the allowlist.' }
+                if ($mode -notin @('list', 'on', 'off', 'probe', 'ctrl')) { throw 'Rejected: unsupported species setting.' }
+                if ($mode -notin @('list', 'probe') -and -not $key) { throw 'Rejected: choose a species.' }
+                $speciesArgs = @('aispecies', $mode)
+                if ($key) { $speciesArgs += $key }
+                if ($mode -eq 'ctrl') {
+                    $pick = [string]$p.controller
+                    if ($pick -notmatch '^(auto|[1-9])$') { throw 'Rejected: controller must be auto or 1-9.' }
+                    $speciesArgs += $pick
+                }
+                return Invoke-EventAi -Arguments $speciesArgs -JobId $Job.id
+            }
+            'deino_water' {
+                # !deinowater (at a swimming player) and !deinoanchors
+                switch ([string]$p.mode) {
+                    'add' { return Invoke-EventAi -Arguments @('deinowater', (Assert-SteamId $p.steamId)) -JobId $Job.id }
+                    'list' { return Invoke-EventAi -Arguments @('deinoanchors') -JobId $Job.id }
+                    default { throw 'Rejected: unsupported Deino water setting.' }
+                }
             }
             'herd_event' {
                 # EventAI pack 9.6 herd migration: same protected inbox, same verbs as !herd in game
