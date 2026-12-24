@@ -318,6 +318,12 @@
             <div class="row mt"><button type="button" class="btn sm" data-wildgroup="status">Check status</button></div>
             <p class="help">When on, a pack of 3 or 4 Rexes or raptors spawns near a random player every 10 minutes (at most 2 packs out). The first pack comes about 10 minutes after switching on. Switching off stops new packs; packs already out keep hunting until they die or despawn. Off again after every restart. Same as <code>!wildgroup on|off|status</code> in game.</p>
           </section>
+          <section class="card">
+            <div class="card-head"><h2>Herd migration</h2><span class="chip">On after restart</span></div>
+            <div class="line"><span>Random herd events</span><div class="seg"><button type="button" data-herd="on">On</button><button type="button" data-herd="off">Off</button></div></div>
+            <div class="row mt"><button type="button" class="btn primary" data-herd="start">Start a herd now</button><button type="button" class="btn" data-herd="stop">Stop the herd</button><button type="button" class="btn sm" data-herd="status">Check status</button></div>
+            <p class="help">Six Tenontosaurus or Diabloceratops walk between South Plains and the Swamp and fight back if attacked. When on, the first herd comes 20 to 60 minutes after a restart, then one every 60 to 120 minutes while someone is online. Stopping removes the herd from the map. Switching off only stops new random herds, and they come back on after every restart. Same as <code>!herd start|stop|on|off|status</code> in game.</p>
+          </section>
         </div>
         <section class="card">
           <div class="card-head"><h2>Spawn at a saved point</h2><span class="chip" id="sp-count">0 points</span></div>
@@ -373,6 +379,6 @@
     </div>
   </div>
 
-  <script src="/assets/console.js?v=13"></script>
+  <script src="/assets/console.js?v=14"></script>
 </body>
 </html>

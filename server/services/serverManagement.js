@@ -190,6 +190,13 @@ const CONSOLE_ACTIONS = Object.freeze({
       if (mode === "on" || mode === "off" || mode === "status") return { mode };
       return reject("Choose on, off or status.");
     } },
+  // EventAI pack 9.6: herd migration random event. Same verbs as !herd in game; on again after every restart.
+  herd_event: { label: "Herd migration", cooldownMs: 2_000,
+    params: (p) => {
+      const mode = String(p.mode || "");
+      if (["start", "stop", "on", "off", "status"].includes(mode)) return { mode };
+      return reject("Choose start, stop, on, off or status.");
+    } },
   aievent_status: { label: "AI event status", cooldownMs: 2_000, params: () => ({}) },
   aievent_stop: { label: "Stop AI event", cooldownMs: 2_000, params: () => ({}) },
   aievent_killall: { label: "Kill all event AI", confirm: "KILL ALL", cooldownMs: 5_000, params: () => ({}) },
