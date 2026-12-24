@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 process.env.DB_PATH = ":memory:";
 process.env.TERRITORY_WARS_ADMIN_TEST_ENABLED = "1";
+process.env.TERRITORY_WARS_VISIBLE = "1"; // Hidden by default; territoryWarsHidden.test.js covers that.
 const { db } = require("../server/db");
 const { createApp } = require("../server/index");
 

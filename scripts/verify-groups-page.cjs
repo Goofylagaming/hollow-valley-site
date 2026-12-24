@@ -20,7 +20,7 @@ app.use((req,_res,next)=>{
   if(steam)req.user=db.prepare('SELECT * FROM users WHERE steam_id=?').get(steam);
   next();
 });
-app.get('/api/me',(req,res)=>res.json({loggedIn:Boolean(req.user),user:req.user||null,steamLoginConfigured:true}));
+app.get('/api/me',(req,res)=>res.json({loggedIn:Boolean(req.user),user:req.user||null,steamLoginConfigured:true,territoryWarsVisible:true}));
 app.use('/api/group-headquarters',(req,res,next)=>{
   if(req.path==='/'&&((req.method==='GET'&&holdRead)||(req.method==='POST'&&dropWrite))){
     const json=res.json.bind(res),drop=req.method==='POST';holdRead=false;dropWrite=false;
