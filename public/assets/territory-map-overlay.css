@@ -252,3 +252,6 @@
   stroke:#0a0a08;
   stroke-width:1;
 }
+
+/* .layer-toggle sets display:flex, which would beat the hidden attribute. */
+#territory-layer-row[hidden]{display:none!important}

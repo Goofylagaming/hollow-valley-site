@@ -37,7 +37,7 @@ function check(enabled) {
     cwd: root,
     encoding: "utf8",
     timeout: 15000,
-    env: { ...process.env, DB_PATH: ":memory:", TERRITORY_WARS_ADMIN_TEST_ENABLED: enabled ? "1" : "0" },
+    env: { ...process.env, DB_PATH: ":memory:", TERRITORY_WARS_VISIBLE: "1", TERRITORY_WARS_ADMIN_TEST_ENABLED: enabled ? "1" : "0" },
   });
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const line = result.stdout.trim().split("\n").find(s => s.startsWith('{"statuses"'));

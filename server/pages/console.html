@@ -312,6 +312,55 @@
             <div class="row mt"><button type="button" class="btn sm" data-deinoland="status">Check status</button></div>
             <p class="help">On by default after each restart. Deinos chase on land and climb out of the water after a player who runs ashore. Same as <code>!deinoland on|off</code> in game.</p>
           </section>
+          <section class="card">
+            <div class="card-head"><h2>Random wild packs</h2><span class="chip">Off after restart</span></div>
+            <div class="line"><span>Rex and raptor packs hunting near a random player</span><div class="seg"><button type="button" data-wildgroup="on">On</button><button type="button" data-wildgroup="off">Off</button></div></div>
+            <div class="row mt"><button type="button" class="btn sm" data-wildgroup="status">Check status</button></div>
+            <form class="line" id="wg-now-form"><label for="wg-player">Send one pack now</label><div class="row"><select id="wg-player"><option value="">Near a random player</option></select><button type="submit" class="btn danger sm">Send pack</button></div></form>
+            <p class="help">Send pack works even while random packs are off, and only near dinosaurs that are 75% grown or more. When on, a pack of 3 or 4 Rexes or raptors spawns near a random player every 10 minutes (at most 2 packs out). The first pack comes about 10 minutes after switching on. Switching off stops new packs; packs already out keep hunting until they die or despawn. Off again after every restart. Same as <code>!wildgroup on|off|now|status</code> in game.</p>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Herd migration</h2><span class="chip">On after restart</span></div>
+            <div class="line"><span>Random herd events</span><div class="seg"><button type="button" data-herd="on">On</button><button type="button" data-herd="off">Off</button></div></div>
+            <div class="row mt"><button type="button" class="btn primary" data-herd="start">Start a herd now</button><button type="button" class="btn" data-herd="stop">Stop the herd</button><button type="button" class="btn sm" data-herd="status">Check status</button></div>
+            <p class="help">Six Tenontosaurus or Diabloceratops walk between South Plains and the Swamp and fight back if attacked. When on, the first herd comes 20 to 60 minutes after a restart, then one every 60 to 120 minutes while someone is online. Stopping removes the herd from the map. Switching off only stops new random herds, and they come back on after every restart. Same as <code>!herd start|stop|on|off|status</code> in game.</p>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>AI species</h2><span class="chip">Resets on restart</span></div>
+            <div class="line"><label for="as-species">Species</label><select id="as-species">
+              <option value="rex">Rex</option>
+              <option value="deino">Deinosuchus</option>
+              <option value="omni">Omniraptor</option>
+              <option value="carno">Carnotaurus</option>
+              <option value="allo">Allosaurus</option>
+              <option value="austro">Austroraptor</option>
+              <option value="beipi">Beipiaosaurus</option>
+              <option value="cerato">Ceratosaurus</option>
+              <option value="diablo">Diabloceratops</option>
+              <option value="dryo">Dryosaurus</option>
+              <option value="galli">Gallimimus</option>
+              <option value="herrera">Herrerasaurus</option>
+              <option value="hypsi">Hypsilophodon</option>
+              <option value="kentro">Kentrosaurus</option>
+              <option value="maia">Maiasaura</option>
+              <option value="ovi">Oviraptor</option>
+              <option value="pachy">Pachycephalosaurus</option>
+              <option value="ptera">Pteranodon</option>
+              <option value="stego">Stegosaurus</option>
+              <option value="teno">Tenontosaurus</option>
+              <option value="trike">Triceratops</option>
+              <option value="troodon">Troodon</option>
+            </select></div>
+            <div class="row mt"><button type="button" class="btn" data-aispecies="on">Switch on</button><button type="button" class="btn" data-aispecies="off">Switch off</button><button type="button" class="btn sm" data-aispecies="list">Details</button><button type="button" class="btn sm" data-aispecies="probe">Check it loads</button><button type="button" class="btn sm" data-aispecies="all">List all</button></div>
+            <form class="line" id="as-ctrl-form"><label for="as-ctrl">AI controller <small>testing</small></label><div class="row"><select id="as-ctrl"><option value="auto">Automatic</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select><button type="submit" class="btn sm">Use</button></div></form>
+            <p class="help">Choose which species can be spawned at a saved point or join packs. Rex, Deinosuchus and Omniraptor are on after a restart; the others are off because they haven't been proven in game yet. Same as <code>!aispecies</code> in game.</p>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Deino water points</h2></div>
+            <form class="line" id="dw-form"><label for="dw-player">Save a point where this player is swimming</label><div class="row"><select id="dw-player"><option value="">Loading players…</option></select><button type="submit" class="btn sm">Save point</button></div></form>
+            <div class="row mt"><button type="button" class="btn sm" id="dw-list">Count saved points</button></div>
+            <p class="help">Deinos spawn at these points. The player must be swimming when you press save. Same as <code>!deinowater</code> and <code>!deinoanchors</code> in game.</p>
+          </section>
         </div>
         <section class="card">
           <div class="card-head"><h2>Spawn at a saved point</h2><span class="chip" id="sp-count">0 points</span></div>
@@ -324,6 +373,27 @@
               <option value="raptors">Raptor pack</option>
               <option value="carnopack">Carno pack</option>
               <option value="mix">Mixed pack</option>
+              <optgroup label="Switch on under AI species first">
+              <option value="carno">Carnotaurus</option>
+              <option value="allo">Allosaurus</option>
+              <option value="austro">Austroraptor</option>
+              <option value="beipi">Beipiaosaurus</option>
+              <option value="cerato">Ceratosaurus</option>
+              <option value="diablo">Diabloceratops</option>
+              <option value="dryo">Dryosaurus</option>
+              <option value="galli">Gallimimus</option>
+              <option value="herrera">Herrerasaurus</option>
+              <option value="hypsi">Hypsilophodon</option>
+              <option value="kentro">Kentrosaurus</option>
+              <option value="maia">Maiasaura</option>
+              <option value="ovi">Oviraptor</option>
+              <option value="pachy">Pachycephalosaurus</option>
+              <option value="stego">Stegosaurus</option>
+              <option value="teno">Tenontosaurus</option>
+              <option value="trike">Triceratops</option>
+              <option value="troodon">Troodon</option>
+              <option value="herbs">Herbivore pack</option>
+              </optgroup>
             </select></label>
             <label>How many<input id="sp-count-in" type="number" min="1" max="6" value="1" required></label>
             <label>Growth <small>%</small><input id="sp-growth" type="number" min="25" max="100" step="1" value="100" required></label>
@@ -331,7 +401,45 @@
             <div class="row span"><button type="submit" class="btn danger">Spawn</button></div>
           </form>
           <div class="row mt" id="sp-quick"></div>
-          <p class="help">Save a point in game with <code>!aianchor add name</code> (letters and numbers only) where you stand. It shows up here within a minute. EventAI keeps at most 8 alive and spawns one every 5 seconds. Deinos only spawn within 150 m of a saved water point unless <code>!deinoland on</code> is set.</p>
+          <div class="row mt"><button type="button" class="btn sm" data-aipacks="status">Pack status</button><button type="button" class="btn sm" data-aipacks="list">What can spawn</button><button type="button" class="btn sm" data-aipacks="stop">Stop packs</button></div>
+          <form class="line" id="pt-form"><label for="pt-name">Save a new point where a player stands</label><div class="row"><input id="pt-name" maxlength="20" pattern="[A-Za-z0-9]{1,20}" placeholder="Name" autocomplete="off" required><select id="pt-player"><option value="">Loading players…</option></select><button type="submit" class="btn sm">Save point</button></div></form>
+          <form class="line" id="pt-clear-form"><label for="pt-clear">Remove a saved point</label><div class="row"><select id="pt-clear"><option value="">No saved points</option></select><button type="submit" class="btn ghost-danger sm">Remove</button></div></form>
+          <p class="help">Stop packs cancels spawns still waiting; AI already out keeps hunting. It also ends a herd migration in progress. Point names use letters and numbers only, and saving an existing name moves it. Same as <code>!aianchor add name</code> in game. New points show up here within a minute. EventAI keeps at most 8 alive and spawns one every 5 seconds. Deinos only spawn within 150 m of a saved water point unless <code>!deinoland on</code> is set.</p>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Ability test</h2><span class="chip">Testing only</span></div>
+          <form id="at-form" class="form">
+            <label>Next to admin<select id="at-player" required><option value="">Loading players…</option></select></label>
+            <label>Test<select id="at-mode"><option value="list">List the nearest AI's abilities</option><option value="ability">Fire one ability at the admin</option><option value="spawn">Spawn one test AI</option></select></label>
+            <label>Ability<input id="at-ability" maxlength="40" pattern="[A-Za-z0-9_]{3,40}" autocomplete="off"></label>
+            <label>Species<select id="at-species">
+              <option value="rex">Rex</option>
+              <option value="deino">Deinosuchus</option>
+              <option value="omni">Omniraptor</option>
+              <option value="carno">Carnotaurus</option>
+              <option value="allo">Allosaurus</option>
+              <option value="austro">Austroraptor</option>
+              <option value="beipi">Beipiaosaurus</option>
+              <option value="cerato">Ceratosaurus</option>
+              <option value="diablo">Diabloceratops</option>
+              <option value="dryo">Dryosaurus</option>
+              <option value="galli">Gallimimus</option>
+              <option value="herrera">Herrerasaurus</option>
+              <option value="hypsi">Hypsilophodon</option>
+              <option value="kentro">Kentrosaurus</option>
+              <option value="maia">Maiasaura</option>
+              <option value="ovi">Oviraptor</option>
+              <option value="pachy">Pachycephalosaurus</option>
+              <option value="ptera">Pteranodon</option>
+              <option value="stego">Stegosaurus</option>
+              <option value="teno">Tenontosaurus</option>
+              <option value="trike">Triceratops</option>
+              <option value="troodon">Troodon</option>
+            </select></label>
+            <label>Growth <small>%</small><input id="at-growth" type="number" min="25" max="100" step="1" value="100"></label>
+            <div class="row span"><button type="submit" class="btn">Run test</button></div>
+          </form>
+          <p class="help">Only works next to one of the approved in-game admins, who must be alive and within 50 m of the AI. Same as <code>!aitest</code> in game.</p>
         </section>
         <section class="card">
           <div class="card-head"><h2>Last EventAI spawn steps</h2></div>
@@ -367,6 +475,6 @@
     </div>
   </div>
 
-  <script src="/assets/console.js?v=12"></script>
+  <script src="/assets/console.js?v=16"></script>
 </body>
 </html>

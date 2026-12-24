@@ -12,6 +12,7 @@
     group_battle: "Largest group battle",
   };
   let overview;
+  let territoryVisible = false;
   function el(tag, value, className) {
     const node = document.createElement(tag);
     if (value != null) node.textContent = value;
@@ -66,6 +67,7 @@
       $("record-scope").value === "all" ? "all" : overview.seasons[0].id;
     $("record-cards").replaceChildren();
     for (const record of overview.rankings[scope]) {
+      if (record.metric === "territory_captures" && !territoryVisible) continue;
       const c = card(labels[record.metric]);
       const top = record.leaders[0];
       c.append(
@@ -95,6 +97,7 @@
     }
   }
   async function refresh() {
+    territoryVisible = Boolean((await window.HDS?.loadMe())?.territoryWarsVisible);
     overview = await api();
     records();
     $("tracking-note").textContent =
@@ -106,7 +109,7 @@
       );
     for (const season of overview.hallOfFame) {
       const c = card(season.name);
-      for (const w of season.winners.filter((w) => w.value > 0))
+      for (const w of season.winners.filter((w) => w.value > 0 && (territoryVisible || w.metric !== "territory_captures")))
         c.append(
           el(
             "p",

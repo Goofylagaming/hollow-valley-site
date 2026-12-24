@@ -102,7 +102,7 @@
     if(g){
       $('groups-current-panel').dataset.groupFrame=g.cosmeticFrame||'none';
       const owner=g.ownerSteamId===steam,closure=g.closure;
-      text("groups-name-title",g.tag?"["+g.tag+"] "+g.name:g.name);text("groups-created","Created "+date(g.createdAt)+" · Website group"+(g.tag?" · tag "+g.tag:" · no territory tag yet"));
+      text("groups-name-title",g.tag?"["+g.tag+"] "+g.name:g.name);text("groups-created","Created "+date(g.createdAt)+" · Website group"+(g.tag?" · tag "+g.tag:" · no tag yet"));
       text("groups-capacity",g.members.length+" / "+g.capacity);
       text("groups-leave",owner?(g.members.length>1?"Leave and transfer ownership":"Leave and close group"):"Leave group");
       if(closure?.action==='leave')text('groups-leave','Retry leaving and closing group');

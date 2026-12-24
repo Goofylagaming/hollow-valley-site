@@ -30,7 +30,8 @@
   }
 
   function showSection() {
-    const name = SECTIONS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "dashboard";
+    const wanted = location.hash.slice(1);
+    const name = SECTIONS.includes(wanted) && (wanted !== "territory" || me?.territoryWarsVisible) ? wanted : "dashboard";
     for (const s of SECTIONS) $("section-" + s).hidden = s !== name;
     for (const a of document.querySelectorAll(".hvc-nav a")) a.classList.toggle("active", a.dataset.section === name);
     document.querySelector(".hvc-main").scrollTop = 0;
@@ -1204,6 +1205,7 @@
     renderVoice();
     renderOverlay();
     await loadProfile();
+    if (me?.territoryWarsVisible && location.hash === "#territory") showSection();
     await dmStatus();
     await Promise.allSettled([loadSummary(), loadGame(), loadQuests(), loadFriends(), loadCoins()]);
     if (!$("section-dinos").hidden) loadDinos();

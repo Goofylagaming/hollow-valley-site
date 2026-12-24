@@ -128,7 +128,11 @@ agentRouter.post("/boss-events", async (req, res) => {
     const bossEvents = require("../services/bossEvents");
     const credit = (args) => require("../services/automationWebsiteClient").creditReward(args);
     const result = await bossEvents.receive(req.body?.events, { credit });
-    res.json({ ok: true, ...result });
+    const herd = await require("../services/herdEvents").receive(req.body?.events, {
+      credit,
+      feed: (payload) => require("../services/automationWebsiteClient").queueAdminConsoleAnnouncement(payload),
+    });
+    res.json({ ok: true, ...result, herd });
   } catch (e) { rejectError(res, e); }
 });
 

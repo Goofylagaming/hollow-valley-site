@@ -13,7 +13,26 @@
     if (className) element.className = className;
     return element;
   }
+  // Newest posts from the Discord news channels, mirrored by HerbyBot.
+  async function showDiscordPosts() {
+    let posts = [];
+    try { posts = (await window.HDS.api("/api/discord-posts"))?.posts || []; } catch { return false; }
+    if (!posts.length) return false;
+    host.replaceChildren(...posts.slice(0, 3).map((post) => {
+      const item = node("a",undefined,"hv-home-update");
+      item.href = /^https:\/\/discord\.com\/channels\//.test(post.url) ? post.url : "/discord/news";
+      item.target = "_blank";
+      item.rel = "noopener noreferrer";
+      const date = new Date(post.postedAt).toLocaleDateString("en-AU",{day:"numeric",month:"short"});
+      item.append(node("small", "#" + post.channel + " · " + date), node("strong", post.title));
+      if (post.text) item.append(node("p", post.text, "hv-home-update-text"));
+      item.append(node("span", "Read on Discord ↗"));
+      return item;
+    }));
+    return true;
+  }
   async function init() {
+    if (await showDiscordPosts()) return;
     try {
       const result = await window.HDS.api("/api/site-updates?limit=3");
       const records = Array.isArray(result?.updates) ? result.updates : [];

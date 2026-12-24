@@ -12,6 +12,12 @@ Completed features show a green tick and `Complete, added DD/MM/YYYY`, using the
 actual production release date in Australia/Brisbane. Do not guess release dates.
 If a planned deployment is delayed, correct its date before publishing.
 
+Territory Wars is hidden from the website and companion app until it is tested.
+Keep it out of player-facing pages, menus and text. To bring it back, set
+`TERRITORY_WARS_VISIBLE=1` on the server and `showTerritoryWars` to true in
+`public/assets/home-roadmap.js`. New Territory Wars markup needs
+`data-territory-wars hidden`.
+
 Keep `server/services/roadmapCommunity.js` voting eligibility aligned when an
 idea leaves the idea stage. Preserve existing votes and check how retired votes
 affect the three-vote allowance. Bump homepage asset versions for changed files.
