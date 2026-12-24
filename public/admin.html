@@ -153,7 +153,7 @@
               <div><small>STAFF · READ ONLY</small><h2>Live players</h2><p>See who is online, their dinosaur, growth, account link and current session.</p></div>
               <b>→</b>
             </a>
-            <a class="admin-hub-card" id="territory-wars-admin-hub-link" href="/adminterritorywars" hidden>
+            <a class="admin-hub-card" id="territory-wars-admin-hub-link" href="/adminterritorywars" hidden style="display:none">
               <span class="admin-hub-icon">⚔</span>
               <div><small>ADMIN TEST · FOUR ACCOUNTS</small><h2>Territory Wars</h2><p>Manage controlled battles, eligible lineups and live zone tracking.</p></div>
               <b>→</b>
@@ -238,7 +238,10 @@
       const response = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
       const data = await response.json();
       const link = document.getElementById("territory-wars-admin-hub-link");
-      if (link) link.hidden = !data?.territoryWarsAdminAccess;
+      if (link) {
+        link.hidden = !data?.territoryWarsAdminAccess;
+        link.style.display = data?.territoryWarsAdminAccess ? "" : "none";
+      }
       const finance = document.getElementById("finance-owner-hub-link");
       if (finance) {
         finance.hidden = !data?.financeOwnerAccess;

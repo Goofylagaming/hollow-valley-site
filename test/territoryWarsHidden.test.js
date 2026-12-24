@@ -78,6 +78,10 @@ test("menu, map, app and overlay entries ship hidden until the server reveals th
     assert.match(companion, new RegExp(`data-territory-wars hidden><input type="checkbox" ${attr}="territory"`));
   }
   assert.match(read("public/overlay.html"), /if \(!\(await twVisible\)\) return;/);
+  // These classes set display, which beats a plain hidden attribute.
+  assert.match(read("public/assets/territory-map-overlay.css"), /#territory-layer-row\[hidden\]\{display:none!important\}/);
+  assert.match(read("public/admin.html"), /id="territory-wars-admin-hub-link"[^>]* hidden style="display:none"/);
+  assert.match(read("public/assets/profile.js"), /territoryVisible \|\| achievement\.id !== "territory-victory"/);
   assert.match(read("public/assets/common.js"), /node\.hidden = !me\.territoryWarsVisible/);
 });
 

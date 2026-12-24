@@ -93,9 +93,12 @@ function renderRanks(profile) {
   }).join("");
 }
 
+let territoryVisible = false;
 function renderAchievements(profile) {
   const target = document.getElementById("profile-achievements");
-  const achievements = Array.isArray(profile.achievements) ? profile.achievements : [];
+  // The badge stays earned; it is only left out while Territory Wars is hidden.
+  const achievements = (Array.isArray(profile.achievements) ? profile.achievements : [])
+    .filter((achievement) => territoryVisible || achievement.id !== "territory-victory");
   if (!achievements.length) {
     target.innerHTML = `<div class="profile-empty">No achievements unlocked yet. Keep playing, completing quests and attending events.</div>`;
     return;
@@ -238,6 +241,7 @@ async function copySteamId() {
 
 async function init() {
   const me = await window.HDS.loadMe();
+  territoryVisible = me?.territoryWarsVisible === true;
   const guard = document.getElementById("profile-guard");
   const content = document.getElementById("profile-content");
 
