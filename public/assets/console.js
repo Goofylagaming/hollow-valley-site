@@ -58,7 +58,7 @@
       { id: "ai-event", label: "AI event", view: "v-ai-event", perm: "ai.events" },
       { id: "species-events", label: "Species coin events", url: "/adminoperations#species-events" },
       { id: "event-rewards", label: "Event rewards", url: "/events#event-admin-panel" },
-      { id: "territory", label: "Territory Wars", url: "/adminterritorywars", keep: true },
+      { id: "territory", label: "Territory Wars", url: "/adminterritorywars", keep: true, hidden: true },
     ] },
     { id: "s-fun", label: "Arcade & skins", icon: "fun", pages: [
       { id: "arcade", label: "Valley Arcade", url: "/admin/arcade" },
@@ -107,6 +107,8 @@
     }
     SECTIONS.push({ group: "On the website" }, { id: "s-web", label: "Website pages", icon: "site", pages: web });
   }
+  // Territory Wars is hidden for now (24 Dec 2026); drop the flag to list it again.
+  for (const s of SECTIONS) if (s.pages) s.pages = s.pages.filter((p) => !p.hidden);
   const PAGES = new Map();
   for (const s of SECTIONS) for (const p of s.pages || []) PAGES.set(p.id, { ...p, section: s });
   // Staff (#37) see only pages their role allows; pages without a perm stay owner-only.

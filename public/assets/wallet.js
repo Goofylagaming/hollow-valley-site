@@ -23,8 +23,8 @@ function walletActivityLabel(transaction) {
   if (kind === "marketplace_p2p_sale") return "Dino sold";
   if (kind === "skin_preset_create") return "Skin preset";
   if (kind === "admin_credit") return "Admin credit";
-  if (kind === "territory_hold_reward") return "Territory hold";
-  if (kind === "territory_season_prize") return "Territory season win";
+  if (kind === "territory_hold_reward") return "Group reward";
+  if (kind === "territory_season_prize") return "Group season prize";
   return transaction?.reason || "Valley Coin activity";
 }
 

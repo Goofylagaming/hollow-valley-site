@@ -1,4 +1,7 @@
-(() => {
+(async () => {
+  // Nothing is drawn or fetched while Territory Wars is hidden on the site.
+  const me = await window.HDS?.loadMe?.().catch(() => null);
+  if (me?.territoryWarsVisible !== true) return;
   const root = document.getElementById("territory-war-overlay-slot");
   const shapeLayer = document.getElementById("territory-war-shapes");
   const layerToggle = document.getElementById("layer-territoryWars");

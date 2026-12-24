@@ -66,6 +66,8 @@
       $("record-scope").value === "all" ? "all" : overview.seasons[0].id;
     $("record-cards").replaceChildren();
     for (const record of overview.rankings[scope]) {
+      // Territory Wars is hidden on the site; so is its record card.
+      if (record.metric === "territory_captures") continue;
       const c = card(labels[record.metric]);
       const top = record.leaders[0];
       c.append(

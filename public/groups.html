@@ -21,7 +21,7 @@
         <p class="overline green">MY STUFF · COMMUNITY</p>
         <h1>Your <span>Groups.</span></h1>
         <p class="section-intro">Form a group, invite Steam-linked Hollow Valley players and revisit your previous groups.</p>
-        <p class="groups-note">Website groups are separate from in-game parties. Territory Wars is not enabled.</p>
+        <p class="groups-note">Website groups are separate from in-game parties.</p>
       </section>
       <div id="groups-alert" class="skin-alert" role="status" aria-live="polite" hidden></div>
       <div id="groups-signin" class="panel groups-guest">Sign in with Steam to create or join a Hollow Valley group.</div>
@@ -67,9 +67,9 @@
           <section id="groups-owner-panel" class="groups-owner" hidden>
             <div class="list-heading"><span>GROUP MANAGEMENT</span><span>Owner only</span></div>
             <form id="groups-tag-form" class="groups-form">
-              <label for="groups-tag">Territory tag</label>
+              <label for="groups-tag">Group tag</label>
               <div class="groups-inline"><input id="groups-tag" required minlength="2" maxlength="6" placeholder="e.g. HDS" autocomplete="off"><button type="submit" class="primary-button green">Save tag</button></div>
-              <small>2–6 letters or numbers. Shown on the live map while your group holds a territory.</small>
+              <small>2–6 letters or numbers. Shown next to your group name.</small>
             </form>
             <form id="groups-player-search-form" class="groups-form">
               <label for="groups-player-search">Find a player already registered on Hollow Valley</label>
@@ -186,7 +186,7 @@
               <button id="diplomacy-confirm" type="button" class="small-button">Confirm relationship change</button>
               <button id="diplomacy-discard" type="button" class="small-button">Discard review</button>
             </section>
-            <h4>Verified Territory record</h4><p id="diplomacy-score"></p><ol id="diplomacy-battles"></ol>
+            <div data-territory-wars hidden><h4>Verified Territory record</h4><p id="diplomacy-score"></p><ol id="diplomacy-battles"></ol></div>
             <h4>Recent relationship history</h4><ol id="diplomacy-history"></ol>
           </section>
         </section>
@@ -203,10 +203,10 @@
     <footer><span>© 2026 Hollow Valley</span><span>AUSTRALIAN ISLE SERVER</span><a href="/">Back to top ↑</a></footer>
   </div>
   <script src="/assets/common.js?v=2026121202"></script>
-  <script src="/assets/groups.js?v=8"></script>
-  <script src="/assets/group-territory-prestige.js?v=1"></script>
+  <script src="/assets/groups.js?v=9"></script>
+  <script src="/assets/group-territory-prestige.js?v=2"></script>
   <script src="/assets/group-headquarters.js?v=5"></script>
-  <script src="/assets/group-territory.js?v=1"></script>
+  <script src="/assets/group-territory.js?v=2"></script>
   <script src="/assets/group-treasury.js?v=4"></script>
   <script src="/assets/group-treasury-shop.js?v=3"></script>
   <script src="/assets/group-diplomacy.js?v=1"></script>

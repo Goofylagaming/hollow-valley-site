@@ -3,7 +3,11 @@ const { requireAuth } = require("../middleware/requireAuth");
 const { buildOverlayState } = require("../services/territoryOverlayState");
 const { isAuthorized: isTerritoryAdmin } = require("../middleware/requireTerritoryAdmin");
 
+const { territoryWarsVisible } = require("../services/territoryVisibility");
+
 const router = express.Router();
+
+router.use((_req, res, next) => (territoryWarsVisible() ? next() : res.status(404).json({ error: "Not found" })));
 
 router.get("/overlay-state", requireAuth, (req, res) => {
   try {

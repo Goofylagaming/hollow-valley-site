@@ -252,3 +252,6 @@
   stroke:#0a0a08;
   stroke-width:1;
 }
+
+/* The row starts hidden while Territory Wars is hidden on the site. */
+#territory-layer-row[hidden] { display: none !important; }

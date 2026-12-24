@@ -84,6 +84,7 @@ function sessionSecret() {
   return "dev-secret-change-me";
 }
 // Defaults OFF: safe to merge code before a verified production DB backup.
+const { territoryWarsVisible } = require("./services/territoryVisibility");
 const TERRITORY_WARS_ADMIN_TEST_ENABLED = process.env.TERRITORY_WARS_ADMIN_TEST_ENABLED === "1";
 const TERRITORY_WARS_REDESIGN_ENABLED = process.env.TERRITORY_WARS_REDESIGN_ENABLED === "1";
 const TERRITORY_WARS_PLAYER_ACCESS_ENABLED = process.env.TERRITORY_WARS_PLAYER_ACCESS_ENABLED === "1";
@@ -234,6 +235,13 @@ function createApp() {
     const endpoint = req.path.replace(/\/+$/, "") || "/";
     if (isTerritoryApi && (endpoint === "/internal/state" || endpoint === "/internal/attack")) return next();
 
+    // Hidden (TERRITORY_WARS_VISIBLE is not 1): old links land on Groups and the
+    // companion app and overlay get nothing. The staff page still works by address.
+    if (!territoryWarsVisible()) {
+      if (isPlayerPage) return res.redirect(302, "/groups");
+      if (!admin || endpoint === "/companion") return res.status(404).json({ error: "Not found" });
+    }
+
     if (!req.user?.steam_id || !/^\d{17}$/.test(String(req.user.steam_id))) {
       if (isPlayerPage) {
         return res.redirect(302, "/auth/steam?returnTo=%2Fgroups%2Fterritory-wars%2F");
@@ -285,7 +293,8 @@ function createApp() {
       eventResultsAvailable: process.env.EVENT_ENGINE_RESULTS_ENABLED === "1",
       voiceEnabled: process.env.VOICE_ENABLED === "1",
       user: req.user || null,
-      territoryWarsAdminAccess: TERRITORY_WARS_ADMIN_TEST_ENABLED && isTerritoryAdmin(req.user),
+      territoryWarsVisible: territoryWarsVisible(),
+      territoryWarsAdminAccess: territoryWarsVisible() && TERRITORY_WARS_ADMIN_TEST_ENABLED && isTerritoryAdmin(req.user),
       financeOwnerAccess: isFinanceOwner(req.user),
       discordLoginConfigured: authRouter.isConfigured,
       steamLoginConfigured: authSteamRouter.isConfigured,
@@ -319,7 +328,7 @@ function createApp() {
   // The Groups page's "Open Territory Wars" link and older posts use the short
   // address; the player page lives under /groups/territory-wars/.
   app.get(['/territory-wars', '/territory-wars/'], (_req, res) => {
-    res.redirect(302, '/groups/territory-wars/');
+    res.redirect(302, territoryWarsVisible() ? '/groups/territory-wars/' : '/groups');
   });
   app.get(['/arcade', '/arcade/'], (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'arcade.html')));
   app.get(['/arcade-skins', '/arcade-skins/'], (_req, res) => {

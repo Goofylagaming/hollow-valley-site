@@ -81,6 +81,13 @@ window.HDS = (function () {
   let cachedMe = null;
   let mePromise = null;
 
+  // Territory Wars parts of a page start hidden and carry data-territory-wars.
+  // They only appear when the server says the feature is visible.
+  function revealTerritoryWars(me) {
+    if (me?.territoryWarsVisible !== true) return;
+    document.querySelectorAll("[data-territory-wars]").forEach((node) => { node.hidden = false; });
+  }
+
   async function loadMe(force = false) {
     if (cachedMe && !force) {
       applyAuthUi(cachedMe);
@@ -110,6 +117,7 @@ window.HDS = (function () {
 
     const me = await mePromise;
     applyAuthUi(me);
+    revealTerritoryWars(me);
     updateWelcomeName(me);
     return me;
   }
@@ -437,6 +445,7 @@ window.HDS = (function () {
     wireNavInteractions();
     applyActiveNavState();
     const me = await loadMe();
+    revealTerritoryWars(me);
     const isAdmin = Boolean(me?.user?.is_admin);
     const adminNavGroup = document.getElementById("admin-nav-group");
     if (adminNavGroup) adminNavGroup.hidden = !isAdmin;

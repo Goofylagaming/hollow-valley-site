@@ -95,7 +95,8 @@ function renderRanks(profile) {
 
 function renderAchievements(profile) {
   const target = document.getElementById("profile-achievements");
-  const achievements = Array.isArray(profile.achievements) ? profile.achievements : [];
+  // Territory Wars is hidden on the site; so is its badge.
+  const achievements = (Array.isArray(profile.achievements) ? profile.achievements : []).filter((item) => item.id !== "territory-victory");
   if (!achievements.length) {
     target.innerHTML = `<div class="profile-empty">No achievements unlocked yet. Keep playing, completing quests and attending events.</div>`;
     return;

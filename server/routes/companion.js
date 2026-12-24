@@ -1,6 +1,7 @@
 "use strict";
 const express = require("express");
 const { buildSummary } = require("../services/companionSummary");
+const { territoryWarsVisible } = require("../services/territoryVisibility");
 
 function createCompanionRouter({
   enabled = () => process.env.COMPANION_ENABLED === "1",
@@ -11,7 +12,7 @@ function createCompanionRouter({
   getFriends = (steamId) => require("../db").getFriendState(steamId),
   getLoot = () => { const loot = require("../services/lootDrops"); return loot.config().enabled ? { enabled: true, ...loot.list() } : { enabled: false }; },
   getMessages = (steamId) => (process.env.DIRECT_MESSAGES_ENABLED === "1" ? require("../services/directMessages").unreadSummary(steamId) : null),
-  getTerritory = (steamId) => (process.env.TERRITORY_WARS_ADMIN_TEST_ENABLED === "1" && process.env.TERRITORY_WARS_REDESIGN_ENABLED === "1" && process.env.TERRITORY_WARS_PLAYER_ACCESS_ENABLED === "1"
+  getTerritory = (steamId) => (territoryWarsVisible() && process.env.TERRITORY_WARS_ADMIN_TEST_ENABLED === "1" && process.env.TERRITORY_WARS_REDESIGN_ENABLED === "1" && process.env.TERRITORY_WARS_PLAYER_ACCESS_ENABLED === "1"
     ? require("../services/territoryCompanion").summaryPart(steamId) : null),
   now = Date.now,
 } = {}) {

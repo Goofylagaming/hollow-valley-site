@@ -30,7 +30,9 @@
   }
 
   function showSection() {
-    const name = SECTIONS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "dashboard";
+    const wanted = location.hash.slice(1);
+    // Territory Wars opens only while the server shows it to players.
+    const name = SECTIONS.includes(wanted) && (wanted !== "territory" || me?.territoryWarsVisible === true) ? wanted : "dashboard";
     for (const s of SECTIONS) $("section-" + s).hidden = s !== name;
     for (const a of document.querySelectorAll(".hvc-nav a")) a.classList.toggle("active", a.dataset.section === name);
     document.querySelector(".hvc-main").scrollTop = 0;
@@ -49,6 +51,7 @@
   // ---- Profile --------------------------------------------------------------
   async function loadProfile() {
     me = await window.HDS.loadMe(true).catch(() => ({ loggedIn: false }));
+    if (location.hash === "#territory" && me?.territoryWarsVisible === true) showSection();
     const user = me && me.user;
     $("hvc-signin").hidden = Boolean(me?.loggedIn);
     $("hvc-signout").hidden = !me?.loggedIn;
