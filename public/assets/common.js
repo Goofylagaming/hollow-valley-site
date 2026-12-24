@@ -124,6 +124,8 @@ window.HDS = (function () {
     if (legacyLink) legacyLink.hidden = !me.valleyLegacyEnabled;
     const voiceLink = document.getElementById("voice-nav-link");
     if (voiceLink) voiceLink.hidden = !me.voiceEnabled;
+    // Territory Wars ships hidden in the HTML; TERRITORY_WARS_VISIBLE=1 reveals it.
+    for (const node of document.querySelectorAll("[data-territory-wars]")) node.hidden = !me.territoryWarsVisible;
     const authArea = document.getElementById("auth-area");
     if (!authArea) return;
 

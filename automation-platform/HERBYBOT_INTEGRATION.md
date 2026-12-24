@@ -169,3 +169,8 @@ Recommended first live bridge test:
 12. Enable server-monitor alerts later, after read-only RCON is stable.
 
 The live `master` HerbyBot remains untouched until that controlled integration step.
+
+## Website and Discord sync
+
+- `POST /api/herbybot/posts/sync` receives the newest posts from the public Discord news channels as one complete list (at most 20). The website reads them from `GET /api/website/discord-posts`. Because each sync replaces the list, edits and deletions on Discord reach the homepage.
+- The website's public `GET /api/live-boards` fills both the homepage's "Live in the Valley" section and the `#live-boards` Discord channel. Change card wording in `server/services/liveBoards.js` and both follow.

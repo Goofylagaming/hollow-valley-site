@@ -52,7 +52,7 @@
   (async()=>{
     try{
       const capability=await api('/api/group-headquarters/capabilities');
-      if(!capability.enabled||!(await loadMe())?.user?.steam_id)return;
+      const me=await loadMe();if(!capability.enabled||!me?.territoryWarsVisible||!me.user?.steam_id)return;
       active=true;writable=!capability.readOnly;get('hq-territory').hidden=false;await action();
     }catch(error){get('hq-territory-status').textContent=error.message;}
   })();

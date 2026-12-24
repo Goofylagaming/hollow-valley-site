@@ -10,7 +10,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
     await context.route('**/*',async route=>{
       const url=new URL(route.request().url());if(url.origin!=='http://localhost')return route.abort();
       const json=(body,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
-      if(url.pathname==='/assets/common.js')return route.fulfill({contentType:'text/javascript',body:`window.HDS={api:async(u,o={})=>{const r=await fetch(u,o);const b=await r.json();if(!r.ok)throw new Error(b.error);return b;},loadMe:async()=>({user:{steam_id:'76561198000000001'}})};`});
+      if(url.pathname==='/assets/common.js')return route.fulfill({contentType:'text/javascript',body:`window.HDS={api:async(u,o={})=>{const r=await fetch(u,o);const b=await r.json();if(!r.ok)throw new Error(b.error);return b;},loadMe:async()=>({territoryWarsVisible:true,user:{steam_id:'76561198000000001'}})};`});
       if(url.pathname.endsWith('/capabilities'))return json({enabled:true,readOnly});
       if(url.pathname==='/api/group-headquarters/territory-link'){
         if(!member)return json({error:'Membership required'},404);

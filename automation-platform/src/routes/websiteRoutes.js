@@ -22,6 +22,7 @@ const eventRewards = require('../services/eventRewardService');
 const eventAttendance = require('../services/eventAttendanceService');
 const combatEvents = require('../services/combatEventService');
 const discordEvents = require('../services/discordEventService');
+const discordPosts = require('../services/discordPostService');
 const primeTracker = require('../services/primeTrackerService');
 const progression = require('../services/progressionService');
 
@@ -196,6 +197,10 @@ router.get('/leaderboards/progression', (_req, res) => {
   } catch (error) {
     res.status(400).json({ error: error.message || 'Unable to read progression leaderboard.' });
   }
+});
+
+router.get('/discord-posts', (_req, res) => {
+  res.json(discordPosts.getPosts());
 });
 
 router.get('/events', (_req, res) => {
