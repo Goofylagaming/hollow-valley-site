@@ -6,6 +6,8 @@ on:
       - 'desktop-console/**'
       - '.github/workflows/desktop-console.yml'
   push:
+    # Every change to the app on master builds it; a new version number is
+    # published as an auto-update (see the publish job).
     branches: [master]
     paths:
       - 'desktop-console/**'
@@ -40,3 +42,50 @@ jobs:
           name: Hollow-Valley-Console-Windows
           path: desktop-console/dist/*.exe
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: console-update-files
+          path: |
+            desktop-console/dist/*.exe
+            desktop-console/dist/*.blockmap
+            desktop-console/dist/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    # Installed apps check the console-latest release for latest.yml. A version
+    # is published once: bump "version" in desktop-console/package.json to ship.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: windows-installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: console-update-files
+          path: out
+      - name: Publish release and update the auto-update feed
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./desktop-console/package.json').version")
+          TAG="console-v$VERSION"
+          ls -la out
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Version $VERSION is already published; bump the version to ship an update."
+            exit 0
+          fi
+          EXE=$(ls out/*.exe | head -1)
+          cp "$EXE" out/Hollow-Valley-Console-Setup.exe
+          gh release create "$TAG" out/Hollow-Valley-Console-Setup-*.exe out/*.blockmap out/latest.yml \
+            --title "Hollow Valley Console $VERSION" --notes "Windows console app $VERSION. Installed apps update themselves." --latest=false
+          if ! gh release view console-latest >/dev/null 2>&1; then
+            gh release create console-latest --title "Hollow Valley Console (latest)" \
+              --notes "Always the newest Windows console. Download Hollow-Valley-Console-Setup.exe." --latest=false
+          fi
+          for a in $(gh release view console-latest --json assets --jq '.assets[].name'); do gh release delete-asset console-latest "$a" -y; done
+          gh release upload console-latest out/Hollow-Valley-Console-Setup-*.exe out/*.blockmap out/latest.yml out/Hollow-Valley-Console-Setup.exe --clobber

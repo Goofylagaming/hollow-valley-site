@@ -1,17 +1,23 @@
 "use strict";
 
-const { app, BrowserWindow, Menu, Notification, Tray, nativeImage, net, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, Tray, nativeImage, session, shell } = require("electron");
 const path = require("node:path");
 const policy = require("./policy");
+
+// Auto-update from the console-latest GitHub release (see package.json "publish").
+let autoUpdater = null;
+try { ({ autoUpdater } = require("electron-updater")); } catch { /* dev runs without it */ }
 
 const SITE = process.env.HV_CONSOLE_SITE || policy.SITE;
 const PARTITION = "persist:hollow-valley-console";
 const POLL_MS = 60_000;
+const UPDATE_MS = 6 * 3600 * 1000;
 
 let win = null;
 let tray = null;
 let last = null;
 let quitting = false;
+let updateReady = null;
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -63,23 +69,31 @@ function createWindow() {
     return { action: "deny" };
   });
   contents.on("will-navigate", (event, url) => {
+    const action = policy.localAction(url);
+    if (action) {
+      event.preventDefault();
+      if (action === "switch") signOut();
+      else contents.loadURL(SITE + policy.LOCAL_PATHS[action]);
+      return;
+    }
     if (!policy.isAppUrl(url, SITE)) {
       event.preventDefault();
       if (/^https?:/i.test(url)) shell.openExternal(url);
     }
   });
-  contents.on("did-navigate", (_event, url) => {
+  contents.on("did-navigate", async (_event, url, httpStatus) => {
     const target = policy.consoleRedirect(url, SITE);
-    if (target) contents.loadURL(target);
+    if (target) {
+      contents.loadURL(target);
+    } else if (policy.accessDenied(url, httpStatus, SITE)) {
+      // The site answers a plain 404 to anyone without console access, signed in or not.
+      showLocal((await signedIn()) ? "no-access" : "sign-in");
+    }
     refreshStatus();
   });
-  // The console answers "not found" until the owner signs in.
-  contents.on("did-finish-load", async () => {
-    const url = new URL(contents.getURL());
-    if (url.origin === new URL(SITE).origin && url.pathname.startsWith("/console")) {
-      const text = await contents.executeJavaScript("document.body ? document.body.innerText.slice(0, 200) : ''", true).catch(() => "");
-      if (/not found/i.test(text) && !/Server controls|OWNER CONSOLE/.test(text)) contents.loadURL(SITE + "/owner-login");
-    }
+  contents.on("did-fail-load", (_event, code, _text, url, isMainFrame) => {
+    // -3 is a navigation we replaced ourselves.
+    if (isMainFrame && code !== -3 && /^https?:/i.test(url)) showLocal("offline");
   });
 
   win.on("close", (event) => {
@@ -92,6 +106,27 @@ function createWindow() {
   win.on("closed", () => { win = null; });
 
   contents.loadURL(SITE + "/console");
+}
+
+// The app's own sign-in, no-access and offline screens.
+function showLocal(screen) {
+  if (win) win.loadFile(path.join(__dirname, "start.html"), { hash: screen });
+}
+
+async function signedIn() {
+  try {
+    const res = await siteFetch("/api/me");
+    return res.ok && Boolean((await res.json())?.user);
+  } catch {
+    return false;
+  }
+}
+
+function siteFetch(pathname) {
+  return session.fromPartition(PARTITION).fetch(SITE + pathname, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
 }
 
 function buildTray() {
@@ -111,6 +146,7 @@ function updateTrayMenu() {
     { label: "Open console", click: showWindow },
     { label: "Refresh status", click: refreshStatus },
     { label: "Sign out", click: signOut },
+    ...(updateReady ? [{ label: `Restart to update to ${updateReady}`, click: installUpdate }] : []),
     { type: "separator" },
     { label: "Quit", click: () => { quitting = true; app.quit(); } },
   ]));
@@ -118,11 +154,8 @@ function updateTrayMenu() {
 
 async function refreshStatus() {
   try {
-    const res = await net.fetch(SITE + "/api/admin/server-management", {
-      session: session.fromPartition(PARTITION),
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-    });
+    // Works for the owner and for staff; the owner-only route would leave staff without a status.
+    const res = await siteFetch("/api/console/overview");
     const next = res.ok ? policy.summarize(await res.json()) : null;
     for (const alert of policy.statusAlerts(last, next)) {
       if (Notification.isSupported()) {
@@ -143,7 +176,33 @@ async function signOut() {
   last = null;
   updateTrayMenu();
   showWindow();
-  win.webContents.loadURL(SITE + "/owner-login");
+  showLocal("sign-in");
+}
+
+// Checks at start and every 6 hours, downloads in the background, and installs when
+// the app quits. The app normally sits in the tray, so the tray also offers a restart.
+function startUpdater() {
+  if (!autoUpdater || !app.isPackaged) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on("error", () => { /* offline or no release yet; the next check tries again */ });
+  autoUpdater.on("update-downloaded", (info) => {
+    updateReady = info?.version || "the new version";
+    updateTrayMenu();
+    if (Notification.isSupported()) {
+      const n = new Notification({ title: "Hollow Valley Console update ready", body: `Click to restart and install ${updateReady}.` });
+      n.on("click", installUpdate);
+      n.show();
+    }
+  });
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  check();
+  setInterval(check, UPDATE_MS);
+}
+
+function installUpdate() {
+  quitting = true;
+  setImmediate(() => autoUpdater.quitAndInstall(false, true));
 }
 
 function start() {
@@ -154,6 +213,7 @@ function start() {
   createWindow();
   buildTray();
   setInterval(refreshStatus, POLL_MS);
+  startUpdater();
 }
 
 app.on("before-quit", () => { quitting = true; });
