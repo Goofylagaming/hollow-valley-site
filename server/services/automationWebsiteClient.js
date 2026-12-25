@@ -390,6 +390,10 @@ function getDiscordScheduledEvents() {
   return call('/events');
 }
 
+function getDiscordPosts() {
+  return call('/discord-posts');
+}
+
 function getEventRewards(steamId) {
   return call(`/events/rewards/${encodeURIComponent(validateSteamId(steamId))}`);
 }
@@ -1134,6 +1138,7 @@ module.exports = {
   getDailyLoginBonus,
   claimDailyLoginBonus,
   getDiscordScheduledEvents,
+  getDiscordPosts,
   getEventRewards,
   getEventAttendance,
   setEventAttendance,

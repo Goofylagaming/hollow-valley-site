@@ -63,6 +63,45 @@
     59: { status: 'complete', added: '2026-12-07', note: "Live: guides for every playable species (diet, growing up, strengths, tips and fixes). Staff write and publish each guide, so species fill in over time." },
     31: { status: 'building', note: "Territory Wars remains in development. South Plains, West Rail, Highland and Forks Plains are the active territories, contested on Friday 7–9pm and Saturday 10am–6pm Brisbane. Seasons are weekly and end when the Saturday window closes; the group with the most hours held wins 20,000 Valley Coin, and holder coins pay only while a group member is online. Website Groups, holder coins, kill momentum and re-challenge protection are built behind flags that default off. Live game verification is unfinished, so the system is not marked complete." },
   };
+  // Territory Wars is hidden from the site until it is tested in the new year
+  // (Goofy, 24 Dec 2026). The original entries stay in this register; while this
+  // is false, its own features are left out and other features use this wording.
+  // Set it to true together with TERRITORY_WARS_VISIBLE=1 on the server.
+  const showTerritoryWars = false;
+  const territoryFeatures = [19, 20, 31];
+  const withoutTerritory = {
+    1: { description: 'Persistent reputation for completing quests, events, helping new players, winning fights and surviving long periods. Unlock titles such as Valley Veteran, Apex Hunter, Warden, Nomad and Prime Survivor. Titles could appear on profiles, leaderboards, Discord and eventually the overlay.' },
+    2: {
+      description: 'Permanent account achievements: survive 10 hours on one dinosaur, reach Prime, kill 5 different species, raise a nested baby to adult, visit every major biome or own 10 skins. Some could award Valley Coins, exclusive skins or profile badges.',
+      note: 'Expanded achievement badges are being worked on, including observed Prime, combat, nesting and life milestones. Review controls are tested in development. The new badge rollout is not live.'
+    },
+    3: { description: 'Dynamic challenges beyond normal quests: survive 90 minutes, travel 12 km, visit Highlands, participate in an event, grow a herbivore or play as three species. Streak bonuses should avoid punishing players who miss a day.' },
+    10: { description: 'Hide map locations until a player visits them. Discover waterfalls, caves, nesting areas and landmarks. Completing a region could award a badge or coins, giving footsteps tracking a gameplay purpose.' },
+    11: { description: 'Store a dinosaur’s life journey as a simplified trail. After death, a “Life of Rex #483” summary could show lifespan, distance travelled, regions visited, battles, kills, nesting, mutations and final death location.' },
+    13: {
+      description: 'Records for longest-lived dinosaur, longest journey, most offspring, highest kill streak, oldest Rex, most coins earned through gameplay and largest group battle. Reset some each season while keeping an all-time Hall of Fame.',
+      note: 'Live: recorded seasonal/all-time statistics and Hall of Fame in Valley Legacy. Group-battle records are still being worked on; the expanded records are not released.'
+    },
+    14: { description: 'Admins could build templates for Fight Night, Migration, Hide & Seek, Last Dino Standing, King of the Hill, Herbivore Migration and Scavenger Hunt. Registration, teams, countdown, rewards and results could be automated.' },
+    15: { description: 'Automatic server-wide events: “Migration has begun”, “Double Valley Coins for herbivores for 2 hours” or “Predator Hunt active”. Feed Discord, the website, Live Map and eventually the overlay simultaneously.' },
+    16: {
+      description: 'Expand Groups into clans with a profile, emblem, description, member ranks, battle record, achievements and shared screenshots.',
+      note: 'Live: group descriptions, emblems, ranks and screenshot sharing.'
+    },
+    17: {
+      description: 'Members could donate Valley Coins into a group wallet for group cosmetics, event registrations or cosmetic upgrades. Keep this away from anything that directly purchases combat power.',
+      note: 'Live: group donations, Treasury balances, cosmetic spending, event sign-up payments and receipt recovery. Closing is blocked while funds or unresolved requests remain.'
+    },
+    18: {
+      description: 'Group leaders could formally declare another group an ally or rival.',
+      note: 'Live: alliance proposals and rivalries between groups.'
+    },
+    22: { description: 'Extend Skin Studio into a collecting system with Common, Rare, Epic, Legendary and Event skins. Collections such as Halloween 2026 and Founders Collection could appear on profiles.' },
+    30: {
+      description: 'Eventually combine VOIP, notifications, server status, friends and groups, and event alerts in the planned Windows companion, connecting the game with Hollow Valley’s community features.',
+      note: releases[30].note.replace(/ Being added in version 1\.7\.0: a Territory Wars tab.*?during a fight\./, '')
+    }
+  };
   const stages = [
     { title: 'Progression & identity', subtitle: 'Build a lasting place in the Valley', features: [
       [1, 'Player Reputation + Titles', 'Persistent reputation for completing quests, Territory Wars participation, events, helping new players, winning fights and surviving long periods. Unlock titles such as Valley Veteran, Apex Hunter, Warden, Nomad and Prime Survivor. Titles could appear on profiles, leaderboards, Discord and eventually the overlay.'],
@@ -155,6 +194,17 @@
     if (className) node.className = className;
     if (text) node.textContent = text;
     return node;
+  }
+  if (!showTerritoryWars) {
+    stages.forEach(stage => {
+      if (stage.title === 'Groups & Territory') stage.title = 'Groups';
+      stage.features = stage.features
+        .filter(([id]) => !territoryFeatures.includes(id))
+        .map(([id, title, description]) => [id, title, withoutTerritory[id]?.description || description]);
+    });
+    Object.entries(withoutTerritory).forEach(([id, copy]) => {
+      if (copy.note) releases[id] = { ...releases[id], note: copy.note };
+    });
   }
   stages.forEach((stage, index) => {
     const section = element('details', 'roadmap-stage');

@@ -85,8 +85,8 @@ async function checkPage(browser, origin, route, size, name, opts = {}) {
     if (route === "/") {
       assert.equal(await page.locator("#home-roadmap-stages > .roadmap-stage").count(), 12,
         "Homepage must preserve all roadmap stages");
-      assert.equal(await page.locator(".roadmap-feature").count(), 59,
-        "Homepage must retain all 59 community roadmap features");
+      assert.equal(await page.locator(".roadmap-feature").count(), 56,
+        "Homepage must show every roadmap feature except the 3 hidden Territory Wars ones");
       assert.ok(await page.locator("#roadmap-suggestion-form").count(),
         "The roadmap suggestion form must remain reachable");
     }

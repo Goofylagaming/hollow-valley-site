@@ -853,7 +853,63 @@
     if (keep && [...anchor.options].some((o) => o.value === keep)) anchor.value = keep;
     renderSpawnPoints(ev.anchors || []);
     renderBoss(ev.anchors || []);
+    fillPlayers($("wg-player"), "Near a random player");
+    for (const id of ["dw-player", "pt-player", "at-player"]) fillPlayers($(id), livePlayers.length ? "Choose a player" : "No players online");
   }
+  function fillPlayers(sel, first) {
+    const keep = sel.value;
+    sel.textContent = "";
+    sel.add(new Option(first, ""));
+    for (const p of livePlayers) sel.add(new Option(`${p.name || p.steamId} (${p.species || "?"})`, p.steamId));
+    if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
+  }
+  $("pt-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const steamId = $("pt-player").value;
+    if (!steamId) { toast("Pick the online player standing where AI should appear.", "bad"); return; }
+    runAction("spawn_point", { mode: "add", name: $("pt-name").value.trim(), steamId });
+  });
+  $("pt-clear-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = $("pt-clear").value;
+    if (!name) { toast("There are no saved points to remove.", "bad"); return; }
+    const ok = await ask({ title: "Remove this spawn point?", body: `"${name}" is deleted from the server.`, ok: "Remove", danger: true });
+    if (ok) runAction("spawn_point", { mode: "clear", name });
+  });
+  function renderTest() {
+    const mode = $("at-mode").value;
+    $("at-ability").closest("label").hidden = mode !== "ability";
+    for (const id of ["at-species", "at-growth"]) $(id).closest("label").hidden = mode !== "spawn";
+  }
+  $("at-mode").addEventListener("change", renderTest);
+  renderTest();
+  $("at-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const mode = $("at-mode").value;
+    const params = { mode, steamId: $("at-player").value };
+    if (mode === "ability") params.ability = $("at-ability").value.trim();
+    if (mode === "spawn") Object.assign(params, { species: $("at-species").value, growth: Number($("at-growth").value) });
+    runAction("ai_test", params);
+  });
+  $("wg-now-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const steamId = $("wg-player").value;
+    const who = steamId ? (livePlayers.find((p) => p.steamId === steamId)?.name || steamId) : "a random player";
+    const ok = await ask({ title: "Send a wild pack now?",
+      body: `3 or 4 hunting carnivores spawn near ${who}. At most 2 packs can be out.`, ok: "Send pack", danger: true });
+    if (ok) runAction("wild_groups", steamId ? { mode: "now", steamId } : { mode: "now" });
+  });
+  $("as-ctrl-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    runAction("ai_species", { mode: "ctrl", species: $("as-species").value, controller: $("as-ctrl").value });
+  });
+  $("dw-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const steamId = $("dw-player").value;
+    if (!steamId) { toast("Pick an online player who is swimming.", "bad"); return; }
+    runAction("deino_water", { mode: "add", steamId });
+  });
+  $("dw-list").addEventListener("click", () => runAction("deino_water", { mode: "list" }));
   function renderBoss(points) {
     const who = $("boss-player");
     const keepWho = who.value || selected || "";
@@ -892,6 +948,12 @@
     if (!points.length) sel.add(new Option("No saved points", ""));
     for (const name of points) sel.add(new Option(name, name));
     if (keep && points.includes(keep)) sel.value = keep;
+    const gone = $("pt-clear");
+    const keepGone = gone.value;
+    gone.textContent = "";
+    if (!points.length) gone.add(new Option("No saved points", ""));
+    for (const name of points) gone.add(new Option(name, name));
+    if (keepGone && points.includes(keepGone)) gone.value = keepGone;
     const quick = $("sp-quick");
     quick.textContent = "";
     for (const name of points) {
@@ -1269,7 +1331,17 @@
     const deinoLand = t.closest("[data-deinoland]");
     if (deinoLand && !deinoLand.disabled) { runAction("deino_land", { mode: deinoLand.dataset.deinoland }); return; }
     const wildGroup = t.closest("[data-wildgroup]");
+    const packs = t.closest("[data-aipacks]");
+    if (packs && !packs.disabled) { runAction("ai_packs", { mode: packs.dataset.aipacks }); return; }
+    const speciesBtn = t.closest("[data-aispecies]");
+    if (speciesBtn && !speciesBtn.disabled) {
+      const mode = speciesBtn.dataset.aispecies;
+      runAction("ai_species", mode === "all" ? { mode: "list" } : { mode, species: $("as-species").value });
+      return;
+    }
     if (wildGroup && !wildGroup.disabled) { runAction("wild_groups", { mode: wildGroup.dataset.wildgroup }); return; }
+    const herd = t.closest("[data-herd]");
+    if (herd && !herd.disabled) { runAction("herd_event", { mode: herd.dataset.herd }); return; }
     const flank = t.closest("[data-flank]");
     if (flank && !flank.disabled) runAction("wild_ai", { mode: "flank", enabled: flank.dataset.flank === "true" });
   });

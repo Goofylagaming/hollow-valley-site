@@ -7,6 +7,7 @@ const scheduler = require('../services/schedulerService');
 const audit = require('../services/auditService');
 const playerPresence = require('../services/playerPresenceService');
 const discordEvents = require('../services/discordEventService');
+const discordPosts = require('../services/discordPostService');
 const progression = require('../services/progressionService');
 
 const router = express.Router();
@@ -113,6 +114,14 @@ router.post('/events/sync', (req, res) => {
     });
   } catch (error) {
     res.status(error.status===409?409:400).json({ error: error.message || 'Unable to sync Discord scheduled events.' });
+  }
+});
+
+router.post('/posts/sync', (req, res) => {
+  try {
+    res.json({ ok: true, ...discordPosts.syncPosts(req.body || {}) });
+  } catch (error) {
+    res.status(error.status === 409 ? 409 : 400).json({ error: error.message || 'Unable to sync Discord posts.' });
   }
 });
 

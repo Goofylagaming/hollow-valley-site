@@ -87,6 +87,7 @@ function sessionSecret() {
 const TERRITORY_WARS_ADMIN_TEST_ENABLED = process.env.TERRITORY_WARS_ADMIN_TEST_ENABLED === "1";
 const TERRITORY_WARS_REDESIGN_ENABLED = process.env.TERRITORY_WARS_REDESIGN_ENABLED === "1";
 const TERRITORY_WARS_PLAYER_ACCESS_ENABLED = process.env.TERRITORY_WARS_PLAYER_ACCESS_ENABLED === "1";
+const { visible: territoryWarsVisible } = require("./services/territoryVisibility");
 const HOLLOW_VALLEY_HOSTNAME = "hollowvalleyisle.com";
 const LEGACY_HOSTNAMES = new Set([
   "hollowvalley.herbydeathsquadgames.com",
@@ -234,6 +235,13 @@ function createApp() {
     const endpoint = req.path.replace(/\/+$/, "") || "/";
     if (isTerritoryApi && (endpoint === "/internal/state" || endpoint === "/internal/attack")) return next();
 
+    // Hidden: the player page and API look as if they don't exist. The four
+    // Territory Wars admins keep the API so the console page works by address.
+    if (!territoryWarsVisible()) {
+      if (isPlayerPage) return res.redirect(302, "/groups");
+      if (!admin || endpoint === "/companion") return res.status(404).json({ error: "Not found", code: "NOT_FOUND" });
+    }
+
     if (!req.user?.steam_id || !/^\d{17}$/.test(String(req.user.steam_id))) {
       if (isPlayerPage) {
         return res.redirect(302, "/auth/steam?returnTo=%2Fgroups%2Fterritory-wars%2F");
@@ -285,7 +293,8 @@ function createApp() {
       eventResultsAvailable: process.env.EVENT_ENGINE_RESULTS_ENABLED === "1",
       voiceEnabled: process.env.VOICE_ENABLED === "1",
       user: req.user || null,
-      territoryWarsAdminAccess: TERRITORY_WARS_ADMIN_TEST_ENABLED && isTerritoryAdmin(req.user),
+      territoryWarsVisible: territoryWarsVisible(),
+      territoryWarsAdminAccess: TERRITORY_WARS_ADMIN_TEST_ENABLED && isTerritoryAdmin(req.user) && territoryWarsVisible(),
       financeOwnerAccess: isFinanceOwner(req.user),
       discordLoginConfigured: authRouter.isConfigured,
       steamLoginConfigured: authSteamRouter.isConfigured,
@@ -319,7 +328,7 @@ function createApp() {
   // The Groups page's "Open Territory Wars" link and older posts use the short
   // address; the player page lives under /groups/territory-wars/.
   app.get(['/territory-wars', '/territory-wars/'], (_req, res) => {
-    res.redirect(302, '/groups/territory-wars/');
+    res.redirect(302, territoryWarsVisible() ? '/groups/territory-wars/' : '/groups');
   });
   app.get(['/arcade', '/arcade/'], (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'arcade.html')));
   app.get(['/arcade-skins', '/arcade-skins/'], (_req, res) => {
@@ -372,6 +381,8 @@ function createApp() {
   app.use("/api/dino-care", require("./routes/dinoCare"));
   app.use("/api/streamers", require("./routes/streamers"));
   app.use("/api/live-feed", require("./routes/liveFeed").createRouter());
+  app.use("/api/live-boards", require("./routes/liveBoards").createBoardsRouter());
+  app.use("/api/discord-posts", require("./routes/liveBoards").createPostsRouter());
   app.use("/api/loot-drops", require("./routes/lootDrops"));
   app.use("/api/nesting-leaderboard", require("./routes/nestingLeaderboard"));
   app.use("/api/pack-check", require("./routes/packCheck").router);
@@ -418,6 +429,9 @@ function createApp() {
     app.use("/api/territory-wars", require("./routes/territoryWars"));
     // Live map preview mirrors the preview UI, but uses a separate signed-in
     // endpoint so non-admin visitors retain their invite-only TW API access.
+    app.use("/api/live-map/territory-overlay", (_req, res, next) => (
+      territoryWarsVisible() ? next() : res.status(404).json({ error: "Not found", code: "NOT_FOUND" })
+    ));
     app.use("/api/live-map/territory-overlay", require("./routes/territoryOverlay"));
   }
   app.use("/api/admin-restore", adminRestoreRouter);

@@ -9,7 +9,7 @@ const provenance=require('../server/services/territoryBattleProvenance').createB
 db.exec('CREATE TABLE territory_groups(id INTEGER PRIMARY KEY,name TEXT,leader_user_id INTEGER)');
 let dropWrite=false,holdPair=false,held=null,unknown=false,writeCalls=0;
 const app=express();app.use(express.json());app.use((req,res,next)=>{const actor=String(req.headers.cookie||'').match(/fixture-account=(\d{17})/)?.[1];if(actor)req.user=db.prepare('SELECT * FROM users WHERE steam_id=?').get(actor);next();});
-app.get('/api/me',(req,res)=>res.json({loggedIn:Boolean(req.user),user:req.user||null,steamLoginConfigured:true}));
+app.get('/api/me',(req,res)=>res.json({loggedIn:Boolean(req.user),user:req.user||null,steamLoginConfigured:true,territoryWarsVisible:true}));
 app.use('/api/group-diplomacy',(req,res,next)=>{
  if(req.method==='POST')writeCalls++;
  if(req.method==='POST'&&dropWrite){dropWrite=false;res.json=()=>{res.status(200).type('application/json');res.write('{',()=>res.destroy());return res;};}

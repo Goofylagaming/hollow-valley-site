@@ -341,8 +341,12 @@
     if(previewEnabled()) refresh(true);
   });
 
-  refresh(true);
-  document.addEventListener("visibilitychange",()=>{ if(!document.hidden) refresh(); });
-  setInterval(renderTimer,200);
-  setInterval(refresh,2000);
+  // Hidden until the server says Territory Wars is visible: no polling, no layer.
+  window.HDS?.loadMe().then((me)=>{
+    if(!me?.territoryWarsVisible) return;
+    refresh(true);
+    document.addEventListener("visibilitychange",()=>{ if(!document.hidden) refresh(); });
+    setInterval(renderTimer,200);
+    setInterval(refresh,2000);
+  }).catch(()=>{});
 })();

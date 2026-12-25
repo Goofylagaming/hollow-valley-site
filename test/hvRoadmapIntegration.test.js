@@ -119,6 +119,7 @@ test("integrated homepage retains read-only status, releases and personal progre
   assert.match(home,/href="\/status"/);
   assert.match(home,/home-updates-list/);
   assert.match(home,/home-roadmap\.js\?v=20261224-companion18/);
+  assert.match(home,/home-roadmap\.js\?v=20261224-tw-hidden/);
   assert.match(client,/status\?\.online && !status\?\.stale/);
   assert.match(client,/home-profile-progress/);
   assert.doesNotMatch(release,/\.innerHTML\s*=/);

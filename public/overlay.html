@@ -247,7 +247,9 @@
       // Every 5 s during a war window, otherwise once a minute.
       return tw && tw.enabled && tw.window && tw.window.open ? 5000 : 60000;
     }
-    (async function twLoop() { const wait = document.hidden ? 5000 : await loadTw(); setTimeout(twLoop, wait); })();
+    // While Territory Wars is hidden the server says so and the overlay never asks for it.
+    const twVisible = fetch("/api/me", { credentials: "same-origin", cache: "no-store" }).then((r) => r.json()).then((m) => m.territoryWarsVisible === true).catch(() => false);
+    (async function twLoop() { if (!(await twVisible)) return; const wait = document.hidden ? 5000 : await loadTw(); setTimeout(twLoop, wait); })();
     setInterval(() => { if (tw && !$("tw").hidden) twDraw(); }, 1000);
 
     async function load() {

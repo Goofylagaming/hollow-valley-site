@@ -1,4 +1,5 @@
 # Hollow Valley owner management agent v0.9.1
+# v0.9.3 adds loot_carcass (BodyDrop carcass at a loot drop) and loot_guard (EventAI 0.2.32 lootguard pack).
 # Outbound HTTPS only. No inbound RDP, RCON, WinRM or arbitrary shell endpoint.
 # v0.3 adds the owner console actions. Every action is a fixed, named operation
 # with re-validated parameters: local RCON on 127.0.0.1, four allowlisted
@@ -594,11 +595,15 @@ try {
         return "Queue skip list saved: $($want.Count) supporter(s), $($manual.Count) hand-added VIP(s) kept (backup $(Split-Path -Leaf $backup)). Applies at the next restart.$queue"
     }
 
+    # EventAI species keys (EventSquads.lua). Species that are off in packs are refused by the mod itself.
+    $EventAiSpecies = @('rex', 'deino', 'omni', 'carno', 'allo', 'austro', 'beipi', 'cerato', 'diablo', 'dryo', 'galli',
+        'herrera', 'hypsi', 'kentro', 'maia', 'ovi', 'pachy', 'ptera', 'stego', 'teno', 'trike', 'troodon')
+
     # EventAI reads one JSON line per command from its inbox and answers in a results file.
     function Invoke-EventAi {
         param([string[]]$Arguments, [switch]$Admin, [string]$JobId)
         foreach ($a in $Arguments) {
-            if ($a -notmatch '^[A-Za-z0-9]{1,20}$') { throw 'Rejected: invalid EventAI argument.' }
+            if ($a -notmatch '^[A-Za-z0-9_]{1,40}$') { throw 'Rejected: invalid EventAI argument.' }
         }
         $id = 'console-' + $JobId
         $line = @{ id = $id; steam = $EventAiOwner; args = @($Arguments) }
@@ -782,6 +787,34 @@ try {
         return $sent
     }
 
+    # v0.9.3: BodyDrop's existing "spawn <Species> x y z growth" verb (ground-traced from z=0).
+    function Invoke-BodyDropCarcass {
+        param([string]$Species, [string]$X, [string]$Y, [string]$Growth, [string]$JobId)
+        if ($Species -notin @('Triceratops', 'Stegosaurus', 'Maiasaura', 'Tenontosaurus', 'Diabloceratops', 'Pachycephalosaurus')) { throw 'Rejected: carcass species not in the allowlist.' }
+        foreach ($a in @($X, $Y)) { if ($a -notmatch '^-?\d{1,8}$') { throw 'Rejected: invalid position.' } }
+        if ($Growth -notmatch '^(0\.\d{1,2}|1(\.0{1,2})?)$') { throw 'Rejected: invalid growth.' }
+        $saved = Join-Path $ModsDir 'BodyDrop\Saved'
+        if (-not (Test-Path -LiteralPath $saved)) { throw 'The BodyDrop mod is not installed.' }
+        $id = 'loot-' + $JobId
+        $line = @{ id = $id; steam = $EventAiOwner; args = @('spawn', $Species, $X, $Y, '0', $Growth) }
+        $json = ConvertTo-Json -InputObject $line -Compress -Depth 3
+        [System.IO.File]::AppendAllText((Join-Path $saved 'inbox.ndjson'), $json + "`n", [Text.UTF8Encoding]::new($false))
+        $results = Join-Path $ModsDir 'CommandBridge\Saved\results.ndjson'
+        $deadline = (Get-Date).AddSeconds(20)
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 700
+            if (-not (Test-Path -LiteralPath $results)) { continue }
+            $hit = Get-Content -LiteralPath $results -Tail 300 -ErrorAction SilentlyContinue |
+                Where-Object { $_ -like ('*"id":"' + $id + '"*') } | Select-Object -Last 1
+            if ($hit) {
+                $r = $hit | ConvertFrom-Json
+                if (-not $r.ok) { throw ('BodyDrop: ' + [string]$r.msg) }
+                return ('BodyDrop: ' + [string]$r.msg)
+            }
+        }
+        return 'Sent to BodyDrop; no reply within 20 seconds.'
+    }
+
     function Invoke-AdminActions {
         param([string]$Steam, [string[]]$Arguments, [string]$JobId)
         $Steam = Assert-SteamId $Steam
@@ -933,7 +966,7 @@ try {
             }
             'ai_spawn' {
                 $species = [string]$p.species
-                if ($species -notin @('rex', 'deino', 'omni', 'rexpack', 'raptors', 'carnopack', 'mix')) { throw 'Rejected: species not in the allowlist.' }
+                if ($species -notin ($EventAiSpecies + @('rexpack', 'raptors', 'carnopack', 'mix', 'herbs'))) { throw 'Rejected: species not in the allowlist.' }
                 $anchorName = [string]$p.anchor
                 if ($anchorName -notmatch '^[A-Za-z0-9]{1,20}$') { throw 'Rejected: invalid spawn point name.' }
                 $count = [string][int](Assert-Number $p.count 1 6 -Integer)
@@ -955,11 +988,94 @@ try {
                 }
                 return Invoke-EventAi -Admin -Arguments @('bossspawn', $target) -JobId $Job.id
             }
+            'loot_carcass' {
+                $x = [string][int64](Assert-Number $p.x -10000000 10000000 -Integer)
+                $y = [string][int64](Assert-Number $p.y -10000000 10000000 -Integer)
+                $g = ([double](Assert-Number $p.growth 0.5 1)).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture)
+                return Invoke-BodyDropCarcass -Species ([string]$p.species) -X $x -Y $y -Growth $g -JobId $Job.id
+            }
+            'loot_guard' {
+                # EventAI lootguard takes whole metres, "m" prefix for minus (args must be alphanumeric).
+                $parts = foreach ($v in @($p.x, $p.y)) {
+                    $m = [int64][math]::Round((Assert-Number $v -10000000 10000000) / 100)
+                    if ($m -lt 0) { 'm' + [string](-$m) } else { [string]$m }
+                }
+                return Invoke-EventAi -Arguments @('lootguard', $parts[0], $parts[1]) -JobId $Job.id
+            }
             'wild_groups' {
                 # EventAI pack 9.5 wild groups: protected SmartQueue verb (owner + session checked by the mod)
                 $mode = [string]$p.mode
+                if ($mode -eq 'now') {
+                    # one pack straight away, near the given player or (no player) a random one
+                    $packArgs = @('wildgroup', 'now')
+                    if ($p.steamId) { $packArgs += (Assert-SteamId $p.steamId) }
+                    return Invoke-EventAi -Admin -Arguments $packArgs -JobId $Job.id
+                }
                 if ($mode -notin @('on', 'off', 'status')) { throw 'Rejected: unsupported wild packs setting.' }
                 return Invoke-EventAi -Admin -Arguments @('wildgroup', $mode) -JobId $Job.id
+            }
+            'ai_species' {
+                # !aispecies: which species may join packs and spawns. Runtime only, resets on restart.
+                $mode = [string]$p.mode
+                $key = [string]$p.species
+                if ($key -and $key -notin $EventAiSpecies) { throw 'Rejected: species not in the allowlist.' }
+                if ($mode -notin @('list', 'on', 'off', 'probe', 'ctrl')) { throw 'Rejected: unsupported species setting.' }
+                if ($mode -notin @('list', 'probe') -and -not $key) { throw 'Rejected: choose a species.' }
+                $speciesArgs = @('aispecies', $mode)
+                if ($key) { $speciesArgs += $key }
+                if ($mode -eq 'ctrl') {
+                    $pick = [string]$p.controller
+                    if ($pick -notmatch '^(auto|[1-9])$') { throw 'Rejected: controller must be auto or 1-9.' }
+                    $speciesArgs += $pick
+                }
+                return Invoke-EventAi -Arguments $speciesArgs -JobId $Job.id
+            }
+            'deino_water' {
+                # !deinowater (at a swimming player) and !deinoanchors
+                switch ([string]$p.mode) {
+                    'add' { return Invoke-EventAi -Arguments @('deinowater', (Assert-SteamId $p.steamId)) -JobId $Job.id }
+                    'list' { return Invoke-EventAi -Arguments @('deinoanchors') -JobId $Job.id }
+                    default { throw 'Rejected: unsupported Deino water setting.' }
+                }
+            }
+            'spawn_point' {
+                # EventAI pack 9.7: !aianchor add (at an online player) and clear
+                $name = [string]$p.name
+                if ($name -notmatch '^[A-Za-z0-9]{1,20}$') { throw 'Rejected: invalid spawn point name.' }
+                switch ([string]$p.mode) {
+                    'add' { return Invoke-EventAi -Arguments @('aianchor', 'add', $name, (Assert-SteamId $p.steamId)) -JobId $Job.id }
+                    'clear' { return Invoke-EventAi -Arguments @('aianchor', 'clear', $name) -JobId $Job.id }
+                    default { throw 'Rejected: unsupported spawn point setting.' }
+                }
+            }
+            'ai_packs' {
+                # EventAI pack 9.7: !aievent status, stop and list
+                $mode = [string]$p.mode
+                if ($mode -notin @('status', 'stop', 'list')) { throw 'Rejected: unsupported pack setting.' }
+                return Invoke-EventAi -Arguments @('aievent', $mode) -JobId $Job.id
+            }
+            'ai_test' {
+                # EventAI pack 9.7: !aitest next to an approved admin (the mod checks the admin list)
+                $testArgs = @('aitest', (Assert-SteamId $p.steamId))
+                switch ([string]$p.mode) {
+                    'list' { $testArgs += 'list' }
+                    'spawn' {
+                        if ([string]$p.species -notin $EventAiSpecies) { throw 'Rejected: species not in the allowlist.' }
+                        $testArgs += @('spawn', [string]$p.species, [string][int](Assert-Number $p.growth 25 100 -Integer))
+                    }
+                    'ability' {
+                        if ([string]$p.ability -notmatch '^[A-Za-z0-9_]{3,40}$') { throw 'Rejected: invalid ability name.' }
+                        $testArgs += [string]$p.ability
+                    }
+                    default { throw 'Rejected: unsupported ability test.' }
+                }
+                return Invoke-EventAi -Arguments $testArgs -JobId $Job.id
+            }
+            'herd_event' {
+                # EventAI pack 9.6 herd migration: same protected inbox, same verbs as !herd in game
+                $mode = [string]$p.mode
+                if ($mode -notin @('start', 'stop', 'on', 'off', 'status')) { throw 'Rejected: unsupported herd setting.' }
+                return Invoke-EventAi -Admin -Arguments @('herd', $mode) -JobId $Job.id
             }
             'deino_land' {
                 $mode = [string]$p.mode
