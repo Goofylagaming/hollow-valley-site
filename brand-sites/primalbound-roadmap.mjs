@@ -2,24 +2,28 @@
 // Source: the "Primalbound World: version roadmap" doc. Edit the stages below
 // when the plan changes; the feature count and numbering update themselves.
 // status: 'planned' | 'working' | 'complete'
+// Each item is [version, name, description, state]. state: 'live' = testers have it,
+// 'built' = finished and coming in the next big update, 'building' = being made now,
+// left out = planned.
 export const roadmapStages = [
   { title: 'Dinosaur models', tagline: 'Every animal rebuilt', status: 'working', items: [
-    ['', 'Horned, armoured and long-necked', 'Plant eaters on the Triceratops, Stegosaurus and Parasaurolophus bodies, and the first long-necked giants.'],
-    ['', 'Fliers and odd reptiles', 'A new Pteranodon body with flying moves, more pterosaurs, Lystrosaurus, Moschops, Carbonemys and Titanoboa.'],
-    ['', 'Hybrids, mutants and bosses', 'New bodies for mutants, hybrids and boss dinosaurs, and colour varieties for each land.'],
-    ['', 'Dinosaurs that move well', 'Walks and runs with weight, tails and necks that follow through, calls, resting, eating and drinking.']
+    ['', 'Horned, armoured and long-necked', 'Plant eaters on the Triceratops, Stegosaurus and Parasaurolophus bodies, and the first long-necked giants.', 'live'],
+    ['', 'Fliers and odd reptiles', 'A new Pteranodon body with flying moves, more pterosaurs, Lystrosaurus, Moschops, Carbonemys and Titanoboa.', 'live'],
+    ['', 'Hybrids, mutants and bosses', 'New bodies for mutants, hybrids and boss dinosaurs, and colour varieties for each land.', 'built'],
+    ['', 'Dinosaurs that move well', 'Walks and runs with weight, tails and necks that follow through, calls, resting, eating and drinking.', 'building']
   ]},
-  { title: 'Hunter, weapons and fights', tagline: 'A hunter worth playing', items: [
-    ['', 'Townspeople who give you work', 'A named person in every land with small jobs that suit the place, short talks and rewards.'],
-    ['', 'New hunter', 'A new face, hair and body, and armour that changes clearly with each tier.'],
+  { title: 'Hunter, weapons and fights', tagline: 'A hunter worth playing', status: 'working', items: [
+    ['', 'Townspeople who give you work', 'A named person in every land with small jobs that suit the place, short talks and rewards.', 'built'],
+    ['', 'New hunter', 'A new face, hair and body, and armour that changes clearly with each tier.', 'live'],
     ['', 'Champions at full quality', 'Emberjaw, Razorcrest, Nightquill and Sunleaf rebuilt at the hunter’s quality.'],
-    ['', 'Weapon moves', 'Light, heavy, block, hit and death motions for every weapon.'],
-    ['', 'Clearer bows and magic', 'Clearer spells, better arrows and impacts.'],
-    ['', 'Better bosses', 'More moves per boss and a camera that pillars no longer block.']
+    ['', 'Weapon moves', 'Light, heavy, block, hit and death motions for every weapon.', 'building'],
+    ['', 'Clearer bows and magic', 'Clearer spells, better arrows and impacts.', 'building'],
+    ['', 'Better bosses', 'More moves per boss and a camera that pillars no longer block.', 'building']
   ]},
   { title: 'Skilling and homestead', tagline: 'Work that pays off', items: [
     ['', 'Every land looks like its work', 'Different plants and fish to see in each land.'],
     ['', 'Reasons to level up', 'New tools, recipes and places at set levels, and better rare finds.'],
+    ['', 'Auto-quest', 'Pick a quest and your hunter does the legwork: walking, gathering, crafting and hunting. The story and the big fights stay in your hands.'],
     ['', 'Big town orders', 'Large shared orders that use up full stockpiles, with new homestead buildings as rewards.']
   ]},
   { title: 'Story and world', tagline: 'More to discover', items: [
@@ -36,6 +40,16 @@ export const roadmapStages = [
     ['', 'Early access', 'The launch version, with a new trailer, wiki and player guide.']
   ]},
   { title: 'Already in the game', tagline: 'Finished since the move to Unreal Engine 5', status: 'complete', items: [
+    ['0.11.16', 'The guardians rebuilt', 'Ten of the big dinosaurs have new, detailed bodies, and Skarn and Cindra have crowns of their own.'],
+    ['0.11.15', 'Block, bow and staff', 'Your hunter turns to face attackers while blocking, and draws bows and casts from a proper stance.'],
+    ['0.11.13', 'The Trail Warden', 'A new face, hair and body for your hunter, with new leather armour.'],
+    ['0.11.12', 'Steadier on their feet', 'Feet that follow the slope, and tails and necks that swing through a turn.'],
+    ['0.11.11', 'Wings overhead', 'Five fliers and four odd reptiles, each in its own land.'],
+    ['0.11.9', 'Eleven new herds', 'Horned, armoured and duck-billed herds that graze and defend themselves.'],
+    ['0.11.8', 'The first giants', 'Six long-necked giants, up to 35 m long.'],
+    ['0.11.7', 'Maren’s walkthrough', 'A guided first ten minutes that you can skip.'],
+    ['0.11.5', 'Six menu hubs', 'The menus merged into six hubs, with help on every tab.'],
+    ['0.11.2', 'Save backups and controllers', 'Rolling save backups, crash reports, and better controller and Steam Deck play.'],
     ['0.11.0', 'The Drowned Delta', 'A third land with its own main quest, eight side quests, World Tasks and Story Chapter Three.'],
     ['0.10.0', 'The core, reworked', 'Quests that open the world, a combat level, 15 gear tiers, skill hoods and capes, duels to win companions, saddles to ride them, and making skills that keep working while the game is closed.'],
     ['0.9.15', 'New animals and real riding', '18 new animals including a crocodile family, animals of its own for each land, skills for bows and thrown weapons, and riders who sit properly on all 47 rideable animals.'],
@@ -56,15 +70,18 @@ export const roadmapStages = [
 ];
 
 const pad = n => String(n).padStart(2, '0');
-const upcoming = roadmapStages.filter(s => s.status !== 'complete').reduce((n, s) => n + s.items.length, 0);
+const ahead = roadmapStages.filter(s => s.status !== 'complete');
+const stateText = { live: 'in the game', built: 'built, coming in the next big update', building: 'being built now' };
+const countState = test => ahead.reduce((n, s) => n + s.items.filter(i => test(i[3])).length, 0);
+export const roadmapCounts = { live: countState(x => x === 'live'), built: countState(x => x === 'built'), toCome: countState(x => !x || x === 'building') };
 
 // The roadmap is shown as one graphic (media/roadmap/primalbound-world-roadmap.jpg,
 // 2160x2700, made from roadmapStages). Re-make the graphic when the stages change.
 // The same stages are kept as a hidden list for screen readers and search engines.
-const textList = roadmapStages.filter(s => s.status !== 'complete').map((s, i) => `<li>${pad(i + 1)} ${s.title}: ${s.items.map(([v, n]) => v ? `${n} (${v})` : n).join(', ')}.</li>`).join('');
+const textList = ahead.map((s, i) => `<li>${pad(i + 1)} ${s.title}: ${s.items.map(([, n, , state]) => state ? `${n} (${stateText[state]})` : n).join(', ')}.</li>`).join('');
 const done = roadmapStages.find(s => s.status === 'complete');
 
-export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg?v=20261219b"><img src="/media/roadmap/primalbound-world-roadmap.jpg?v=20261219b" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: new dinosaur models being built now, then four more stages on the road to early access, with ${upcoming} features planned and ${done.items.length} updates already in the game."></a><ol class="rm-sr">${textList}</ol></section>`;
+export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg?v=20261225"><img src="/media/roadmap/primalbound-world-roadmap.jpg?v=20261225" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: dinosaur models and the hunter, weapons and fights are being worked on now, then three more stages on the road to early access. ${done.items.length} updates are already in the game, ${roadmapCounts.built} features are built for the next big update and ${roadmapCounts.toCome} are still to come."></a><ol class="rm-sr">${textList}</ol></section>`;
 
 export const roadmapStyles = `
 .roadmap{max-width:640px;margin:60px auto;text-align:center}
