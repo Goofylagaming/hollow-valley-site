@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'">
+<title>Hollow Valley Console</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0a0b0d; color: #e8ebf0; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  .bar { position: fixed; inset: 0 0 auto; height: 52px; -webkit-app-region: drag; }
+  main { min-height: 100%; display: grid; place-items: center; padding: 60px 24px; }
+  /* main.js opens this page with the screen's name as the hash. */
+  section { display: none; width: 100%; max-width: 420px; text-align: center; }
+  section:target { display: block; }
+  img { width: 88px; height: 88px; margin-bottom: 18px; }
+  h1 { margin: 0 0 8px; font-size: 24px; }
+  p { margin: 0 0 22px; color: #a3abb8; }
+  a { display: block; border-radius: 10px; padding: 12px 20px; font-weight: 600; text-decoration: none; color: #c9ced6; }
+  a:hover { color: #fff; }
+  a:focus-visible { outline: 2px solid #7ee081; outline-offset: 2px; }
+  a.main { background: #7ee081; color: #0a0b0d; margin-bottom: 8px; }
+  a.main:hover { background: #97ea99; color: #0a0b0d; }
+</style>
+</head>
+<body>
+  <div class="bar"></div>
+  <main>
+    <section id="sign-in">
+      <img src="../build/icon.png" alt="">
+      <h1>Hollow Valley Console</h1>
+      <p>Sign in with the Steam account you play on. You'll see the tools your staff role allows.</p>
+      <a class="main" href="hv-console:steam">Sign in with Steam</a>
+      <a href="hv-console:owner">Owner email sign-in</a>
+    </section>
+    <section id="no-access">
+      <img src="../build/icon.png" alt="">
+      <h1>No console access yet</h1>
+      <p>You're signed in, but this Steam account isn't on the staff team. Ask the server owner to add it, then try again.</p>
+      <a class="main" href="hv-console:retry">Try again</a>
+      <a href="hv-console:switch">Use a different account</a>
+    </section>
+    <section id="offline">
+      <img src="../build/icon.png" alt="">
+      <h1>Can't reach Hollow Valley</h1>
+      <p>Check your internet connection. If it's working, the website may be restarting, which usually takes about a minute.</p>
+      <a class="main" href="hv-console:retry">Try again</a>
+    </section>
+  </main>
+</body>
+</html>
