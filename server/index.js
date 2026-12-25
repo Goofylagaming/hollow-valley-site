@@ -485,7 +485,7 @@ function createApp() {
     if (process.env.COMPANION_ENABLED !== "1") return next();
     res.sendFile(path.join(__dirname, "..", "public", "companion.html"));
   });
-  // Companion download page: shown with the companion, not linked in the menu yet.
+  // Companion download page (linked under More in the menu), shown with the companion.
   app.get("/download", (req, res, next) => {
     if (process.env.COMPANION_ENABLED !== "1") return next();
     res.sendFile(path.join(__dirname, "..", "public", "download.html"));
