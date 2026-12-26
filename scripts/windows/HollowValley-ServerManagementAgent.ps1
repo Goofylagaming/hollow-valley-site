@@ -31,6 +31,9 @@
 #    lines or put a backup back (#40). Edits only apply when Game.ini still
 #    matches the hash the website saw, Game.ini is backed up first, and secret
 #    keys can't be changed from the website.
+# v0.9.5 reports memory use, the ServerFps mod's last frame-rate summary and
+# damaged-save results with the heartbeat, and lets set_ai_density change only
+# the running game (liveOnly) without touching Game.ini.
 [CmdletBinding()]
 param(
     [ValidateSet('https://hollow-valley-management-staging.onrender.com', 'https://hollowvalleyisle.com')]
@@ -105,6 +108,7 @@ try {
     $InstantRestartTask = 'Hollow Valley Instant Restart'
     $SaveBackupTask = 'Hollow Valley Save Backup'
     $SaveBackupStatus = 'C:\HollowValley\Backups\Saves\latest.json'
+    $ServerFpsFile = 'C:\HollowValley\TheIsleServer\TheIsle\Saved\ServerFps\fps.json'
     $ModsDir = 'C:\HollowValley\TheIsleServer\TheIsle\Binaries\Win64\ue4ss\Mods'
     $EventAiSaved = Join-Path $ModsDir 'EventAI\Saved'
     $EventAiOwner = '76561198038977506'
@@ -210,6 +214,29 @@ try {
                 $state.bytes = [int64]$raw.bytes
                 $state.count = [int]$raw.count
                 $state.message = [string]$raw.message
+                if ($null -ne $raw.damaged) { $state.damaged = [int]$raw.damaged }
+                $state.lastGood = [string]$raw.lastGood
+            } catch {}
+        }
+        return $state
+    }
+
+    # Memory in MB, plus the last summary from the read-only ServerFps mod when it is installed.
+    function Read-PerformanceState {
+        param($Process)
+        $state = @{}
+        if ($Process) { $state.gameMemoryMb = [math]::Round($Process.WorkingSet64 / 1MB) }
+        try {
+            $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+            $state.freeMemoryMb = [math]::Round($os.FreePhysicalMemory / 1KB)
+            $state.totalMemoryMb = [math]::Round($os.TotalVisibleMemorySize / 1KB)
+        } catch {}
+        if (Test-Path -LiteralPath $ServerFpsFile) {
+            try {
+                $fps = Get-Content -LiteralPath $ServerFpsFile -Raw | ConvertFrom-Json
+                $state.avgFps = [double]$fps.avgFps
+                $state.minFps = [double]$fps.minFps
+                $state.fpsAt = if ($fps.sampledAt -is [datetime]) { $fps.sampledAt.ToUniversalTime().ToString('o') } else { [string]$fps.sampledAt }
             } catch {}
         }
         return $state
@@ -235,11 +262,13 @@ try {
         }
         return @{
             sampledAt = $sampledAt
-            agentVersion = 'v0.9-world'
+            agentVersion = 'v0.9.5-care'
             allowTaskWrites = [bool]$AllowTaskWrites
             consoleActions = $true
             staffActions = $true
             worldActions = $true
+            liveAiDensity = $true
+            performance = (Read-PerformanceState -Process $(if ($processes.Count -eq 1) { $processes[0] } else { $null }))
             settings = (Read-GameSettings)
             gameIni = (Read-GameIniAll)
             eventAi = (Read-EventAiState)
@@ -918,6 +947,10 @@ try {
             }
             'set_ai_density' {
                 $v = Format-Number (Assert-Number $p.value 0 2)
+                if ($p.liveOnly -eq $true) {
+                    $null = Invoke-HVRcon -Code 0x92 -Arguments $v
+                    return "AI density set to ${v} in the running game only."
+                }
                 $saved = Set-GameIniValue -Key 'AIDensity' -Value $v
                 $live = 'live change sent'
                 try { $null = Invoke-HVRcon -Code 0x92 -Arguments $v } catch { $live = 'live change failed, applies after restart' }
