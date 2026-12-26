@@ -1,4 +1,4 @@
--- AdminActions v010
+-- AdminActions v011
 -- Hollow Valley live player actions: admin slay, player self-slay (v006) and
 -- group teleport (v007).
 -- Slay remains the proven zero-health admin action.
@@ -17,12 +17,15 @@
 -- by standing on it, so the height is real. Each try is lifted a little and
 -- spread around the spot (a random start in the ring) so several players sent
 -- to the same spot don't land on each other. Needs an in-game test.
+-- v011 adds self_feed (food and water to full) and self_diet FULL (raise all
+-- three nutrients to a full bar, sized to growth) for Dino Care. Both check that
+-- the game kept the new values. Both need an in-game test.
 -- v007 adds the teleport_to verb: move the player's live dinosaur next to
 -- another connected player's live dinosaur. Eligibility (same website group,
 -- Valley Coin cost) is decided by the automation service before queueing.
 
 local MOD_NAME    = "AdminActions"
-local MOD_VERSION = "v010"
+local MOD_VERSION = "v011"
 
 local function resolveModRoot()
     local source = debug.getinfo(1, "S").source or ""
@@ -632,6 +635,107 @@ local function cmdUnstuck(steam)
     return false, "No clear spot was found nearby. You were not moved."
 end
 
+-- ---------- food, water and diet (v011) ----------
+
+local function pawnNumber(pawn, fn)
+    local value
+    pcall(function() value = tonumber(pawn[fn](pawn)) end)
+    return value
+end
+
+-- Fills one vital to its own maximum. Returns "full" when it was already
+-- there, "filled" when the game kept the new value, or "failed".
+local function fillVital(pawn, name)
+    local max = pawnNumber(pawn, "GetMax" .. name)
+    local before = pawnNumber(pawn, "Get" .. name)
+    if max == nil or max <= 0 or before == nil then return "failed", before, before, max end
+    if before >= max * 0.98 then return "full", before, before, max end
+    pcall(function() pawn["Set" .. name](pawn, max) end)
+    local after = pawnNumber(pawn, "Get" .. name)
+    if after == nil or after < max * 0.95 then return "failed", before, after, max end
+    return "filled", before, after, max
+end
+
+local function cmdSelfFeed(steam)
+    if not validSteamId(steam) then return false, "invalid Steam ID" end
+    local gm = findGameMode()
+    if gm == nil then return false, "Server not ready." end
+    local pawn, pawnErr = livePawnForSteam(gm, steam)
+    if pawn == nil then
+        return false, pawnErr == "offline" and "You are not connected to the server." or "You do not have a live dinosaur."
+    end
+    local species = describePawn(pawn)
+    local food, foodBefore, foodAfter, foodMax = fillVital(pawn, "Hunger")
+    local water, waterBefore, waterAfter, waterMax = fillVital(pawn, "Thirst")
+    pcall(function() pawn:ForceNetUpdate() end)
+    log(string.format("Self-feed steam=%s species=%s food=%s %s->%s/%s water=%s %s->%s/%s", steam, species,
+        food, tostring(foodBefore), tostring(foodAfter), tostring(foodMax),
+        water, tostring(waterBefore), tostring(waterAfter), tostring(waterMax)))
+    if food == "full" and water == "full" then return false, "Your dinosaur is already full and hydrated." end
+    if food == "failed" or water == "failed" then
+        return false, "The game did not keep the new food and water levels."
+    end
+    return true, string.format("Your %s is full and hydrated.", species)
+end
+
+local DIET_FIELDS = { "CarbValue", "ProteinValue", "LipidValue" }
+local DIET_MAX_FULL = 9999
+
+local function dietValues(pawn)
+    local struct
+    pcall(function() struct = pawn.NutrientsStruct end)
+    if struct == nil then return nil end
+    local values = {}
+    for _, field in ipairs(DIET_FIELDS) do
+        local value
+        pcall(function() value = tonumber(struct[field]) end)
+        if value == nil then return nil end
+        values[field] = value
+    end
+    return values, struct
+end
+
+-- Raises each nutrient to a full bar and never lowers one. A bar grows with the
+-- dinosaur, so fullAtAdult is scaled by growth.
+local function cmdSelfDiet(steam, fullAtAdult)
+    if not validSteamId(steam) then return false, "invalid Steam ID" end
+    local full = tonumber(fullAtAdult)
+    if full == nil or full < 1 or full > DIET_MAX_FULL then return false, "invalid diet amount" end
+    local gm = findGameMode()
+    if gm == nil then return false, "Server not ready." end
+    local pawn, pawnErr = livePawnForSteam(gm, steam)
+    if pawn == nil then
+        return false, pawnErr == "offline" and "You are not connected to the server." or "You do not have a live dinosaur."
+    end
+    local growth = pawnNumber(pawn, "GetGrowth")
+    if growth == nil or growth <= 0 then return false, "Could not read your dinosaur's growth; nothing changed." end
+    if growth > 1.5 then growth = growth / 100 end
+    full = full * math.max(0.05, math.min(1, growth))
+    local before, struct = dietValues(pawn)
+    if before == nil then return false, "Could not read your dinosaur's diet; nothing changed." end
+    local species = describePawn(pawn)
+    local needed = false
+    for _, field in ipairs(DIET_FIELDS) do
+        if before[field] < full * 0.95 then needed = true end
+    end
+    if not needed then return false, "Your dinosaur's diet is already full." end
+    for _, field in ipairs(DIET_FIELDS) do
+        if before[field] < full then pcall(function() struct[field] = full end) end
+    end
+    -- Same call DinoStorage uses when it restores a stored diet.
+    pcall(function() pawn:SetNutrientsStruct(struct, true) end)
+    pcall(function() pawn:ForceNetUpdate() end)
+    local after = dietValues(pawn)
+    local kept = after ~= nil
+    for _, field in ipairs(DIET_FIELDS) do
+        if after == nil or after[field] < full * 0.95 then kept = false end
+        log(string.format("Self-diet steam=%s species=%s growth=%.3f %s %s->%s full=%.0f", steam, species, growth, field,
+            tostring(before[field]), tostring(after and after[field]), full))
+    end
+    if not kept then return false, "The game did not keep the new diet." end
+    return true, string.format("Topped up all three nutrients for your %s.", species)
+end
+
 -- ---------- private messages (v008) ----------
 
 local MESSAGE_SENDER = "Hollow Valley"
@@ -829,6 +933,10 @@ local function handleCommand(steam, tokens)
         return cmdSelfHeal(steam)
     elseif verb == "unstuck" then
         return cmdUnstuck(steam)
+    elseif verb == "self_feed" then
+        return cmdSelfFeed(steam)
+    elseif verb == "self_diet" then
+        return cmdSelfDiet(steam, tokens[2])
     elseif verb == "private_message" then
         return cmdPrivateMessage(steam, tokens[2], tokens[3])
     elseif verb == "message_probe" then

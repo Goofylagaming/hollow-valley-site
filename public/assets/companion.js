@@ -865,17 +865,18 @@
     if (!care) return;
     $("hvc-care-status").textContent = message || (careBusy ? "Sending to the game server…" : `Balance: ${Number(care.balance || 0).toLocaleString("en-AU")} Valley Coin. Charged only if it works.`);
     for (const [key, s] of Object.entries(care.services || {})) {
+      const blurb = s.blurb || CARE_BLURB[key] || "";
       const b = el("button", "hvc-button", `${s.label} · ${Number(s.cost || 0).toLocaleString("en-AU")} VC`);
       b.type = "button";
       b.disabled = careBusy || !s.eligible;
-      b.title = s.eligible ? CARE_BLURB[key] || "" : careWhy(s);
+      b.title = s.eligible ? blurb : careWhy(s);
       b.addEventListener("click", () => {
         carePick = key;
-        $("hvc-care-question").textContent = `${CARE_BLURB[key] || s.label} This costs ${Number(s.cost || 0).toLocaleString("en-AU")} Valley Coin, refunded if it doesn't work.`;
+        $("hvc-care-question").textContent = `${blurb || s.label} This costs ${Number(s.cost || 0).toLocaleString("en-AU")} Valley Coin, refunded if it doesn't work.`;
         $("hvc-care-confirm").hidden = false;
       });
       const wrap = el("div");
-      wrap.append(b, el("p", "hvc-note", s.eligible ? CARE_BLURB[key] || "" : careWhy(s)));
+      wrap.append(b, el("p", "hvc-note", s.eligible ? blurb : careWhy(s)));
       box.append(wrap);
     }
   }
