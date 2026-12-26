@@ -102,15 +102,22 @@ test("all production wallet, marketplace, storage, admin and other page scripts 
       assert.deepEqual(actual.filter(src => src !== autoMap && src !== batchMap && src !== premium && src !== extractedRegistry), baseline,
         page + ": existing feature scripts must be preserved");
     } else if (page === "dinostorage/index.html") {
-      // Prime zone reset is the only additive DinoStorage script. Existing
+      // Prime zone reset and dino gifts are the only additive DinoStorage scripts. Existing
       // storage/marketplace scripts must retain their exact order.
       const reset = "assets/prime-zone-reset.js";
       assert.equal(actual.filter(src => src === reset).length, 1,
         "Prime reset script appears once");
       assert.equal(actual.indexOf(reset), actual.indexOf("assets/mydinos.js") + 1,
         "Reset handler must load after the existing Prime tracker");
-      assert.deepEqual(actual.filter(src => src !== reset), baseline,
+      const gifts = "assets/mydinos-gifts.js";
+      assert.equal(actual.at(-1), gifts, "Gifts load after the storage page they extend");
+      assert.deepEqual(actual.filter(src => src !== reset && src !== gifts), baseline,
         "DinoStorage's existing production scripts must remain in order");
+    } else if (page === "marketplace-players.html") {
+      const insights = "assets/market-insights.js";
+      assert.equal(actual.at(-1), insights, "Past prices and the wishlist load after the market");
+      assert.deepEqual(actual.filter(src => src !== insights), baseline,
+        page + ": existing feature scripts must be preserved");
     } else if (page === "adminoperations.html") {
       const speciesAdmin = "assets/species-events-admin.js";
       const growthProbe = "assets/omniraptor-growth-validation.js";

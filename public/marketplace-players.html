@@ -25,6 +25,20 @@
         <div class="list-heading"><span>PLAYER LISTINGS</span></div>
         <div class="storage-grid" id="listings-grid"><p class="section-intro">Loading player listings…</p></div>
 
+        <section id="market-wishlist" hidden>
+          <div class="list-heading" style="margin-top:40px"><span>YOUR WISHLIST</span><small>Matching listings are marked above</small></div>
+          <div class="storage-grid" data-wishes></div>
+          <form class="panel" style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:18px;padding:18px">
+            <label>Species<br><select name="species" required></select></label>
+            <label>Sex<br><select name="gender"><option value="">Either</option><option>Male</option><option>Female</option></select></label>
+            <label>Mutation<br><input name="mutation" maxlength="60" placeholder="Any"></label>
+            <label>Highest price<br><input name="maxPrice" type="number" min="1" max="100000000" placeholder="Any"></label>
+            <label><input name="primeOnly" type="checkbox"> Prime only</label>
+            <button class="small-button" type="submit">Add to wishlist</button>
+          </form>
+          <p class="section-intro" data-wish-status aria-live="polite"></p>
+        </section>
+
         <section id="my-listings-section" hidden>
           <div class="list-heading" style="margin-top:40px"><span>YOUR LISTINGS</span><small>Escrowed parked dinos</small></div>
           <div class="storage-grid" id="my-listings-grid"><p class="section-intro">Loading your listings…</p></div>
@@ -40,6 +54,7 @@
     <footer><span>© 2026 Hollow Valley</span><span>ISLE SERVER · HOME OF THE HERBY DEATH SQUAD</span><a href="/">Back to top ↑</a></footer>
   </div>
   <script src="assets/common.js?v=2026122401"></script>
-  <script src="assets/marketplace.js?v=17"></script>
+  <script src="assets/marketplace.js?v=18"></script>
+  <script src="assets/market-insights.js?v=1"></script>
 </body>
 </html>

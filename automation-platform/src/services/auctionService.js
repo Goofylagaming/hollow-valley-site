@@ -432,6 +432,8 @@ async function createAuction({
       AND status IN ('escrowing', 'active', 'reserved', 'transfer_uncertain', 'cancelling')
     `).get(seller, selectedSlot);
     if (conflict) throw fail(409, 'DINO_ALREADY_LISTED', 'That dinosaur is already listed on the marketplace.');
+    try { require('./dinoScrapService').assertNotBeingScrapped(seller, selectedSlot); }
+    catch (error) { throw fail(409, error.code, error.message); }
     try {
       insert({ ref: selectedSlot, hold: 'escrow', snapshot: { item, sellerName }, status: 'escrowing' });
     } catch (error) { throw uniqueGuard(error); }

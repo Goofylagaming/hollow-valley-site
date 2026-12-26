@@ -568,6 +568,30 @@ function listDinoMarketplaceListings() {
   return call('/marketplace/listings');
 }
 
+function getMarketplacePrices() {
+  return call('/marketplace/prices');
+}
+
+function listDinoGifts(steamId) {
+  return call(`/dino-gifts/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+function sendDinoGift({ steamId, recipientSteamId, slot, requestKey }) {
+  return call('/dino-gifts', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), recipientSteamId: validateSteamId(recipientSteamId), slot: String(slot || ''), requestKey },
+    timeoutMs: 25000,
+  });
+}
+
+function decideDinoGift({ steamId, giftId, decision }) {
+  return call(`/dino-gifts/${encodeURIComponent(String(giftId || ''))}/decide`, {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), decision },
+    timeoutMs: 25000,
+  });
+}
+
 function listMyDinoMarketplaceListings(steamId) {
   return call(`/marketplace/listings/mine/${encodeURIComponent(validateSteamId(steamId))}`);
 }
@@ -1160,6 +1184,10 @@ module.exports = {
   getDinoMarketplaceState,
   listDinoMarketplaceListings,
   listMyDinoMarketplaceListings,
+  getMarketplacePrices,
+  listDinoGifts,
+  sendDinoGift,
+  decideDinoGift,
   createDinoMarketplaceListing,
   cancelDinoMarketplaceListing,
   buyDinoMarketplaceListing,
