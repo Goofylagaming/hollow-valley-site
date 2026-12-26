@@ -350,6 +350,7 @@ function renderDinoCard(dino) {
         <button class="btn-dino-action parked-tool" data-tool="skins" data-slot="${escapeHtml(dino.slot)}" ${listing ? "disabled" : ""}>◈ Skins</button>
         ${sellAction}
         <button class="btn-dino-action stored-gift" data-slot="${escapeHtml(dino.slot)}" ${listing ? "disabled" : ""} ${window.HDS_GIFTS_ENABLED ? "" : "hidden"}>🎁 Gift</button>
+        <button class="btn-dino-action stored-swap" data-slot="${escapeHtml(dino.slot)}" ${listing ? "disabled" : ""} ${window.HDS_SWAPS_ENABLED ? "" : "hidden"}>⇄ Swap</button>
         ${scrapAction}
         ${deleteAction}
       </div>

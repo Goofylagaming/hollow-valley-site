@@ -592,6 +592,31 @@ function decideDinoGift({ steamId, giftId, decision }) {
   });
 }
 
+function listDinoSwaps(steamId) {
+  return call(`/dino-swaps/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+// Two dinosaurs may move in one request, so these wait longer than a gift.
+function postDinoSwap(path, { steamId, ...body }) {
+  return call(`/dino-swaps${path}`, { method: 'POST', body: { steamId: validateSteamId(steamId), ...body }, timeoutMs: 40000 });
+}
+
+function startDinoSwap({ steamId, partnerSteamId, slot, wantedSpecies, requestKey }) {
+  return postDinoSwap('', { steamId, partnerSteamId: validateSteamId(partnerSteamId), slot: String(slot || ''), wantedSpecies, requestKey });
+}
+
+function offerDinoSwap({ steamId, swapId, slot, requestKey }) {
+  return postDinoSwap(`/${encodeURIComponent(swapId)}/offer`, { steamId, slot: String(slot || ''), requestKey });
+}
+
+function agreeDinoSwap({ steamId, swapId, offerId }) {
+  return postDinoSwap(`/${encodeURIComponent(swapId)}/agree`, { steamId, offerId: String(offerId || '') });
+}
+
+function stopDinoSwap({ steamId, swapId }) {
+  return postDinoSwap(`/${encodeURIComponent(swapId)}/stop`, { steamId });
+}
+
 function listMyDinoMarketplaceListings(steamId) {
   return call(`/marketplace/listings/mine/${encodeURIComponent(validateSteamId(steamId))}`);
 }
@@ -1188,6 +1213,11 @@ module.exports = {
   listDinoGifts,
   sendDinoGift,
   decideDinoGift,
+  listDinoSwaps,
+  startDinoSwap,
+  offerDinoSwap,
+  agreeDinoSwap,
+  stopDinoSwap,
   createDinoMarketplaceListing,
   cancelDinoMarketplaceListing,
   buyDinoMarketplaceListing,
