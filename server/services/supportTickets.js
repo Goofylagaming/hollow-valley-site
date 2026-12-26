@@ -95,12 +95,13 @@ function validNonce(value) {
   if(!/^[a-f0-9-]{36}$/i.test(nonce))throw error("INVALID_TICKET","Invalid ticket request key.");
   return nonce.toLowerCase();
 }
-function validateNew(input) {
+function validateNew(input,{appeal=false}={}) {
   if(!input || typeof input!=="object" || Array.isArray(input))throw error("INVALID_TICKET","Invalid support request.");
   const category=String(input.category||"");
   const subject=cleanText(input.subject,110);
   const body=cleanText(input.body,3500,{multiline:true});
-  if(!CATEGORIES.includes(category) || subject.length<8 || subject.length>110 ||
+  // "ban-appeal" is only opened through banAppeals.js, which ties it to a real ban.
+  if(!(CATEGORIES.includes(category) || appeal && category==="ban-appeal") || subject.length<8 || subject.length>110 ||
      body.length<30 || body.length>3500) {
     throw error("INVALID_TICKET","Choose a category, subject (8–110 characters) and details (30–3,500 characters).");
   }
@@ -165,8 +166,8 @@ function audit(ticketId,action,actor,details,at) {
   db.prepare("INSERT INTO hv_support_audit (ticket_id,action,actor_steam_id,details_json,created_at) VALUES (?,?,?,?,?)")
     .run(ticketId,action,actor,JSON.stringify(details||{}),at);
 }
-function create(user,input) {
-  const actor=identity(user), data=validateNew(input);
+function create(user,input,options={}) {
+  const actor=identity(user), data=validateNew(input,options);
   if(process.env.HV_SUPPORT_TICKETS_ENABLED!=="true") {
     throw error("TICKETS_DISABLED","New website support tickets are not enabled yet. Contact staff on Discord.");
   }

@@ -6,7 +6,7 @@
   <link rel="stylesheet" href="/assets/styles.css?v=46">
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=8">
-  <link rel="stylesheet" href="/assets/support-hub.css?v=1">
+  <link rel="stylesheet" href="/assets/support-hub.css?v=2">
   <link rel="stylesheet" href="/assets/hv-ui.css?v=5">
 </head><body>
   <div class="app-shell"><div id="nav-slot"></div>
@@ -39,6 +39,23 @@
           <h2>New website tickets are not open yet</h2>
           <p>The support portal is preparing its private ticket queue. Contact staff through Discord in the meantime. Existing tickets remain visible below.</p>
         </div>
+        <section class="hv-support-panel" id="hv-appeal-panel" hidden>
+          <h2>You're banned from the server</h2>
+          <p id="hv-appeal-ban"></p>
+          <p id="hv-appeal-state"></p>
+          <button type="button" id="hv-appeal-open" hidden>View your appeal</button>
+          <form id="hv-appeal-form" class="hv-support-form" hidden>
+            <label class="hv-support-wide">Why should the ban be lifted or shortened?
+              <textarea id="hv-appeal-body" maxlength="3500" minlength="30" rows="6" required
+                placeholder="Say what happened in your own words."></textarea>
+            </label>
+            <label class="hv-support-wide">Clip or screenshot link (optional)
+              <input id="hv-appeal-evidence" type="url" maxlength="400" placeholder="https://">
+            </label>
+            <button type="submit" id="hv-appeal-btn">Send appeal</button>
+          </form>
+          <p id="hv-appeal-status" aria-live="polite"></p>
+        </section>
         <section class="hv-support-panel" id="hv-support-create-panel" hidden>
           <h2>Open a private support ticket</h2>
           <p>Describe what happened, approximately when and any evidence links. Submitting a ticket does not trigger DinoStorage, Valley Coin payments or automatic dinosaur restoration.</p>
@@ -101,5 +118,5 @@
     <footer><span>© 2026 Hollow Valley</span><span>PRIVATE SUPPORT PORTAL</span><a href="/help">Help Centre ↑</a></footer>
   </div>
   <script src="/assets/common.js?v=2026122401"></script>
-  <script src="/assets/support-hub.js?v=1"></script>
+  <script src="/assets/support-hub.js?v=2"></script>
 </body></html>

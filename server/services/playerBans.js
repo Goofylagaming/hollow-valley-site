@@ -181,6 +181,24 @@ function unban({ banId, reason, by }, { now = Date.now(), env = process.env } = 
   return publicBan(db.prepare("SELECT * FROM player_bans WHERE id=?").get(row.id), now);
 }
 
+// Brings a ban's end forward. It can never make a ban longer.
+function shorten({ banId, minutes }, { now = Date.now(), env = process.env } = {}) {
+  if (!enabled(env)) reject("Bans are switched off.", 503);
+  const row = db.prepare("SELECT * FROM player_bans WHERE id=?").get(String(banId || ""));
+  if (!row) reject("Unknown ban.", 404);
+  if (!isActiveBan(row, now)) reject("That ban has already ended.", 409);
+  const n = Number(minutes);
+  if (!Number.isInteger(n) || n < 1 || n > MAX_BAN_MINUTES) reject("Choose a new ban length of up to 365 days.");
+  const end = now + n * 60_000;
+  if (row.expires_at_ms != null && end >= row.expires_at_ms) reject("That would not make the ban shorter.", 409);
+  db.prepare("UPDATE player_bans SET expires_at_ms=? WHERE id=?").run(end, row.id);
+  return publicBan({ ...row, expires_at_ms: end }, now);
+}
+
+function banById(id, { now = Date.now() } = {}) {
+  return publicBan(db.prepare("SELECT * FROM player_bans WHERE id=?").get(String(id || "")), now);
+}
+
 // Adds a strike, then applies the highest ladder step the player has reached
 // that is not already covered by an equal or longer strike ban.
 function strike({ steamId: target, reason, by }, { now = Date.now(), env = process.env } = {}) {
@@ -254,7 +272,8 @@ function enforce(onlinePlayers, { queueKick, now = Date.now(), env = process.env
     if (row.last_kick_at_ms != null && now - row.last_kick_at_ms < KICK_RETRY_MS) continue;
     const until = row.expires_at_ms == null ? "permanently" : `until ${new Date(row.expires_at_ms).toISOString().slice(0, 16).replace("T", " ")} UTC`;
     try {
-      queueKick(steam, `Banned ${until}`);
+      const appeal = env.HV_SUPPORT_TICKETS_ENABLED === "true" ? ". Appeal at hollowvalleyisle.com/support" : "";
+      queueKick(steam, `Banned ${until}${appeal}`);
       db.prepare("UPDATE player_bans SET last_kick_at_ms=? WHERE id=?").run(now, row.id);
       kicked.push(steam);
     } catch (error) {
@@ -276,6 +295,6 @@ function start({ getOnline, queueKick, intervalMs = 30_000, env = process.env } 
 }
 
 module.exports = {
-  enabled, config, parseLadder, ban, unban, strike, removeStrike,
+  enabled, config, parseLadder, ban, unban, shorten, banById, strike, removeStrike,
   activeBan: (id, o) => publicBan(activeBan(id, o)), playerRecord, listActiveBans, enforce, start,
 };
