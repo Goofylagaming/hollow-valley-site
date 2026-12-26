@@ -1,7 +1,7 @@
 "use strict";
 
-// Server care: two small jobs that keep the game server light. Each has its own
-// switch and both are off by default.
+// Server care: small jobs that keep the game server light. Each has its own
+// switch and all are off by default.
 //
 // Timed corpse clean-up (CORPSE_CLEANUP_ENABLED=1)
 //   Every CORPSE_CLEANUP_HOURS (default 4) of game uptime the website warns
@@ -17,6 +17,13 @@
 //   so a restart always returns to the full amount. The player count has to
 //   stay in a new tier for AI_SCALING_HOLD_MINUTES (default 5) first.
 //   Needs a VPS agent that reports liveAiDensity (v0.9.5).
+//
+// Restart while empty (EMPTY_RESTART_ENABLED=1)
+//   The game crashes when it reaches 65,536 replicated objects, and every such
+//   crash so far came with nobody online. After EMPTY_RESTART_MINUTES (default
+//   30) empty, on a game that has run EMPTY_RESTART_MIN_HOURS (default 4), this
+//   queues the console's existing "Restart now (server empty)" action. The VPS
+//   checks again that nobody is online and saves before it stops the game.
 const { db } = require("../db");
 
 db.exec(`
@@ -47,6 +54,9 @@ function config(env = process.env) {
     ai: env.AI_SCALING_ENABLED === "1",
     tiers: parseTiers(env.AI_SCALING_TIERS),
     aiHoldMinutes: num(env.AI_SCALING_HOLD_MINUTES, 5, 1, 60),
+    emptyRestart: env.EMPTY_RESTART_ENABLED === "1",
+    emptyMinutes: num(env.EMPTY_RESTART_MINUTES, 30, 10, 240),
+    emptyMinHours: num(env.EMPTY_RESTART_MIN_HOURS, 4, 1, 12),
   };
 }
 
@@ -118,9 +128,25 @@ function aiStep({ health, status, now, cfg, queue }) {
   return value;
 }
 
+function emptyStep({ health, status, now, cfg, queue }) {
+  const game = runningGame(health);
+  const saved = load("empty");
+  // Any player, or a count that can't be trusted, starts the wait again.
+  if (!game || !status?.online || status.playerCount !== 0) { if (saved) save("empty", null); return null; }
+  if (!saved || Math.abs(saved.startedAt - game.startedAt) >= 60_000) {
+    save("empty", { startedAt: game.startedAt, since: now });
+    return null;
+  }
+  if (now - saved.since < cfg.emptyMinutes * 60_000 || now - game.startedAt < cfg.emptyMinHours * 3600_000) return null;
+  // If the restart is refused or cancelled on the VPS, wait the full time before trying again.
+  save("empty", { ...saved, since: now });
+  queue({ action: "restart_now", params: {}, system: true });
+  return "restarted";
+}
+
 function tick({ health, status, now = Date.now(), env = process.env, queue } = {}) {
   const cfg = config(env);
-  const out = { corpses: null, ai: null };
+  const out = { corpses: null, ai: null, empty: null };
   if (cfg.corpses) {
     try { out.corpses = corpseStep({ health, now, cfg, queue }); }
     catch (error) { console.warn("[server-care] corpses:", error.message); }
@@ -129,12 +155,16 @@ function tick({ health, status, now = Date.now(), env = process.env, queue } = {
     try { out.ai = aiStep({ health, status, now, cfg, queue }); }
     catch (error) { console.warn("[server-care] ai:", error.message); }
   }
+  if (cfg.emptyRestart) {
+    try { out.empty = emptyStep({ health, status, now, cfg, queue }); }
+    catch (error) { console.warn("[server-care] empty restart:", error.message); }
+  }
   return out;
 }
 
 function start({ getHealth, getStatus, queue, intervalMs = 60_000, env = process.env } = {}) {
   const cfg = config(env);
-  if (!cfg.corpses && !cfg.ai) return null;
+  if (!cfg.corpses && !cfg.ai && !cfg.emptyRestart) return null;
   const timer = setInterval(() => tick({ health: getHealth(), status: getStatus(), env, queue }), intervalMs);
   timer.unref?.();
   return timer;

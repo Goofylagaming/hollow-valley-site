@@ -111,3 +111,27 @@ test("heartbeat cleans the new fields", () => {
   const agent = fs.readFileSync(path.join(__dirname, "../scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
   assert.match(agent, /liveAiDensity = \$true/);
 });
+
+test("the empty restart waits for 30 empty minutes and 4 hours of uptime", () => {
+  const { jobs, go } = run({ EMPTY_RESTART_ENABLED: "1" });
+  // Empty from the start: uptime is what holds it back.
+  go(T0, health());
+  go(T0 + 239 * MIN, health());
+  assert.equal(jobs.length, 0);
+  go(T0 + 240 * MIN, health());
+  assert.deepEqual(jobs, [{ action: "restart_now", params: {}, system: true }]);
+  // Refused on the VPS: not asked again for another 30 minutes.
+  go(T0 + 241 * MIN, health());
+  assert.equal(jobs.length, 1);
+  // A player joining, a restart countdown or a lost count starts the wait again.
+  go(T0 + 260 * MIN, health(), 1);
+  go(T0 + 261 * MIN, health());
+  go(T0 + 280 * MIN, health(), null);
+  go(T0 + 281 * MIN, health());
+  go(T0 + 300 * MIN, health({ restart: "Running" }));
+  go(T0 + 301 * MIN, health());
+  go(T0 + 330 * MIN, health());
+  assert.equal(jobs.length, 1);
+  go(T0 + 331 * MIN, health());
+  assert.equal(jobs.length, 2);
+});
