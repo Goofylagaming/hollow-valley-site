@@ -9,7 +9,7 @@
     html, body { margin:0; background:#0b0f0c; color:#d7e4d9; font:13px/1.4 "Segoe UI", system-ui, sans-serif; }
     body.see-through { background:transparent; }
     body.see-through .wrap { background:rgba(8,12,9,.55); border-radius:12px; }
-    .wrap { padding:10px; max-width:360px; box-sizing:border-box; }
+    .wrap { position:relative; padding:10px; max-width:360px; box-sizing:border-box; }
     .map { position:relative; width:100%; aspect-ratio:1; border-radius:10px; overflow:hidden; border:1px solid #1f2b22; background:#0a120c; }
     .world { position:absolute; inset:0; transform-origin:0 0; }
     .world.moving { transition:transform 1.8s linear; }
@@ -24,6 +24,17 @@
     .dot.me { background:#4ade80; width:14px; height:14px; margin:-7px 0 0 -7px; box-shadow:0 0 0 3px rgba(74,222,128,.35); }
     .dot.mate { background:#60a5fa; }
     .dot span { position:absolute; left:14px; top:-4px; white-space:nowrap; font-size:11px; text-shadow:0 1px 2px #000; }
+    .dot.pin { background:#f5c542; border-radius:2px; transform:rotate(45deg); }
+    .dot.pin.edge { opacity:.75; }
+    .facing { z-index:1; position:absolute; width:0; height:0; margin:-22px 0 0 -7px; border:7px solid transparent; border-top:0; border-bottom:12px solid #4ade80; transform-origin:7px 22px; }
+    /* Heading and the nearest pins, over the top of the map. */
+    .guide { position:absolute; left:6px; top:6px; z-index:3; display:grid; gap:3px; justify-items:start; }
+    .guide > span { padding:2px 8px; border-radius:10px; background:rgba(8,12,9,.82); font-size:11px; }
+    .guide i { display:inline-block; line-height:1; margin-right:5px; color:#f5c542; font-style:normal; }
+    .arrange { display:none; }
+    body.arranging .wrap { outline:2px dashed #4ade80; outline-offset:-2px; cursor:move; user-select:none; }
+    body.arranging .arrange { display:block; position:absolute; left:8px; right:8px; top:40%; z-index:9; padding:10px; border-radius:8px; background:rgba(8,30,16,.95); text-align:center; }
+    .arrange button { margin-top:6px; padding:6px 14px; border:0; border-radius:6px; background:#4ade80; color:#04210f; font:inherit; font-weight:700; cursor:pointer; }
     .who { display:flex; align-items:center; gap:8px; margin:8px 0 4px; }
     .who img { width:44px; height:34px; object-fit:cover; border-radius:6px; border:1px solid #1f2b22; }
     .who b { display:block; font-size:13px; }
@@ -84,6 +95,7 @@
 <body>
   <div class="wrap" id="overlay">
     <div class="map" id="map"><div class="world" id="world"><img src="/assets/gateway-map.webp?v=1" alt=""></div>
+      <div class="guide" id="guide"></div>
       <div class="twalert" id="tw-alert" hidden></div>
       <div class="extras" id="extras">
         <div class="tw" id="tw" hidden><b id="tw-title"></b><span id="tw-line"></span><div class="twbar" id="tw-bar" hidden><span id="tw-fill"></span></div></div>
@@ -91,13 +103,14 @@
         <div class="quest" id="quest" hidden><span id="quest-title"></span><span class="track"><span id="quest-fill"></span></span></div>
       </div>
     </div>
+    <div class="arrange">Drag me where you want me.<br><button type="button" id="arrange-done">Done</button></div>
     <div class="who" id="who" hidden><img id="who-img" alt=""><div><b id="who-name"></b><small id="who-meta"></small></div></div>
     <div id="bars"></div>
     <div class="stats"><span id="me-line">Connecting…</span><span id="grid"></span></div>
     <div class="actions" id="actions"></div>
     <label class="share"><input type="checkbox" id="share"> Share my position with my group</label>
   </div>
-  <script src="/assets/hv-dino-info.js?v=3"></script>
+  <script src="/assets/hv-dino-info.js?v=4"></script>
   <script>
   (() => {
     "use strict";
@@ -110,7 +123,8 @@
     const $ = (id) => document.getElementById(id);
     const D = window.HVDino;
     const ZOOM = 2.6;
-    let actions = [], last = null, layersData = null;
+    let actions = [], last = null, layersData = null, identity = "browser", heading = null;
+    const headingFrom = D.headingTracker();
     function dot(cls, left, top, label) {
       const d = document.createElement("div");
       d.className = "dot " + cls;
@@ -126,7 +140,7 @@
     }
     function drawMap(s) {
       const map = $("map"), world = $("world"), p = D.prefs();
-      map.querySelectorAll(".dot").forEach((d) => d.remove());
+      map.querySelectorAll(".dot, .facing").forEach((d) => d.remove());
       const pos = s.me?.position;
       const valid = (x) => x && Number.isFinite(x.left) && Number.isFinite(x.top);
       if (p.follow && valid(pos)) {
@@ -139,12 +153,43 @@
           if (Math.hypot(dx, dy) > 0.48) continue;
           map.append(dot("mate", 50 + dx * 100, 50 + dy * 100, m.name));
         }
+        if (p.pins) for (const pin of D.pins(identity)) {
+          const dx = (pin.left - pos.left) * ZOOM, dy = (pin.top - pos.top) * ZOOM, far = Math.max(Math.abs(dx), Math.abs(dy)) / 0.47;
+          // A pin off the edge of the minimap sits on the edge, in its direction.
+          map.append(far > 1 ? dot("pin edge", 50 + (dx / far) * 100, 50 + (dy / far) * 100) : dot("pin", 50 + dx * 100, 50 + dy * 100));
+        }
+        if (p.compass) drawFacing(map, 50, 50);
         map.append(dot("me", 50, 50));
       } else {
         world.classList.remove("moving"); world.style.transform = ""; world.dataset.follow = "0";
         for (const m of s.groupMembers || []) if (valid(m.position)) map.append(dot("mate", m.position.left * 100, m.position.top * 100, m.name));
-        if (valid(pos)) map.append(dot("me", pos.left * 100, pos.top * 100));
+        if (p.pins) for (const pin of D.pins(identity)) map.append(dot("pin", pin.left * 100, pin.top * 100));
+        if (valid(pos)) { if (p.compass) drawFacing(map, pos.left * 100, pos.top * 100); map.append(dot("me", pos.left * 100, pos.top * 100)); }
       }
+      drawGuide(valid(pos) ? pos : null, p);
+    }
+    function drawFacing(map, left, top) {
+      if (heading === null) return;
+      const arrow = document.createElement("div");
+      arrow.className = "facing";
+      arrow.style.left = left + "%"; arrow.style.top = top + "%"; arrow.style.transform = `rotate(${heading}deg)`;
+      map.append(arrow);
+    }
+    // "Heading NE" and the three nearest pins with distance and direction.
+    function drawGuide(pos, p) {
+      const rows = [];
+      const row = (text, turn) => {
+        const line = document.createElement("span");
+        if (turn !== undefined) { const i = document.createElement("i"); i.textContent = "↑"; i.style.transform = `rotate(${turn}deg)`; line.append(i); }
+        line.append(text);
+        rows.push(line);
+      };
+      if (pos && p.compass && heading !== null) row(`Heading ${D.compassPoint(heading)}`);
+      if (pos && p.pins && layersData?.bounds) {
+        D.pins(identity).map((pin) => ({ ...pin, ...D.guide(pos, pin, layersData.bounds) })).sort((a, b) => a.metres - b.metres).slice(0, 3)
+          .forEach((pin) => row(`${pin.name} · ${D.distanceText(pin.metres)} ${D.compassPoint(pin.bearing)}`, pin.bearing));
+      }
+      $("guide").replaceChildren(...rows);
     }
     function drawDino(s) {
       const m = s.me, p = D.prefs();
@@ -248,7 +293,10 @@
       return tw && tw.enabled && tw.window && tw.window.open ? 5000 : 60000;
     }
     // While Territory Wars is hidden the server says so and the overlay never asks for it.
-    const twVisible = fetch("/api/me", { credentials: "same-origin", cache: "no-store" }).then((r) => r.json()).then((m) => m.territoryWarsVisible === true).catch(() => false);
+    const meLoaded = fetch("/api/me", { credentials: "same-origin", cache: "no-store" }).then((r) => r.json()).catch(() => null);
+    // The live map keeps a player's pins under the same name.
+    meLoaded.then((m) => { identity = m?.user?.steam_id || m?.user?.id || "browser"; render(); });
+    const twVisible = meLoaded.then((m) => m?.territoryWarsVisible === true);
     (async function twLoop() { if (!(await twVisible)) return; const wait = document.hidden ? 5000 : await loadTw(); setTimeout(twLoop, wait); })();
     setInterval(() => { if (tw && !$("tw").hidden) twDraw(); }, 1000);
 
@@ -258,6 +306,7 @@
       const s = await res.json();
       if (!s.enabled) { $("overlay").innerHTML = '<p class="off">The overlay is not switched on yet.</p>'; return false; }
       last = s;
+      heading = headingFrom(s.me?.position, layersData?.bounds);
       render();
       // In game, the line under the portrait carries the grid; this line is for "not in game".
       document.querySelector(".stats").hidden = Boolean(s.me);
@@ -285,7 +334,21 @@
       if (n >= 1 && n <= actions.length) $("actions").children[n - 1].click();
     });
     // The companion's Overlay page changes these; redraw straight away.
-    window.addEventListener("storage", (e) => { if (e.key === D.PREFS_KEY) { drawLayers(); render(); twDraw(); } });
+    window.addEventListener("storage", (e) => { if (e.key === D.PREFS_KEY) { drawLayers(); render(); twDraw(); } else if (e.key?.startsWith(D.PINS_PREFIX)) render(); });
+    // Moving the overlay (app 1.8.0): the app follows the mouse from press to release.
+    const arrange = window.hvCompanion?.arrange;
+    if (arrange) {
+      let on = false;
+      arrange.onState((state) => { on = state === true; document.body.classList.toggle("arranging", on); });
+      document.addEventListener("pointerdown", (e) => {
+        if (!on || e.button !== 0 || e.target.id === "arrange-done") return;
+        document.documentElement.setPointerCapture(e.pointerId);
+        arrange.drag("start");
+      });
+      document.addEventListener("pointermove", (e) => { if (on && e.buttons === 1) arrange.drag("move"); });
+      document.addEventListener("pointerup", () => { if (on) arrange.drag("end"); });
+      $("arrange-done").addEventListener("click", () => arrange.done());
+    }
     D.mapData().then((d) => { layersData = d; drawLayers(); });
     load().then((ok) => { if (ok) setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 2000); }).catch(() => {});
   })();

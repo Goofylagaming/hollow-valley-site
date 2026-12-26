@@ -75,7 +75,7 @@
     ["migrations", "Migration zones"], ["sanctuaries", "Sanctuaries"], ["patrolZones", "Patrol zones"], ["saltLicks", "Salt licks"],
   ];
   const PREFS_KEY = "hv-overlay-prefs";
-  const DEFAULT_PREFS = { stats: true, follow: true, quest: true, voice: true, territory: true, migrations: true, sanctuaries: true, patrolZones: false, saltLicks: false };
+  const DEFAULT_PREFS = { stats: true, follow: true, quest: true, voice: true, territory: true, pins: true, compass: true, migrations: true, sanctuaries: true, patrolZones: false, saltLicks: false };
   function prefs() {
     try { return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; } catch { return { ...DEFAULT_PREFS }; }
   }
@@ -120,6 +120,42 @@
     return svg;
   }
 
+  // ---- Pins, distance and direction ----------------------------------------
+  // Private pins are dropped on the Live Map page and kept only in this browser
+  // (or in the companion, whose map tab and overlay share the same storage).
+  const PINS_PREFIX = "hollow-valley-map-target-pins:v1:";
+  function pins(identity) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PINS_PREFIX + (identity || "browser")) || "[]");
+      return (Array.isArray(saved) ? saved : []).slice(-20)
+        .map((p, i) => ({ name: `Pin ${i + 1}`, left: Number(p?.left), top: Number(p?.top) }))
+        .filter((p) => Number.isFinite(p.left) && Number.isFinite(p.top));
+    } catch { return []; }
+  }
+  const POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  const compassPoint = (degrees) => POINTS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
+  // Metres and compass bearing (0 = up the map) between two map positions.
+  // Bounds are the game's own units, centimetres: left runs along Y, top along X.
+  function guide(from, to, bounds) {
+    const across = (to.left - from.left) * (bounds.maxY - bounds.minY) / 100;
+    const down = (to.top - from.top) * (bounds.maxX - bounds.minX) / 100;
+    return { metres: Math.hypot(across, down), bearing: ((Math.atan2(across, -down) * 180) / Math.PI + 360) % 360 };
+  }
+  const distanceText = (metres) => (metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`);
+  // The server doesn't send which way a dinosaur faces, so the heading is the way
+  // it last moved: at least 5 metres, and dropped after 20 seconds of standing.
+  function headingTracker() {
+    let anchor = null, heading = null, movedAt = 0;
+    return (position, bounds, now = Date.now()) => {
+      if (!position || !bounds) { anchor = null; heading = null; return null; }
+      if (!anchor) anchor = position;
+      const step = guide(anchor, position, bounds);
+      if (step.metres > 500) { heading = null; anchor = position; } // moved by staff, or a new dinosaur
+      else if (step.metres >= 5) { heading = step.bearing; anchor = position; movedAt = now; }
+      return heading !== null && now - movedAt <= 20000 ? heading : null;
+    };
+  }
+
   // Quest progress as [current, target], for any quest or challenge shape.
   function questProgress(q) {
     if (Number.isFinite(q.thresholdSeconds)) return [Number(q.progressSeconds) || 0, q.thresholdSeconds];
@@ -139,5 +175,5 @@
     return best;
   }
 
-  window.HVDino = { questProgress, nextQuest, speciesKey, diet, portrait, growthPct, growthStage, statPct, statBars, LAYERS, prefs, setPrefs, PREFS_KEY, mapData, layersSvg };
+  window.HVDino = { pins, PINS_PREFIX, compassPoint, guide, distanceText, headingTracker, questProgress, nextQuest, speciesKey, diet, portrait, growthPct, growthStage, statPct, statBars, LAYERS, prefs, setPrefs, PREFS_KEY, mapData, layersSvg };
 })();

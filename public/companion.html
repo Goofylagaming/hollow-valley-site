@@ -168,6 +168,11 @@
             </div>
           </div>
         </article>
+        <article class="hvc-card" id="hvc-trades-card" hidden>
+          <small>GIFTS AND SWAPS</small>
+          <div class="hvc-list" id="hvc-trades"></div>
+          <p id="hvc-trades-note" aria-live="polite"></p>
+        </article>
         <article class="hvc-card" id="hvc-recaps-card">
           <small>RECENT DEATHS</small>
           <div class="hvc-list" id="hvc-recaps"><p class="hvc-empty">Loading…</p></div>
@@ -371,12 +376,18 @@
             </label>
             <label class="hvc-field">Size <input type="range" id="hvc-overlay-size" min="220" max="480" step="10"></label>
             <label class="hvc-field">Opacity <input type="range" id="hvc-overlay-opacity" min="0.3" max="1" step="0.05"></label>
+            <div class="hvc-row-gap" id="hvc-overlay-arrange-row" hidden>
+              <button type="button" class="hvc-button" id="hvc-overlay-arrange">Move the overlay</button>
+              <button type="button" class="hvc-button" id="hvc-overlay-reset" hidden>Back to the corner</button>
+            </div>
             <p class="hvc-note">Show or hide it from the game with <kbd id="hvc-overlay-key">Ctrl+Shift+O</kbd>.</p>
           </article>
           <article class="hvc-card">
             <small>WHAT THE OVERLAY SHOWS</small>
             <label class="hvc-check"><input type="checkbox" data-ovpref="stats"> Survival bars (health, stamina, hunger, thirst)</label>
             <label class="hvc-check"><input type="checkbox" data-ovpref="follow"> Zoom in and follow my dinosaur</label>
+            <label class="hvc-check"><input type="checkbox" data-ovpref="compass"> The way I'm heading</label>
+            <label class="hvc-check"><input type="checkbox" data-ovpref="pins"> My map pins, with distance and direction (Shift + click the Live Map to add one)</label>
             <label class="hvc-check"><input type="checkbox" data-ovpref="voice"> How many voice players can hear me</label>
             <label class="hvc-check"><input type="checkbox" data-ovpref="quest"> Quest tracker (the quest closest to done)</label>
             <label class="hvc-check" data-territory-wars hidden><input type="checkbox" data-ovpref="territory"> Territory Wars: war zones, whether you count, attack alerts</label>
@@ -436,6 +447,7 @@
             <label class="hvc-check"><input type="checkbox" data-alert="events"> Events starting soon</label>
             <label class="hvc-check"><input type="checkbox" data-alert="friends"> Friends online and friend requests</label>
             <label class="hvc-check"><input type="checkbox" data-alert="messages"> New messages from friends</label>
+            <label class="hvc-check"><input type="checkbox" data-alert="trades"> Gifts, swaps and wishlist matches</label>
             <label class="hvc-check"><input type="checkbox" data-alert="loot"> Loot drops on the map</label>
             <label class="hvc-check" data-territory-wars hidden><input type="checkbox" data-alert="territory"> Territory Wars: attacks on your zones, captures, war window</label>
             <label class="hvc-check"><input type="checkbox" data-alert="updates"> App updates ready</label>
@@ -484,7 +496,7 @@
   </div>
 
   <script src="/assets/common.js?v=2026122401"></script>
-  <script src="/assets/hv-dino-info.js?v=3"></script>
-  <script src="/assets/companion.js?v=14"></script>
+  <script src="/assets/hv-dino-info.js?v=4"></script>
+  <script src="/assets/companion.js?v=15"></script>
 </body>
 </html>
