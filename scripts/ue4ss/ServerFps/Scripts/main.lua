@@ -5,7 +5,7 @@
 
 local SAMPLE_MS = 250        -- read the last frame time 4 times a second
 local WINDOW_SECONDS = 10    -- write one summary every 10 seconds
-local OUTPUT_DIR = "..\\..\\..\\Saved\\ServerFps\\"   -- relative to TheIsle\Binaries\Win64
+local OUTPUT_DIR = "..\\..\\Saved\\ServerFps\\"   -- TheIsle\Saved\ServerFps; the game runs from TheIsle\Binaries\Win64
 local OUTPUT = OUTPUT_DIR .. "fps.json"
 
 local statics = nil
