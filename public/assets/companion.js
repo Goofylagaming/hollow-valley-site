@@ -785,6 +785,8 @@
       const t = recapLine(r), item = el("article", "hvc-item");
       const head = el("header"); head.append(el("h3", "", t.title));
       item.append(head, el("p", "", t.detail));
+      const fight = window.HVFightRecap?.render(r.fight);
+      if (fight) item.append(fight);
       return item;
     }) : [el("p", "hvc-empty", "No deaths recorded recently. Stay alive out there.")]));
   }

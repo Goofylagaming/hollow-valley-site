@@ -1,0 +1,9 @@
+.hv-fight{margin-top:12px;border-top:1px solid rgba(255,255,255,.12);padding-top:10px}
+.hv-fight summary{cursor:pointer;font-weight:700;min-height:32px;align-content:center}
+.hv-fight-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:12px}
+.hv-fight-head{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.hv-fight-bar{display:flex;height:8px;margin:5px 0;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.1)}
+.hv-fight-bar .left{background:#7ab87a}
+.hv-fight-bar .lost{background:#e5533d}
+.hv-fight-list small{display:block;font-size:13px;line-height:1.4;opacity:.85;overflow-wrap:anywhere}
+.hv-fight-note{font-size:13px;opacity:.75;margin:12px 0 0}
