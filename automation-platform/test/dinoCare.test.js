@@ -122,3 +122,40 @@ test('a timed-out Dino Care request refunds later if the game refuses', async (t
   assert.equal(balance(economy, STEAM), 200);
   assert.equal((await service.reconcileUnknown({ readOutcome: async () => ({ state: 'failed' }) })).checked, 0);
 });
+
+test('feeding and diet stay hidden and refused until switched on', async (t) => {
+  const { service, economy } = load(t);
+  fund(economy, STEAM, 5000);
+  assert.deepEqual(Object.keys(service.state(STEAM, { env: ENV_ON }).services), ['heal', 'unstuck']);
+  for (const key of ['feed', 'diet']) {
+    await assert.rejects(service.request(STEAM, key, { env: ENV_ON, runCommand: confirmed }), (e) => e.code === 'DINO_CARE_DISABLED');
+  }
+  assert.equal(balance(economy, STEAM), 5000);
+});
+
+test('feeding and diet charge their own price, cooldown and command', async (t) => {
+  const { service, economy } = load(t);
+  const env = { ...ENV_ON, DINO_CARE_FEED_ENABLED: 'true', DINO_CARE_DIET_ENABLED: 'true', DINO_CARE_DIET_FULL_VALUE: '4000' };
+  fund(economy, STEAM, 5000);
+  const sent = [];
+  const runCommand = async (a) => { sent.push(a); return confirmed(); };
+  await service.request(STEAM, 'feed', { env, runCommand });
+  const { state } = await service.request(STEAM, 'diet', { env, runCommand });
+  assert.deepEqual(sent, [{ steamId: STEAM, service: 'self_feed' }, { steamId: STEAM, service: 'self_diet', tokens: ['4000'] }]);
+  assert.equal(balance(economy, STEAM), 5000 - 300 - 1000);
+  assert.equal(state.services.feed.reason, 'cooldown');
+  assert.equal(state.services.diet.reason, 'cooldown');
+  assert.equal(state.services.heal.eligible, true);
+  const bridge = require('../src/services/commandBridgeService');
+  for (const verb of ['self_feed', 'self_diet']) assert.doesNotThrow(() => bridge.buildCommand(verb, STEAM, []));
+});
+
+test('a diet top-up the game refuses is refunded', async (t) => {
+  const { service, economy } = load(t);
+  const env = { ...ENV_ON, DINO_CARE_DIET_ENABLED: 'true' };
+  fund(economy, STEAM, 1000);
+  await assert.rejects(service.request(STEAM, 'diet', { env, runCommand: async () => { throw new Error("Your dinosaur's diet is already full."); } }),
+    (e) => e.payload.refunded === true && /already full/.test(e.message));
+  assert.equal(balance(economy, STEAM), 1000);
+  assert.equal(service.state(STEAM, { env }).services.diet.eligible, true);
+});

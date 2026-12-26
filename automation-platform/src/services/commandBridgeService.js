@@ -16,6 +16,8 @@ const SOURCES = {
   teleport_to: 'AdminActions',
   self_heal: 'AdminActions',
   unstuck: 'AdminActions',
+  self_feed: 'AdminActions',
+  self_diet: 'AdminActions',
   private_message: 'AdminActions',
   message_probe: 'AdminActions',
   skin_apply: 'SkinStudio',

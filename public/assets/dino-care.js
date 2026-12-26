@@ -24,11 +24,20 @@
     return "";
   }
 
+  function levels() {
+    const l = state.levels;
+    if (!l) return "";
+    const pct = (v) => Math.min(100, Math.round(v <= 1.5 ? v * 100 : v)) + "%";
+    const parts = [["health", l.health], ["food", l.hunger], ["water", l.thirst]].filter(([, v]) => v != null).map(([n, v]) => `${n} ${pct(v)}`);
+    return parts.length ? ` Your ${l.species || "dinosaur"} at the last server check: ${parts.join(", ")}.` : "";
+  }
+
   function render() {
     buttons.textContent = "";
     confirmBox.hidden = true;
-    status.textContent = busy ? "Sending to the game server…" : `Balance: ${state.balance.toLocaleString()} Valley Coin.`;
+    status.textContent = busy ? "Sending to the game server…" : `Balance: ${state.balance.toLocaleString()} Valley Coin.${levels()}`;
     for (const [key, s] of Object.entries(state.services)) {
+      const blurb = s.blurb || BLURB[key] || "";
       const row = document.createElement("p");
       const b = document.createElement("button");
       b.type = "button";
@@ -37,11 +46,13 @@
       b.disabled = busy || !s.eligible;
       b.addEventListener("click", () => {
         picked = key;
-        question.textContent = `${BLURB[key]} This costs ${s.cost.toLocaleString()} Valley Coin, refunded if it doesn't work.`;
+        question.textContent = `${blurb} This costs ${s.cost.toLocaleString()} Valley Coin, refunded if it doesn't work.`;
         confirmBox.hidden = false;
       });
+      b.style.margin = "0 0 6px";
       const note = document.createElement("small");
-      note.textContent = " " + (s.eligible ? BLURB[key] : why(s));
+      note.style.display = "block";
+      note.textContent = (s.eligible ? blurb : why(s));
       row.append(b, note);
       buttons.append(row);
     }
@@ -62,7 +73,7 @@
     render();
     try {
       const result = await api("/api/dino-care", { method: "POST", body: JSON.stringify({ service: picked, confirm: true }) });
-      state = { ...result.state, steamLinked: true };
+      state = { ...result.state, steamLinked: true, levels: null };
       busy = false;
       render();
       status.textContent = result.request.message;

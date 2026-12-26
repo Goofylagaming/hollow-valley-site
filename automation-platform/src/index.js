@@ -356,6 +356,7 @@ if (require.main === module) {
   backgroundTimers.push(require('./services/dinoCareService').startUnknownReconciler());
   backgroundTimers.push(startDinoStorageStaleSweeper());
   backgroundTimers.push(startDinoMarketplaceReconciler());
+  backgroundTimers.push(require('./services/dinoGiftService').startGiftReconciler());
   backgroundTimers.push(require('./services/auctionService').startAuctionSettler());
   backgroundTimers.push(require('./services/bountyService').startBountyExpirer());
   backgroundTimers.push(require('./services/heatService').startHeatSweeper());

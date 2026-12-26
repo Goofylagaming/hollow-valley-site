@@ -314,7 +314,7 @@ test("settings editor: secrets are hidden and refused, changes are ordered safel
   assert.equal(access.ROLES.admin.includes("settings.all"), false, "full settings stay owner-granted only");
 });
 
-test("agent v0.9 and AdminActions v010 keep fixed, validated verbs", () => {
+test("agent v0.9 and AdminActions v011 keep fixed, validated verbs", () => {
   const fs = require("node:fs");
   const agent = fs.readFileSync(require.resolve("../scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
   assert.match(agent, /agentVersion = 'v0\.9\.5-care'/);
@@ -323,6 +323,6 @@ test("agent v0.9 and AdminActions v010 keep fixed, validated verbs", () => {
   assert.match(agent, /\$IniSecretKey = '\(\?i\)password\|secret\|token\|webhook\|apikey'/);
   assert.match(agent, /Game\.ini changed since the console loaded it/);
   const mod = fs.readFileSync(require.resolve("../server-mods/AdminActions/Scripts/main.lua"), "utf8");
-  assert.match(mod, /local MOD_VERSION = "v010"/);
+  assert.match(mod, /local MOD_VERSION = "v011"/);
   assert.match(mod, /elseif verb == "teleport_point" then/);
 });
