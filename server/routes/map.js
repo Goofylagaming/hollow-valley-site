@@ -4,6 +4,7 @@ const serverStatus = require("../services/serverStatus");
 const automation = require("../services/automationWebsiteClient");
 const projection = require("../services/liveMapProjection");
 const positionFeed = require("../services/voicePositionFeed");
+const heatMap = require("../services/heatMap");
 
 // Fast feed state (about 1 s old) or null when missing/stale.
 function fastFeed() {
@@ -31,6 +32,12 @@ router.get("/activity", async (req, res) => {
       lastVerifiedAt: null,
     });
   }
+});
+
+router.get("/heat", requireAuth, (req, res) => {
+  res.set("Cache-Control", "private, max-age=60");
+  try { return res.json(heatMap.view(String(req.query.window || ""))); }
+  catch { return res.status(503).json({ error: "The heat map is unavailable.", enabled: false, cells: [] }); }
 });
 
 router.get("/positions", requireAuth, (req, res) => {

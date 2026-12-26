@@ -8,7 +8,9 @@
 #cfg	start_X	0
 #cfg	start_Y	0
 #cfg	scale	2.5
-#cfg	mapname	Gateway_v0.21.7
+#cfg	mapname	Gateway_v0.21
+#---
+layer	land	land_image
 #---
 layer	water	water_image
 #---
@@ -18,73 +20,67 @@ text	area	Delta	large
 33,177,Delta,
 #---
 text	area	Delta Bay	ocean
-175,298,Delta Bay,
+211,338,Delta Bay,
 #---
 text	area	East Coast
--131,564,East<br>Coast,
+-97,538,East<br>Coast,
 #---
 text	area	Eastern Lake	large
--157,398,Eastern<br>Jungle,
+-136,416,Eastern<br>Jungle,
 #---
 text	area	Forks Plains	small user
 -119,246,Forks<br>Plains,
 #---
 text	area	Highland	large
--127,-80,Highland,
+-61,-71,Highland,
 #---
-text	area	Central Jungle	large
--49,71,Central<br>Jungle,
+text	area	Jungle I sec.	large
+-96,125,Centeral<br>Jungle,
 #---
-text	area	Lagoon	user
-334,-87,Lagoon,
-#---
-text	area	Mudflats	ocean user small
-101,-394,West Bay<br>(Mudflats),
+text	area	Mudflats	user
+109,-322,Mudflats,
 #---
 text	area	NE Cape	user
 -460,433,NE. Cape,
 #---
-text	area	Northern Beach	user small
--379,114,Northern Beach,
+text	area	North Bay	ocean
+-410,14,North Bay,
 #---
 text	area	North Plains	large
 -345,353,North Plains,
 #---
 text	area	Northern Jungle	large
--321,166,Northern<bR>Jungle,
+-336,148,Northern<bR>Jungle,
 #---
 text	area	NW. Ridge
--248,-153,Ridges,
+-257,-156,Ridges,
 #---
-text	area	Port	large
--308,548,Port<s>(East port)</s>,
-#---
-text	area	Rail Beach	user small
-6,-388,Rail Beach,
+text	area	Port	user large
+-300,545,Port<s>(Oceanport)</s>,
 #---
 text	area	Sandbank Bay	ocean small user
 74,399,Sandbank Bay,
 #---
-text	area	Shallows	user small
-270,225,Shallows,
-#---
 text	area	South Plains	large
-250,-302,South Plains,
+185,-182,South Plains,
 #---
-text	area	Southern Beach	small user
-397,130,Southern Beach,
+text	area	Southern Beach - east	small user
+409,112,Southern Beach<br>(East side),
 #---
-text	area	Southern Strait	user small
-238,-211,Southern Strait,
-#---
-text	area	Spiky Isle	user small
--379,-295,Spiky Isle,
+text	area	Southern Beach - west	small user
+406,-53,Southern Beach<br>(West side),
 #---
 text	area	Swamps	large
-273,74,Swamps,
+302,51,Swamps,
 #---
 text	area	The Pit	large
-329,-394,The Pit,
+311,-355,The Pit,
+#---
+text	area	Tide Pool	user small
+-36,455,Tide Pool,
+#---
+text	area	West Coast	ocean user
+-21,-393,<s>West Coast</s>,
 #---
 text	area	West Rail	large
 -4,-238,West Rail,
@@ -97,7 +93,7 @@ dirEnd	Area
 dir	Water
 #---
 text	water	Cascades
--171,175,Cascades,
+-175,152,Cascades,
 #---
 text	water	Coastal Pond	small
 50,330,Coastal<Br>Pond,
@@ -109,13 +105,13 @@ text	water	Delta
 43,189,Delta,
 #---
 text	water	Delta River
--88,237,Delta River,
+-84,254,Delta River,
 #---
 text	water	East Lake	large
 -137,460,East<br>Lake,
 #---
 text	water	Forks Pond	small
--171,246,Forks<br>Pond,
+-179,238,Forks<br>Pond,
 #---
 text	water	Gorge River
 135,-198,Gorge<br>River,
@@ -153,6 +149,9 @@ text	water	Rock Pond
 text	water	Endorheic	small
 199,179,Endorheic,
 #---
+text	water	South Pond
+309,-149,South Pond,
+#---
 text	water	South Puddle	small
 200,-352,South Puddle,
 #---
@@ -163,7 +162,7 @@ text	water	Swamp West
 276,-30,Swamp<br>West,
 #---
 text	water	Verdant Pond
--276,156,Verdant<br>Pond,
+-255,167,Verdant Pond,
 #---
 text	water	Volcano Cave	small
 -258,285,Volcano Cave,
@@ -186,32 +185,44 @@ dir	Landmarks
 text	land	Central Dome (Hexagon)	large
 104,-43,Central Dome<s>(Hexagon)</s>,
 #---
-text	land	:Central Dome:comment	cR small dev
+text	land	:Central Dome:comment	cR small
 120,-41,[Now can't enter here],
 #---
 text	land	Dam
--286,72,Dam,
+-293,66,Dam,
 #---
 text	land	Estuary Weir
 141,240,Estuary<br>Weir,
 #---
 text	land	Highland Bridge	small
--211,9,Highland<br>Bridge,
+-199,10,Highland<br>Bridge,
+#---
+text	land	Lagoon
+237,-204,Lagoon<s>(Saltwater Lake)</s>,
 #---
 text	land	Log Bridge	small
 -221,360,Log Bridge,-222,358
 #---
 text	land	Mad Grotto
--45,213,Mad<br>Grotto,
+-53,236,Mad Grotto,
 #---
 text	land	Pipes
 191,47,Pipes,
 #---
 text	land	Pit's Antenna	small
-313,-431,Pit's Antenna,
+310,-431,Pit's Antenna,
 #---
-text	land	Radio Tower	small
--221,543,Radio Tower,
+text	land	Port Tunnel	small
+-240,533,Port<br>Tunnel,
+#---
+text	land	Radio Tower
+-224,545,Radio<br>Tower,
+#---
+text	land	Shallows
+270,215,Shallows<br>Beach,
+#---
+text	land	Swamp Tunnel
+138,118,Swamp<br>Tunnel,
 #---
 text	land	Volcano (Extinct)	mt
 -268,250,<s>Extinct</s>Volcano,
@@ -221,288 +232,119 @@ dirEnd	Landmarks
 dir	Site (Human Base)
 #---
 text	land	Site C14 - Derelict Base
--429,201,<l>Site C14</l>(Derelict Base),
-#---
-text	land	Site E12 - Dam lab
--309,92,<l>Site E12</l>(Dam Lab),
+-425,197,Site C14<s>(Derelict Base)</s>,
 #---
 text	land	Site E15 - Volcano Notrh
--333,246,<l>Site E15</l>(Volc.Notrh),
+-326,237,Site E15<s>(Volc.Notrh)</s>,
 #---
 text	land	Site F11 - Lakeport
--239,37,<l>Site F11</l>(Lake-port),
+-242,46,Site F11<s>(Lakeport)</s>,
 #---
 text	land	Site F16 - Volcano East
--255,329,<l>Site F16</l>(Volc.East),
-#---
-text	land	Site F19 - Port
--263,501,<l>Site F19</l>(Port),
+-242,337,Site F16<s>(Volc.East)</s>,
 #---
 text	land	Site G15 - Volcano South
--222,269,<l>Site G15</l>(Volc.South),
+-228,282,Site G15<s>(Volc.South)</s>,
 #---
-text	land	Site G20 - Radio Base
--204,538,<l>Site G20</l>(Radio Base),
+text	land	Site G20 - Radio Base	small
+-218,529,Site G20<br>(Radio Base),
 #---
-text	land	Storage G19	small
--200,483,Storage<br>G19,
+text	land	Storage H19	small
+-200,483,Storage<br>H19,
 #---
 text	land	Site I12 - RS
--109,81,<l>Site I12</l>(RS),
-#---
-text	land	Site I19 - Water Treatment
--83,488,<l>Site I19</l>(Water Treatment),
-#---
-text	land	Site J17
--26,362,Site J17,
+-109,81,Site I12<s>(RS)</s>,
 #---
 text	land	Site K15 - Delta side
-26,245,<l>Site K15</l>(Delta side),
+18,253,Site K15<s>(Delta side)</s>,
 #---
-text	land	Site L11 - Hex's Entrance
-87,30,<l>Site L11</l>(Entrance),
-#---
-text	land	Site P04 - ThePit
-293,-374,<l>Site P04</l>(the Pit),
+text	land	Site L11 - Hex's Entrance	small
+112,45,Site L11<br>(Entrance),
 #---
 dirEnd	Site (Human Base)
-#---
-dir	Tunnel
-#---
-path	cave	TN.E15 - Volc N	B1 bold
--325.9,242.1,M,exit
--323.9,246,
--324.6,241.5,M,exit
--322.8,245.5,
--325,248.2,M,
--327,249.1,
--326.5,250.3,M
--324.5,249.4,
-#---
-path	cave	:TN.E15	B1 fill
--322.1,245.2,M,
--324.6,246.3,
--324.4,247,
--325.1,247.6,
--324,249.9,
--322,249.3,
--322.3,249.6,
--322.1,250.2,
--321.6,250,
--321.2,250.1,
--320.3,252,
--319.9,251.8,
--320.1,251.2,
--319.8,251,
--320,250.2,
--320.4,250.3,
--320.6,250,
--320.9,249,
--321.4,249.1,
--320.4,248.7,
--321.6,245.7,
--322.1,245.2,
-#---
-path	cave	TN.F14 - Volc W	B1 bold
--245,196.5,M,exit
--247,198.7,
-#---
-path	cave	TN.F16 - Volc E	B1 bold
--253,339.7,M,exit
--256.9,337.8,
--252.7,338.4,M,exit
--256.4,336.6,
-#---
-path	cave	:Site F16:in	B1 fill
--259.9,335,M
--260.5,334.7,
--260.7,335.1,
--261,335.2,
--261.3,335.8,
--260.5,336.2,
--260.3,335.8,
--260.7,337,
--257.6,338.3,
--257,338,
--256.4,336.5,
--256.8,335.8,
--256.4,334.9,
--259.2,333.7,
--259.9,335,
-#---
-path	cave	TN.F19 - Port SE	B1 bold
--250.3,516.6,M,exit
--246.6,515.8,
--250.6,514.3,M,exit
--247,513.5,
--246.8,512.8,M,fill
--244.4,512.4,
--242.8,520.5,
--245.3,520.9,
--246.8,512.8,
-#---
-path	cave	TN.G15 - Volc S	B1 bold
--224.3,285.5,M,exit
--227.5,285.4,
-#---
-path	cave	TN.F19 - Port SW	B1 bold
--252.8,489,M,exit
--246,491.6,
--252,487,M,exit
--245.6,489.4,
-#---
-path	cave	TN.G18 - Port hill	B1 bold
--218.6,458,M,exit
--219.5,463,
--217,458.4,M,exit
--218,462,
--219,459.5,M
--217.5,460,
-#---
-text	land	TN.F20 - Port Tunnel	small
--233,535,Port<br>Tunnel,
-#---
-path	cave	:TN.F20	B1 bold
--211,533,M,exit
--214,535,Q
--221,533,
--234,528,
--240,537,
--244,541,
--248,542,,exit
--233,532,M,fill
--233.3,530,
--229.3,529.5,
--229,531.5,
--233,532,
-#---
-path	cave	TN.H19 - East Lake	B1 bold
--147,471,M,exit
--141,471,
-#---
-path	cave	TN.I06 - Lansllake	B1 bold
--68,-253,M,exit
--66.9,-250,
-#---
-path	cave	TN.K07 - West Rail 1	B1 bold
-8.7,-214.5,M,exit
-7.2,-213.1,
-#---
-path	cave	TN.K08 - West Rail 2	B1 bold
-10,-165.9,M,exit
-12,-164.2,
-#---
-path	cave	TN.K08.g1 - Gorge hill	B1 bold
-54.2,-164,M,exit
-52.2,-162.6,
-#---
-path	cave	TN.K08.g2 - Gorge Riv	B1 bold
-45.2,-117.8,M,exit
-43,-116.4,
-#---
-path	cave	TN.K16 - Delta Jungle	B1 bold
-9,335,M,exit
-10,332,
-#---
-path	cave	TN.M09 - Swamp NW	B1 bold
-213,-66,M,exit
-207,-70,
-#---
-text	land	TN.M13 - Swamp Tunnel
-136,123,Swamp<br>Tunnel,
-#---
-path	cave	:TN.M13	B1 bold
-121,120,M,exit
-136,115,Q
-155,121,,exit
-121,119,M
-136,114,Q
-155,120,
-#---
-dirEnd	Tunnel
 #---
 dir	Fence
 #---
 dir	Delta East
 #---
 text	land	Gate J16	small
--37,297,<s>gate<br>J16</s>,
+-40,293,gate<br>J16,
 #---
 text	land	Gate K15	small
-4,275,<s>gate<br>K15</s>,
+5,272,gate<br>K15,
 #---
 text	land	Gate L15	small
-63,270,<s>gate<br>L15</s>,
+63,272,gate<br>L15,
 #---
 dirEnd	Delta East
 #---
 dir	Delta West
 #---
 text	land	Gate L12	small
-69,65,<s>gate<br>L12</s>,
+67,70,gate<br>L12,
 #---
 text	land	Gate K12	small
-24,80,<s>gate<br>K12</s>,
+24,77,gate<br>K12,
 #---
 dirEnd	Delta West Jungle
 #---
 dir	East Plains
 #---
 text	land	Collapsed point F17	small
--246,386,<s>broken<br>F17</s>,
+-242,388,broken<br>F17,
 #---
 text	land	Gate G17	small
--210,402,<s>gate<br>G17</s>,
+-207,405,gate<br>G17,
 #---
 text	land	Collapsed point G18	small
--195,450,<s>broken<br>G18</s>,
+-192,454,broken<br>G18,
 #---
 text	land	Collapsed point G19	small
--199,508,<s>broken<br>G19</s>,
+-197,505,broken<br>G19,
 #---
 text	land	Gate H19	small
--160,505,<s>gate<br>H19</s>,
+-161,504,gate<br>H19,
 #---
-text	land	Gate I18	small
--82,439,<s>gate<br>I18</s>,
+text	land	Gate G20	small
+-85,439,gate<br>G20,
 #---
 dirEnd	East Plains
 #---
 dir	Hallow Falls
 #---
 text	land	Gate H16	small
--164,305,<s>gate<br>H16</s>,
+-164,305,gate<br>H16,
 #---
 dirEnd	Hallow Falls
 #---
 dir	North Plains
 #---
 text	land	Gate D14	small
--381,216,<s>gate<br>D14</s>,
+-377,216,gate<br>D14,
 #---
 text	land	Gate C14	small
--426,230,<s>gate<br>C14</s>,
+-428,233,gate<br>C14,
 #---
 text	land	Gate C15	small
--451,263,<s>gate<br>C15</s>,
+-448,260,gate<br>C15,
 #---
 text	land	Collapsed point C16	small
--419,320,<s>broken<br>C16</s>,
+-423,320,broken<br>C16,
 #---
 text	land	Gate C17	small
--412,355,<s>gate<br>C17</s>,
+-414,357,gate<br>C17,
 #---
 text	land	Collapsed point D17	small
--399,399,<s>broken<br>D17</s>,
+-404,405,broken<br>D17,
 #---
 text	land	Gate D18	small
--373,412,<s>gate<br>D18</s>,
+-370,410,gate<br>D18,
 #---
 text	land	Collapsed point E17	small
--316,395,<s>broken<br>E17</s>,
+-316,395,broken<br>E17,
 #---
 text	land	Gate F17	small
--262,397,<s>gate<br>F17</s>,
+-258,405,gate<br>F17,
 #---
 dirEnd	North Plains
 #---
@@ -612,9 +454,41 @@ path	cave	:Port Swere:2	B1
 -281.1,488.4,M
 -279,491,,exit
 #---
-path	cave	Verdant Pool	bold B1
--258,163,M,exit
--249,168,,exit
+path	cave	Port Underpass (SE)	B1 bold
+-250.3,516.6,M,exit
+-246.6,515.8,
+-250.6,514.3,M,exit
+-247,513.5,
+-246.8,512.8,M,fill
+-244.4,512.4,
+-242.8,520.5,
+-245.3,520.9,
+-246.8,512.8,
+#---
+path	cave	Port Underpass (SW)	B1 bold
+-252.8,489,M,exit
+-246,491.6,
+-252,487,M,exit
+-245.6,489.4,
+#---
+path	cave	Port South Hill	B1 bold
+-211,533,M,exit
+-214,535,Q
+-221,533,
+-234,528,
+-240,537,
+-244,541,
+-248,542,,exit
+-231,532,M,fill
+-231.5,529.6,
+-230.7,529.5,
+-230.2,531.9,
+-231,532,
+#---
+path	cave	Swamp Tunnel	B1 bold
+122.7,118.9,M,exit
+136,115,Q
+150.7,120.4,,exit
 #---
 path	cave	Volcano	B1 bold
 -279.8,283,M,exit
@@ -664,79 +538,6 @@ path	cave	:Volcano cave:water	B1 uw
 #---
 dirEnd	Cave
 #---
-dir	Mud
-#---
-circle	extra	Central Jungle:mud	mud
-56,104,1.5,1,0,
-#---
-circle	extra	Dam Lake:mud	mud
--248,81,1,1,0,
-#---
-circle	extra	East Lake:mud	mud
--142,434,3,2,45,
-#---
-circle	extra	Gorge Riv (N):mud	mud
-56,-144,1,1,0,
-#---
-circle	extra	Gorge Riv (S):mud	mud
-193,-173,2,2,45,
-#---
-line	extra	Highland:mud	mud
--170,-95,
--169,-93,
--172,-93,
--170,-90,
--167,-93,
--166,-93,
--165,-94,
--165,-99,
--166,-101,
--167,-96,
--168,-98,
--170,-95,
-#---
-circle	extra	Mud Grotto:mud	mud
--50.5,219.5,2,2,0,
-#---
-circle	extra	North Jungle:mud	mud
--389,207,1,1,0,
-#---
-circle	extra	North Plains:mud	mud
--369,367,1,1,0,
-#---
-circle	extra	Pipes:mud	mud
-180,38,1,1,0,
-#---
-circle	extra	Pipes west	mud
-187,23,2,1,-35,
-#---
-path	extra	Port:mud	mud
--276,503,R=1
--271.5,504,R=2.5/1.5/10
-#---
-path	extra	Site I21 - WaterTreat:mud	mud
--97.5,484.5,M,
--97,486,
--98,488.5,
--95,489.5,
--93.5,486,
--95,483.5,
--97.5,484.5,
--98.5,490,M
--102,499,
--99,500,
--95.5,491,
--98.5,490,
-#---
-path	extra	Swamp NE:mud	mud
-165,176,R=2.5/2/10
-165,164,R=1
-#---
-circle	extra	West Pond:mud	mud
-9,-294.5,1.5,1,0,
-#---
-dirEnd	Mud
-#---
 dir	Migration
 #---
 path	extra	Delta (MMZ):mz	mz mmz
@@ -773,26 +574,12 @@ line	extra	East Jungle:mz	mz
 69,252,
 -97,252,
 #---
-line	extra	Highland (MMZ):mz	mz mmz
--233,0,M
--230,25,
--125,50,
--69,25,
--100,-19,
--51,-103,
-14,-60,
--11,-147,
--89,-130,
--124,-142,
--172,-140,
--225,-91,
--236,-58,
--182,-49,
--165,-35,
--181,13,
--191,14,
--214,1,
--233,0,
+line	extra	Highlan:mz	mz
+-162,-19,M
+-107,27,
+-7,-120,
+-61,-162,
+-162,-19,
 #---
 circle	extra	Mudflats:mz	mz
 154,-290,65,70,5,
@@ -807,12 +594,8 @@ line	extra	NE Cape:mz	mz
 circle	extra	North Lake (MMZ):mz	mz mmz
 -358,354,89,85,-35,
 #---
-line	extra	Northern Jungle:mz	mz
--393,175,,65,13,
--336,297,
--182,226,
--240,102,
--393,175,
+circle	extra	Northern Jungle:mz	mz
+-336,180,50,65,13,
 #---
 line	extra	South Plains (MMZ):mz	mz mmz
 200,-370,
@@ -830,29 +613,6 @@ line	extra	South Plains (MMZ):mz	mz mmz
 270,-344,
 226,-370,
 200,-370,
-#---
-line	extra	Lagoon	mz mmz
-395,-181,
-391,-200,
-381,-211,
-338,-185,
-332,-177,
-307,-177,
-301,-171,
-301,-156,
-296,-150,
-296,-128,
-291,-101,,N
-326,-26,
-348,-4,
-400,11,
-420,9,
-405,-10,
-385,-22,
-381,-38,
-360,-111,
-380,-149,
-395,-181,
 #---
 line	extra	Swamp:mz	mz
 227,-30,
@@ -928,7 +688,6 @@ path	extra	Highlands:pz	pz
 -149,-51,
 -170,-69,
 -182,-53,
--143,-112,R=13
 -52,-132,R=13
 #---
 circle	extra	Mudflats:pz	pz
@@ -1032,19 +791,16 @@ path	extra	Swamps:pz	pz
 261,74,
 261,40,
 208,40,
-211,-46,M
-240,-1,
-270,-20,
-241,-66,
-211,-46,
+291,-41,M
+291,11,
+326,11,
+326,-41,
+291,-41,
 #---
-path	extra	Swamps-q:pz	pz
-304,10,R=21
+path	extra	Swamps-q:pz	question
+247,6,R=25
 322,54,R=16
 293,114,R=29
-247,6,R=25
-234,31,R=16
-234,143,R=16
 #---
 path	extra	West Rail:pz	pz
 25,-323,R=20
