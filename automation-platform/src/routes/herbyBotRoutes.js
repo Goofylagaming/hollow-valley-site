@@ -13,7 +13,6 @@ const progression = require('../services/progressionService');
 const router = express.Router();
 router.use(requireHerbyBotToken);
 router.use(require('../services/discordBridgeHealthService').createRequestObserver());
-router.use(require('./herbyBotDinoRoutes'));
 
 router.get('/territory-wars/state', async (_req, res) => {
   const base = String(process.env.HOLLOW_VALLEY_SITE_URL || process.env.HOLLOW_VALLEY_API_BASE_URL || process.env.PUBLIC_SITE_URL || '').trim().replace(/\/$/, '');
