@@ -674,6 +674,12 @@ function startServer() {
       getStatus: () => serverStatusService.getState(),
     });
     server.once("close", () => { if (alertTimer) clearInterval(alertTimer); });
+    const careTimer = require("./services/serverCare").start({
+      getHealth: () => require("./services/serverManagement").heartbeat(),
+      getStatus: () => serverStatusService.getState(),
+      queue: (job) => require("./services/serverManagement").queueConsoleAction(job),
+    });
+    server.once("close", () => { if (careTimer) clearInterval(careTimer); });
     const bountyGroupTimer = require("./services/bountyGroupSync").start();
     server.once("close", () => { if (bountyGroupTimer) clearInterval(bountyGroupTimer); });
     server.once("close", () => { if (subscriberFundingTimer) clearInterval(subscriberFundingTimer); });

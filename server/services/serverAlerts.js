@@ -9,6 +9,11 @@
 // checks in a row before it is reported, and game-down alerts are held back
 // while a restart is in progress, so normal restarts don't page anyone.
 //
+// With agent v0.9.5 it also reports low PC memory (less than
+// SERVER_ALERTS_FREE_MEMORY_PERCENT free, default 10), low server frame rate
+// (average under SERVER_ALERTS_MIN_FPS, default 15, needs the ServerFps mod)
+// and save files that look damaged in the latest backup.
+//
 // The status card is one webhook message that is edited every 5 minutes with
 // players online, server state and the last backup.
 //
@@ -18,6 +23,7 @@ const { db } = require("../db");
 
 const WEBHOOK = /^https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\/\d{15,22}\/[\w-]{20,100}$/;
 const BACKUP_MAX_AGE_MS = 6 * 3600_000;
+const FPS_MAX_AGE_MS = 2 * 60_000;
 const RESTART_GRACE_MS = 15 * 60_000;
 const CARD_EVERY_MS = 5 * 60_000;
 
@@ -37,10 +43,14 @@ function config(env = process.env) {
 }
 
 // What each check says right now: "ok", "bad", or null when it can't be known.
-function readings(health, { now = Date.now() } = {}) {
+function limit(value, fallback, lo, hi) {
+  const n = Number(value);
+  return value !== undefined && value !== "" && Number.isFinite(n) && n >= lo && n <= hi ? n : fallback;
+}
+function readings(health, { now = Date.now(), env = process.env } = {}) {
   const snap = health?.snapshot || null;
   const agentOk = Boolean(health?.connected);
-  const out = { agent: agentOk ? "ok" : "bad", game: null, rcon: null, restart: null, backup: null };
+  const out = { agent: agentOk ? "ok" : "bad", game: null, rcon: null, restart: null, backup: null, memory: null, fps: null, saves: null };
   if (!agentOk || !snap) return out;
   const count = snap.server?.processCount;
   out.game = count === 1 ? "ok" : (Number.isInteger(count) ? "bad" : null);
@@ -49,7 +59,16 @@ function readings(health, { now = Date.now() } = {}) {
   const b = snap.backups;
   if (b && b.task !== "Missing") {
     const at = Date.parse(b.at || "");
+    if (b.ok === true && Number.isInteger(b.damaged)) out.saves = b.damaged > 0 ? "bad" : "ok";
     out.backup = b.ok === false ? "bad" : (Number.isFinite(at) && now - at <= BACKUP_MAX_AGE_MS ? "ok" : "bad");
+  }
+  const p = snap.performance;
+  if (p && p.totalMemoryMb && p.freeMemoryMb !== null) {
+    out.memory = p.freeMemoryMb / p.totalMemoryMb * 100 < limit(env.SERVER_ALERTS_FREE_MEMORY_PERCENT, 10, 1, 90) ? "bad" : "ok";
+  }
+  const fpsAge = now - Date.parse(p?.fpsAt || "");
+  if (out.game === "ok" && p && p.avgFps !== null && fpsAge <= FPS_MAX_AGE_MS) {
+    out.fps = p.avgFps < limit(env.SERVER_ALERTS_MIN_FPS, 15, 1, 120) ? "bad" : "ok";
   }
   return out;
 }
@@ -60,9 +79,13 @@ const MESSAGES = {
   rcon: { bad: "RCON is not answering, so kicks, messages and saves will fail.", ok: "RCON is answering again." },
   restart: { running: "A server restart countdown has started.", idle: null },
   backup: { bad: "Game save backups are failing or more than 6 hours old.", ok: "Game save backups are working again." },
+  memory: { bad: "The server PC is running low on memory. A restart may be needed soon.", ok: "Memory on the server PC is back to normal." },
+  fps: { bad: "The game server is lagging: its frame rate is low.", ok: "The game server's frame rate is back to normal." },
+  // No recovery line: a later backup is only compared with the damaged one, so it proves nothing.
+  saves: { bad: "The latest save backup has player or world files that are now blank. Check them before the older backups are cleaned up.", ok: null },
 };
 // Checks that need two readings in a row before they count.
-const CONFIRM = new Set(["agent", "game", "rcon", "backup"]);
+const CONFIRM = new Set(["agent", "game", "rcon", "backup", "memory", "fps"]);
 
 function loadState() {
   const map = new Map();
@@ -71,8 +94,8 @@ function loadState() {
 }
 
 // Compares readings with what was last reported and returns the lines to post.
-function evaluate(health, { now = Date.now() } = {}) {
-  const current = readings(health, { now });
+function evaluate(health, { now = Date.now(), env = process.env } = {}) {
+  const current = readings(health, { now, env });
   const saved = loadState();
   const lines = [];
   const restartStarted = saved.get("restart")?.value === "running" ? saved.get("restart").changed_at_ms : null;
@@ -94,8 +117,10 @@ function evaluate(health, { now = Date.now() } = {}) {
       continue;
     }
     db.prepare("UPDATE server_alert_state SET value=?, pending=NULL, changed_at_ms=? WHERE key=?").run(value, now, key);
-    const quiet = restarting && (key === "game" || key === "rcon") && value === "bad";
-    const text = MESSAGES[key]?.[value];
+    const quiet = restarting && (key === "game" || key === "rcon" || key === "fps") && value === "bad";
+    let text = MESSAGES[key]?.[value];
+    const lastGood = health?.snapshot?.backups?.lastGood;
+    if (key === "saves" && value === "bad" && lastGood) text += ` Last good backup: ${lastGood}.`;
     if (text && !quiet) lines.push(text);
   }
   return lines;
@@ -136,7 +161,7 @@ async function post(url, body, fetchImpl) {
 async function tick({ health, status, now = Date.now(), env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const cfg = config(env);
   if (!cfg.enabled) return { posted: 0, card: false };
-  const lines = evaluate(health, { now });
+  const lines = evaluate(health, { now, env });
   if (lines.length) {
     await post(cfg.url, { content: lines.map((l) => "• " + l).join("\n"), allowed_mentions: { parse: [] } }, fetchImpl);
   }

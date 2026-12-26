@@ -317,7 +317,7 @@ test("settings editor: secrets are hidden and refused, changes are ordered safel
 test("agent v0.9 and AdminActions v010 keep fixed, validated verbs", () => {
   const fs = require("node:fs");
   const agent = fs.readFileSync(require.resolve("../scripts/windows/HollowValley-ServerManagementAgent.ps1"), "utf8");
-  assert.match(agent, /agentVersion = 'v0\.9-world'/);
+  assert.match(agent, /agentVersion = 'v0\.9\.5-care'/);
   assert.match(agent, /worldActions = \$true/);
   assert.match(agent, /'teleport_point' \{/);
   assert.match(agent, /\$IniSecretKey = '\(\?i\)password\|secret\|token\|webhook\|apikey'/);
