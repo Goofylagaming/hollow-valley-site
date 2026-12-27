@@ -3,43 +3,52 @@
 // when the plan changes; the feature count and numbering update themselves.
 // status: 'planned' | 'working' | 'complete'
 // Each item is [version, name, description, state]. state: 'live' = testers have it,
-// 'built' = finished and coming in the next big update, 'building' = being made now,
+// 'built' = finished and coming in the next update, 'building' = being made now,
 // left out = planned.
 export const roadmapStages = [
-  { title: 'Dinosaur models', tagline: 'Every animal rebuilt', status: 'working', items: [
+  { title: 'Dinosaur models', tagline: 'Every animal rebuilt', items: [
     ['', 'Horned, armoured and long-necked', 'Plant eaters on the Triceratops, Stegosaurus and Parasaurolophus bodies, and the first long-necked giants.', 'live'],
     ['', 'Fliers and odd reptiles', 'A new Pteranodon body with flying moves, more pterosaurs, Lystrosaurus, Moschops, Carbonemys and Titanoboa.', 'live'],
-    ['', 'Hybrids, mutants and bosses', 'New bodies for mutants, hybrids and boss dinosaurs, and colour varieties for each land.', 'built'],
-    ['', 'Dinosaurs that move well', 'Walks and runs with weight, tails and necks that follow through, calls, resting, eating and drinking.', 'building']
+    ['', 'Hybrids, mutants and bosses', 'New bodies for mutants, hybrids and boss dinosaurs, and colour varieties for each land.', 'live'],
+    ['', 'Dinosaurs that move well', 'Walks and runs with weight, tails and necks that follow through, resting, eating and drinking.', 'live']
   ]},
-  { title: 'Hunter, weapons and fights', tagline: 'A hunter worth playing', status: 'working', items: [
-    ['', 'Townspeople who give you work', 'A named person in every land with small jobs that suit the place, short talks and rewards.', 'built'],
+  { title: 'Hunter, weapons and fights', tagline: 'A hunter worth playing', items: [
+    ['', 'Townspeople who give you work', 'A named person in every land with small jobs that suit the place, short talks and rewards.', 'live'],
     ['', 'New hunter', 'A new face, hair and body, and armour that changes clearly with each tier.', 'live'],
-    ['', 'Champions at full quality', 'Emberjaw, Razorcrest, Nightquill and Sunleaf rebuilt at the hunter’s quality.'],
-    ['', 'Weapon moves', 'Light, heavy, block, hit and death motions for every weapon.', 'building'],
+    ['', 'Champions at full quality', 'Emberjaw, Razorcrest, Nightquill and Sunleaf rebuilt at the hunter’s quality.', 'live'],
+    ['', 'Weapon moves', 'Light, heavy, block, hit and death motions for every weapon.', 'live'],
     ['', 'Clearer bows and magic', 'Clearer spells, better arrows and impacts.', 'building'],
-    ['', 'Better bosses', 'More moves per boss and a camera that pillars no longer block.', 'building']
+    ['', 'Better bosses', 'More moves per boss and a camera that pillars no longer block.', 'live']
   ]},
   { title: 'Skilling and homestead', tagline: 'Work that pays off', items: [
-    ['', 'Every land looks like its work', 'Different plants and fish to see in each land.'],
-    ['', 'Reasons to level up', 'New tools, recipes and places at set levels, and better rare finds.'],
-    ['', 'Auto-quest', 'Pick a quest and your hunter does the legwork: walking, gathering, crafting and hunting. The story and the big fights stay in your hands.'],
-    ['', 'Big town orders', 'Large shared orders that use up full stockpiles, with new homestead buildings as rewards.']
+    ['', 'Every land looks like its work', 'Different plants and fish to see in each land.', 'live'],
+    ['', 'Reasons to level up', 'New tools, recipes and places at set levels, and better rare finds.', 'live'],
+    ['', 'Auto-quest', 'Pick a quest and your hunter does the legwork: walking, gathering, crafting and hunting. The story and the big fights stay in your hands.', 'live'],
+    ['', 'Big town orders', 'Large shared orders that use up full stockpiles, with new homestead buildings as rewards.', 'live']
   ]},
   { title: 'Story and world', tagline: 'More to discover', items: [
     ['', 'Chapter Four', 'The next part of the story, with quests that use your pack and homestead.'],
-    ['', 'A fuller world', 'Field events, hidden places, weather that matters and more sounds in every land.'],
-    ['', '10 to 15 hours of goals', 'Chapters, quests and unlocks tuned into one clear path for new players.']
+    ['', 'A fuller world', 'Field events, hidden places, weather that matters and more sounds in every land.', 'live'],
+    ['', '10 to 15 hours of goals', 'Chapters, quests and unlocks tuned into one clear path for new players.', 'live'],
+    ['', 'Auto-dungeon and dungeon quests', 'Beat a dungeon’s guardian once yourself, then let your hunter clear it again. Nine new quests take you into the dungeons.', 'building']
+  ]},
+  { title: 'Islands and major bosses', tagline: 'Build a boat and sail on', status: 'working', items: [
+    ['', 'Build your own boat', 'Gather for it, hammer it together part by part, name it and launch it.', 'building'],
+    ['', 'Sail to new islands', 'One island for each world tier, from The First Shore on, reached by boat instead of through a gate.', 'building'],
+    ['', 'The first major boss', 'A big fight at stage 1,000, with a quest that prepares you for it.', 'building'],
+    ['', 'A major boss on every island', 'Each with an idea of its own to work out.'],
+    ['', 'The end-game boss', 'The hardest fight in the game, for hunters who have beaten all the others.']
   ]},
   { title: 'Ready for Steam', tagline: 'The road to early access', items: [
     ['', 'Steam playtest', 'Steam achievements, cloud saves, the Steam overlay and crash reports, ready for a closed playtest.'],
-    ['', 'Runs on weaker PCs', 'Tested on weaker PCs and laptops, with faster loading and a smaller download.'],
-    ['', 'Controller and Steam Deck', 'Full controller play and text sized for small screens.'],
+    ['', 'Runs on weaker PCs', 'Tested on weaker PCs and laptops, with faster loading and a smaller download.', 'built'],
+    ['', 'Controller and Steam Deck', 'Full controller play and text sized for small screens.', 'building'],
     ['', 'What players found', 'Fixes and balance from the playtest.'],
     ['', 'Demo', 'A free demo for Steam Next Fest.'],
     ['', 'Early access', 'The launch version, with a new trailer, wiki and player guide.']
   ]},
   { title: 'Already in the game', tagline: 'Finished since the move to Unreal Engine 5', status: 'complete', items: [
+    ['0.11.17', 'The biggest update so far', 'Mutants, hybrids and rebuilt champions, new combat moves, auto-quest, townspeople with jobs, 31 side quests, big town orders, weather and hidden places.'],
     ['0.11.16', 'The guardians rebuilt', 'Ten of the big dinosaurs have new, detailed bodies, and Skarn and Cindra have crowns of their own.'],
     ['0.11.15', 'Block, bow and staff', 'Your hunter turns to face attackers while blocking, and draws bows and casts from a proper stance.'],
     ['0.11.13', 'The Trail Warden', 'A new face, hair and body for your hunter, with new leather armour.'],
@@ -71,7 +80,9 @@ export const roadmapStages = [
 
 const pad = n => String(n).padStart(2, '0');
 const ahead = roadmapStages.filter(s => s.status !== 'complete');
-const stateText = { live: 'in the game', built: 'built, coming in the next big update', building: 'being built now' };
+export const isFinished = s => s.items.every(i => i[3] === 'live');
+const finished = ahead.filter(isFinished).length;
+const stateText = { live: 'in the game', built: 'built, coming in the next update', building: 'being built now' };
 const countState = test => ahead.reduce((n, s) => n + s.items.filter(i => test(i[3])).length, 0);
 export const roadmapCounts = { live: countState(x => x === 'live'), built: countState(x => x === 'built'), toCome: countState(x => !x || x === 'building') };
 
@@ -81,7 +92,7 @@ export const roadmapCounts = { live: countState(x => x === 'live'), built: count
 const textList = ahead.map((s, i) => `<li>${pad(i + 1)} ${s.title}: ${s.items.map(([, n, , state]) => state ? `${n} (${stateText[state]})` : n).join(', ')}.</li>`).join('');
 const done = roadmapStages.find(s => s.status === 'complete');
 
-export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg?v=20261225"><img src="/media/roadmap/primalbound-world-roadmap.jpg?v=20261225" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: dinosaur models and the hunter, weapons and fights are being worked on now, then three more stages on the road to early access. ${done.items.length} updates are already in the game, ${roadmapCounts.built} features are built for the next big update and ${roadmapCounts.toCome} are still to come."></a><ol class="rm-sr">${textList}</ol></section>`;
+export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg?v=20261227"><img src="/media/roadmap/primalbound-world-roadmap.jpg?v=20261227" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: ${finished} of ${ahead.length} stages are finished, and islands, a boat to build and major bosses are being made now on the road to early access. ${done.items.length} updates are already in the game, ${roadmapCounts.built} ${roadmapCounts.built === 1 ? 'feature is' : 'features are'} built for the next update and ${roadmapCounts.toCome} are still to come."></a><ol class="rm-sr">${textList}</ol></section>`;
 
 export const roadmapStyles = `
 .roadmap{max-width:640px;margin:60px auto;text-align:center}
