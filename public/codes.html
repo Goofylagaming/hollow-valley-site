@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Enter a creator's code to get Valley Coin.">
+  <title>Creator Codes | Hollow Valley</title>
+  <link rel="stylesheet" href="/assets/styles.css?v=46">
+  <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
+  <link rel="stylesheet" href="/assets/snapshot-ui.css?v=8">
+  <link rel="stylesheet" href="/assets/hv-ui.css?v=5">
+  <link rel="stylesheet" href="/assets/codes.css?v=1">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="nav-slot"></div>
+    <main>
+      <section class="page-header">
+        <p class="overline green">COMMUNITY · CREATOR CODES</p>
+        <h1>Creator <span>Codes.</span></h1>
+        <p class="section-intro">Got a code from a creator? Enter it here for Valley Coin. Each code works once per player.</p>
+      </section>
+      <section class="code-box">
+        <p id="code-message" role="status" aria-live="polite">Loading…</p>
+        <a id="code-signin" class="primary-button" href="/auth/steam" hidden>Sign in with Steam</a>
+        <form id="code-form" hidden>
+          <label for="code-input">Creator code</label>
+          <div><input id="code-input" name="code" required minlength="4" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Use code</button></div>
+        </form>
+        <p class="code-small">Looking for a skin code? Use the <a href="/skin-codes">skin codes page</a>.</p>
+      </section>
+    </main>
+    <footer><span>© 2026 Hollow Valley</span><a href="/">Home</a></footer>
+  </div>
+  <script src="/assets/common.js?v=2026122401"></script>
+  <script src="/assets/codes.js?v=1"></script>
+</body>
+</html>

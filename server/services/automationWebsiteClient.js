@@ -540,7 +540,7 @@ function adminCreditWallet({ steamId, amount }) {
 function creditReward({ steamId, amount, rewardKey }) {
   const credit = Number(amount);
   if (!Number.isSafeInteger(credit) || credit <= 0 || credit > 100000) throw new Error('Reward must be 1 to 100,000 coins');
-  if (!/^(streamer|viewer|nesting|loot|arena|invite):[\w:-]{8,100}$/.test(String(rewardKey || ''))) throw new Error('Invalid reward key');
+  if (!/^(streamer|viewer|nesting|loot|arena|invite|skincontest|creatorcode):[\w:-]{8,100}$/.test(String(rewardKey || ''))) throw new Error('Invalid reward key');
   return call('/admin-wallet/credit', {
     method: 'POST',
     body: { steamId: validateSteamId(steamId), amount: credit, rewardKey },

@@ -38,6 +38,18 @@ router.get("/busy-hours",async(_req,res)=>{
     return res.json({available:false});
   }
 });
+// Player counts over time. Counts only, never names.
+router.get("/player-history",(req,res)=>{
+  try{
+    const value=require("../services/playerHistory").view(String(req.query.range||""));
+    res.set("Cache-Control",value.available?"public, max-age=300":"no-store");
+    return res.json(value);
+  }catch(error){
+    console.warn("[player-history]",error.message);
+    res.set("Cache-Control","no-store");
+    return res.json({available:false});
+  }
+});
 router._resetBusyCacheForTest=()=>{busyCache={at:0,value:null};};
 router.use((_req,res,next)=>{res.set("Cache-Control","no-store");next();});
 router.get("/",async(req,res)=>{

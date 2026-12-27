@@ -22,6 +22,58 @@
       el("td", {}, d.status === "active" ? el("button", { onclick: act("loot-msg", () => api(`/api/console/loot/${d.id}/cancel`, { method: "POST", body: {} })) }, "Cancel") : ""))));
   }
 
+  function renderContests(c) {
+    $("contests-panel").classList.remove("hidden");
+    $("contests-note").textContent = c.enabled ? "Players can't see an entry until you approve it. Prizes are paid by themselves when voting ends."
+      : "Skin contests are off. Website setting needed: SKIN_CONTESTS_ENABLED=1.";
+    $("contest-form").querySelector("button").disabled = !c.enabled;
+    const PHASE = { entries: "taking entries", voting: "voting", counting: "counting votes", finished: "finished", cancelled: "cancelled" };
+    $("contests-list").replaceChildren(...c.contests.map((x) => {
+      const open = x.phase === "entries" || x.phase === "voting";
+      const review = (e, decision) => act("contests-msg", () => api(`/api/console/contests/entries/${e.id}/review`, { method: "POST", body: { decision } }));
+      return el("div", { class: "panel" },
+        el("p", {}, el("strong", {}, x.title), ` · ${PHASE[x.phase]} · ${x.species || "any species"} · prizes ${x.prizes.join(", ")} · entries close ${when(x.entriesEndAt)} · voting ends ${when(x.votingEndAt)} `,
+          open ? el("button", { onclick: act("contests-msg", async () => { if (confirm(`Cancel ${x.title}? Nobody will be paid.`)) await api(`/api/console/contests/${x.id}/cancel`, { method: "POST", body: {} }); }) }, "Cancel contest") : ""),
+        el("table", {}, el("tbody", {}, x.entries.map((e) => el("tr", {},
+          el("td", {}, ["body", "flank", "underbelly", "markings", "maleDisplay", "eyes"].map((z) => el("span", { style: `display:inline-block;width:18px;height:18px;background:${e.colours[z]}` }))),
+          el("td", {}, `${e.name} (${e.species})`), el("td", {}, `${e.author} (${e.steamId})`), el("td", {}, e.status),
+          el("td", {}, e.place ? `Place ${e.place}, ${e.votes} votes, ${e.prize} coins ${e.rewardStatus || ""}${e.rewardError ? `: ${e.rewardError}` : ""}` : ""),
+          el("td", {}, open && e.status !== "approved" ? el("button", { onclick: review(e, "approved") }, "Approve") : "", " ",
+            open && e.status !== "rejected" ? el("button", { onclick: review(e, "rejected") }, "Reject") : ""))))));
+    }));
+  }
+  $("contest-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const f = event.target.elements;
+    const body = { title: f.title.value, theme: f.theme.value, species: f.species.value, entryDays: Number(f.entryDays.value), votingDays: Number(f.votingDays.value),
+      prizes: [f.p1, f.p2, f.p3].map((i) => Number(i.value)) };
+    act("contests-msg", async () => { await api("/api/console/contests", { method: "POST", body }); say($("contests-msg"), "Contest started.", true); })();
+  });
+
+  function renderCodes(c) {
+    $("codes-panel").classList.remove("hidden");
+    $("codes-note").textContent = c.enabled ? "Each player can use a code once at hollowvalleyisle.com/codes. Coins are paid by themselves."
+      : "Creator codes are off. Website setting needed: CREATOR_CODES_ENABLED=1.";
+    $("code-form").querySelector("button").disabled = !c.enabled;
+    showCodeCost();
+    $("codes-list").replaceChildren(c.codes.length ? el("table", {}, el("tbody", {}, c.codes.map((x) => el("tr", {},
+      el("td", {}, el("strong", {}, x.code)), el("td", {}, x.creator), el("td", {}, `${x.amount} coins`),
+      el("td", {}, `${x.uses} of ${x.maxUses} used${x.failed ? `, ${x.failed} payments being retried` : ""}`),
+      el("td", {}, `${x.state}, ends ${when(x.endsAt)}`),
+      el("td", {}, x.state === "running" ? el("button", { onclick: act("codes-msg", async () => { if (confirm(`Stop ${x.code}? It can't be started again.`)) await api(`/api/console/codes/${x.id}/stop`, { method: "POST", body: {} }); }) }, "Stop") : ""))))) : el("p", {}, "No codes yet."));
+  }
+  function showCodeCost() {
+    const f = $("code-form").elements;
+    $("codes-cost").textContent = `At most ${(Number(f.amount.value) * Number(f.maxUses.value)).toLocaleString("en-AU")} Valley Coin in total.`;
+  }
+  $("code-form").addEventListener("input", showCodeCost);
+  $("code-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const f = event.target.elements;
+    const body = { code: f.code.value, creator: f.creator.value, amount: Number(f.amount.value), maxUses: Number(f.maxUses.value), days: Number(f.days.value) };
+    act("codes-msg", async () => { await api("/api/console/codes", { method: "POST", body }); say($("codes-msg"), "Code created.", true); })();
+  });
+
   function renderApps(a) {
     $("apps-panel").classList.remove("hidden");
     $("apps-note").textContent = a.enabled ? `${a.list.length} waiting for review. Accepting doesn't give access: add them on the Staff page with the role you choose.`
@@ -93,6 +145,8 @@
   async function load() {
     const d = await api("/api/console/community");
     if (d.loot) renderLoot(d.loot);
+    if (d.contests) renderContests(d.contests);
+    if (d.codes) renderCodes(d.codes);
     if (d.applications) renderApps(d.applications);
     if (d.webChat) renderChat(d.webChat);
     if (d.guides && !guides) renderGuides(d.guides);

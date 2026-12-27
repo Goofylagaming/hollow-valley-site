@@ -14,6 +14,8 @@ const REWARD_KINDS = Object.freeze({
   loot: { kind: 'loot_drop', reason: 'Map loot drop' },
   arena: { kind: 'arena_prize', reason: 'Arena Night' },
   invite: { kind: 'invite_reward', reason: 'Invite reward: a friend stayed a week' },
+  skincontest: { kind: 'skin_contest_prize', reason: 'Skin contest prize' },
+  creatorcode: { kind: 'creator_code', reason: 'Creator code' },
 });
 
 const MONTHLY_SUPPORTER_BONUS = Object.freeze({
@@ -58,8 +60,8 @@ router.post('/credit', async (req, res) => {
     }
 
     // Website rewards (#47 streamers, #54 nesting, #51 loot,
-    // #57 viewers, #46 arena, #48 invites) send their own key, so a retried payout is never paid twice.
-    const rewardMatch = /^(streamer|viewer|nesting|loot|arena|invite):[\w:-]{8,100}$/.exec(String(req.body?.rewardKey || ''));
+    // #57 viewers, #46 arena, #48 invites, skin contests, creator codes) send their own key, so a retried payout is never paid twice.
+    const rewardMatch = /^(streamer|viewer|nesting|loot|arena|invite|skincontest|creatorcode):[\w:-]{8,100}$/.exec(String(req.body?.rewardKey || ''));
     const rewardKey = rewardMatch ? String(req.body.rewardKey) : null;
     const reward = rewardMatch ? REWARD_KINDS[rewardMatch[1]] : null;
     const result = await audit.run(
