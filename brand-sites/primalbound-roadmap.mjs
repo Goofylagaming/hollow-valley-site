@@ -35,14 +35,14 @@ export const roadmapStages = [
   { title: 'Islands and major bosses', tagline: 'Build a boat and sail on', status: 'working', items: [
     ['', 'Build your own boat', 'Gather for it, hammer it together part by part, name it and launch it.', 'building'],
     ['', 'Sail to new islands', 'One island for each world tier, from The First Shore on, reached by boat instead of through a gate.', 'building'],
-    ['', 'The first major boss', 'A big fight at stage 1,000, with a quest that prepares you for it.', 'building'],
+    ['', 'The first major boss', 'A big fight at stage 1,000, with a quest that prepares you for it.', 'built'],
     ['', 'A major boss on every island', 'Each with an idea of its own to work out.'],
     ['', 'The end-game boss', 'The hardest fight in the game, for hunters who have beaten all the others.']
   ]},
   { title: 'Ready for Steam', tagline: 'The road to early access', items: [
     ['', 'Steam playtest', 'Steam achievements, cloud saves, the Steam overlay and crash reports, ready for a closed playtest.'],
     ['', 'Runs on weaker PCs', 'Tested on weaker PCs and laptops, with faster loading and a smaller download.', 'built'],
-    ['', 'Controller and Steam Deck', 'Full controller play and text sized for small screens.', 'building'],
+    ['', 'Controller and Steam Deck', 'Full controller play and text sized for small screens.', 'built'],
     ['', 'What players found', 'Fixes and balance from the playtest.'],
     ['', 'Demo', 'A free demo for Steam Next Fest.'],
     ['', 'Early access', 'The launch version, with a new trailer, wiki and player guide.']
@@ -92,7 +92,7 @@ export const roadmapCounts = { live: countState(x => x === 'live'), built: count
 const textList = ahead.map((s, i) => `<li>${pad(i + 1)} ${s.title}: ${s.items.map(([, n, , state]) => state ? `${n} (${stateText[state]})` : n).join(', ')}.</li>`).join('');
 const done = roadmapStages.find(s => s.status === 'complete');
 
-export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg?v=20261227"><img src="/media/roadmap/primalbound-world-roadmap.jpg?v=20261227" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: ${finished} of ${ahead.length} stages are finished, and islands, a boat to build and major bosses are being made now on the road to early access. ${done.items.length} updates are already in the game, ${roadmapCounts.built} ${roadmapCounts.built === 1 ? 'feature is' : 'features are'} built for the next update and ${roadmapCounts.toCome} are still to come."></a><ol class="rm-sr">${textList}</ol></section>`;
+export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg?v=20261228"><img src="/media/roadmap/primalbound-world-roadmap.jpg?v=20261228" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: ${finished} of ${ahead.length} stages are finished, and islands, a boat to build and major bosses are being made now on the road to early access. ${done.items.length} updates are already in the game, ${roadmapCounts.built} ${roadmapCounts.built === 1 ? 'feature is' : 'features are'} built for the next update and ${roadmapCounts.toCome} are still to come."></a><ol class="rm-sr">${textList}</ol></section>`;
 
 export const roadmapStyles = `
 .roadmap{max-width:640px;margin:60px auto;text-align:center}
