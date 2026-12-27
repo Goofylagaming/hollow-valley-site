@@ -682,6 +682,8 @@ function startServer() {
       queue: (job) => require("./services/serverManagement").queueConsoleAction(job),
     });
     server.once("close", () => { if (careTimer) clearInterval(careTimer); });
+    const playerHistoryTimer = require("./services/playerHistory").start({ getStatus: () => serverStatusService.getState() });
+    server.once("close", () => clearInterval(playerHistoryTimer));
     const heatMapTimer = require("./services/heatMap").start({ getStatus: () => serverStatusService.getState() });
     server.once("close", () => { if (heatMapTimer) clearInterval(heatMapTimer); });
     const bountyGroupTimer = require("./services/bountyGroupSync").start();

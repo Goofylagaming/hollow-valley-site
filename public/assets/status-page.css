@@ -52,3 +52,27 @@
   .hv-status-summary { flex-direction: column; align-items: stretch; }
   .hv-status-card-header { flex-wrap: wrap; }
 }
+.hv-history-ranges { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
+.hv-history-ranges button { padding: 9px 16px; min-height: 40px; border: 1px solid #40513f; border-radius: 7px; background: transparent; color: #d5dfd6; font: 700 .85rem Manrope, sans-serif; cursor: pointer; }
+.hv-history-ranges button[aria-pressed="true"] { border-color: #bfa26a; background: #263629; color: #f8e9b9; }
+.hv-history-ranges button:focus-visible, .hv-history-plot svg:focus-visible, .hv-history-data summary:focus-visible { outline: 3px solid #d8a928; outline-offset: 3px; }
+/* The space on top holds the tooltip, so it never covers the line. */
+.hv-history-plot { position: relative; min-height: 220px; padding-top: 58px; }
+.hv-history-plot.is-loading { opacity: .5; }
+.hv-history-plot svg { display: block; max-width: 100%; touch-action: pan-y; }
+.hv-history-grid { stroke: #2b3a31; stroke-width: 1; }
+.hv-history-tick { fill: #a8b8ae; font: 12px Manrope, sans-serif; }
+.hv-history-line { fill: none; stroke: #8fca4a; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.hv-history-area { fill: #8fca4a; opacity: .1; }
+.hv-history-dot { fill: #8fca4a; stroke: #101814; stroke-width: 2; }
+.hv-history-cross { stroke: #71837a; stroke-width: 1; }
+.hv-history-tip { position: absolute; top: 6px; transform: translateX(-50%); padding: 8px 12px; border: 1px solid #40513f; border-radius: 8px; background: #0c1310; pointer-events: none; white-space: nowrap; }
+.hv-history-tip strong, .hv-history-tip span { display: block; }
+.hv-history-tip strong { color: #f3ebd4; font-size: .9rem; }
+.hv-history-tip span { color: #a8b8ae; font-size: .78rem; }
+.hv-history-data { margin-top: 12px; color: #bcc8bd; font-size: .85rem; }
+.hv-history-data summary { cursor: pointer; padding: 8px 0; }
+.hv-history-data > div { max-height: 280px; overflow: auto; }
+.hv-history-data table { width: 100%; border-collapse: collapse; }
+.hv-history-data th, .hv-history-data td { padding: 7px 10px 7px 0; border-bottom: 1px solid #26342b; text-align: left; font-variant-numeric: tabular-nums; }
+@media (max-width: 580px) { .hv-history-ranges button { padding: 9px 10px; } }
