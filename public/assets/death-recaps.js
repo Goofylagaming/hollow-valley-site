@@ -53,6 +53,8 @@
         ];
         for (const [label, value] of fields) details.append(node('dt', label), node('dd', value));
         article.append(details);
+        const fight = window.HVFightRecap?.render(recap.fight);
+        if (fight) article.append(fight);
         article.append(node('h3','Recent recorded combat'));
         article.append(node('p','Up to 10 recorded events involving your account in the preceding 10 minutes.'));
         const timeline = document.createElement('ul');

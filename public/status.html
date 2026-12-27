@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="/assets/styles.css?v=46">
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=8">
-  <link rel="stylesheet" href="/assets/status-page.css?v=8">
+  <link rel="stylesheet" href="/assets/status-page.css?v=9">
   <link rel="stylesheet" href="/assets/hv-ui.css?v=5">
 </head>
 <body>
@@ -95,6 +95,18 @@
         <p class="hv-busy-line" data-hv-busy-line hidden></p>
         <div class="hv-busy-chart" data-hv-busy-chart hidden></div>
       </section>
+      <section class="hv-status-notes" aria-labelledby="status-history-heading" data-hv-history-section hidden>
+        <h2 id="status-history-heading">Players online over time</h2>
+        <p data-hv-history-note role="status"></p>
+        <div class="hv-history-ranges" role="group" aria-label="Time range">
+          <button type="button" data-hv-history-range="day" aria-pressed="false">Day</button>
+          <button type="button" data-hv-history-range="week" aria-pressed="true">Week</button>
+          <button type="button" data-hv-history-range="month" aria-pressed="false">Month</button>
+          <button type="button" data-hv-history-range="year" aria-pressed="false">Year</button>
+        </div>
+        <div class="hv-history-plot" data-hv-history-plot></div>
+        <details class="hv-history-data"><summary>Show as a table</summary><div data-hv-history-table></div></details>
+      </section>
       <section class="hv-status-notes" aria-labelledby="status-notes-heading">
         <h2 id="status-notes-heading">What this page can verify</h2>
         <p><strong>Website process</strong> means the website answered its liveness check. <strong>Website readiness</strong> checks local storage and draining state. <strong>Game server</strong> uses a server snapshot; its last update is shown so delayed data is never mistaken for live player presence.</p>
@@ -116,5 +128,6 @@
   <script src="/assets/status-incidents.js?v=1"></script>
   <script src="/assets/status-components.js?v=6"></script>
   <script src="/assets/busy-hours.js?v=1" defer></script>
+  <script src="/assets/player-history.js?v=1" defer></script>
 </body>
 </html>
