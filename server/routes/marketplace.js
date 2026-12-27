@@ -200,14 +200,25 @@ function wishlistRoute(handler) {
   };
 }
 
-router.get("/wishlist", requireAuth, wishlistRoute(async (steamId) => {
+// Wishes with the current listings that match each one, never the player's own.
+async function wishesWithListings(steamId) {
   const wishes = wishlist.list(steamId);
-  if (!wishes.length) return { wishes, limit: wishlist.MAX_WISHES };
+  if (!wishes.length) return [];
   const [all, mine] = await Promise.all([automation.listDinoMarketplaceListings(), automation.listMyDinoMarketplaceListings(steamId)]);
   const own = new Set((mine.listings || []).map((listing) => String(listing.id)));
   const listings = (all.listings || []).map(mapListing).filter((listing) => !own.has(String(listing.id)));
-  return { wishes: wishes.map((wish) => ({ ...wish, matches: wishlist.matches(wish, listings).map((listing) => listing.id) })), limit: wishlist.MAX_WISHES };
-}));
+  return wishes.map((wish) => ({ ...wish, listings: wishlist.matches(wish, listings) }));
+}
+
+async function wishlistMatches(steamId) {
+  const found = (await wishesWithListings(steamId)).flatMap((wish) => wish.listings);
+  return [...new Map(found.map((listing) => [String(listing.id), listing])).values()];
+}
+
+router.get("/wishlist", requireAuth, wishlistRoute(async (steamId) => ({
+  wishes: (await wishesWithListings(steamId)).map(({ listings, ...wish }) => ({ ...wish, matches: listings.map((listing) => listing.id) })),
+  limit: wishlist.MAX_WISHES,
+})));
 
 router.post("/wishlist", requireAuth, wishlistRoute((steamId, req) => ({ ok: true, wish: wishlist.add(steamId, req.body || {}) })));
 
@@ -291,3 +302,4 @@ router.post("/listings/:id/buy", requireAuth, async (req, res) => {
 });
 
 module.exports = router;
+module.exports.wishlistMatches = wishlistMatches;

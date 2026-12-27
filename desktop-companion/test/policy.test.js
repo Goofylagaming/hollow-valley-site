@@ -182,3 +182,27 @@ test("Territory Wars alerts: attacks on your zone, the fight starting, captures 
   assert.equal(p.alertAllowed({ app: { alerts: true }, alerts: { territory: false } }, "territory"), false);
   assert.equal(p.sanitizeSettings({}).alerts.territory, true);
 });
+
+test("a dragged overlay stays where it was put, and fully on a screen", () => {
+  const main = { x: 0, y: 0, width: 1920, height: 1040 }, right = { x: 1920, y: 0, width: 2560, height: 1400 };
+  const at = (x, y, areas = [main, right]) => p.overlayPlace({ corner: "top-right", size: 300, x, y }, main, areas);
+  assert.deepEqual(at(null, null), p.overlayBounds(main, "top-right", 300));
+  assert.deepEqual(at(2000, 100), { x: 2000, y: 100, width: 300, height: 390 });
+  assert.deepEqual(at(2000, 100, [main]), { x: 1620, y: 100, width: 300, height: 390 }, "that monitor is gone");
+  assert.deepEqual(at(-500, 5000), { x: 0, y: 650, width: 300, height: 390 });
+  assert.deepEqual([p.sanitizeSettings({ overlay: { x: 10.4, y: 20 } }).overlay.x, p.sanitizeSettings({ overlay: { x: 10 } }).overlay.x, p.sanitizeSettings(null).overlay.x], [10, null, null]);
+});
+
+test("gifts, swaps and wishlist matches alert once, and not for what was already waiting", () => {
+  const notified = new Set();
+  const gift = { id: "gift:1", kind: "gift", from: "Mossy", species: "Triceratops" };
+  const agree = { id: "swap:1:x", kind: "swap-agree", from: "Fern", species: "Carnotaurus" };
+  const wish = { id: "9", species: "Stegosaurus", price: 1200 };
+  const at = (waiting, matches = []) => ({ trades: { waiting, matches } });
+  const titles = (prev, next) => p.alerts(prev, next, 0, notified).map((a) => a.title);
+  assert.deepEqual(titles({ trades: null }, at([gift])), []);
+  assert.deepEqual(titles(at([gift]), at([gift, agree])), ["Fern offered a Carnotaurus"]);
+  assert.deepEqual(titles(at([gift, agree]), at([gift], [wish])), ["Stegosaurus on your wishlist is for sale"]);
+  assert.deepEqual(titles(at([gift]), at([gift, agree], [wish])), []);
+  assert.equal(p.alertAllowed({ ...p.sanitizeSettings(null), alerts: { trades: false } }, "trades"), false);
+});

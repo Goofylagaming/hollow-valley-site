@@ -122,7 +122,7 @@ test('a gift the game never moved stays with the sender, but only after 10 minut
   fault = () => { throw err('TRANSFER_UNCERTAIN', 'game offline'); };
   await assert.rejects(send(), { status: 202 });
   await gifts.reconcileGifts({ now: Date.now() + 5 * MIN });
-  await assert.rejects(send(), { code: 'GIFT_PENDING' });
+  await assert.rejects(send(), { code: 'DINO_LEAVING' });
   await gifts.reconcileGifts({ now: Date.now() + 11 * MIN });
   fault = null;
   assert.equal((await send()).gift.status, 'pending');

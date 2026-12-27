@@ -17,6 +17,7 @@ test.before(async () => {
   app.use(express.json());
   app.use((req, _res, next) => { req.user = user; next(); });
   app.use("/gifts", require("../server/routes/dinoGifts"));
+  app.use("/swaps", require("../server/routes/dinoSwaps"));
   app.use("/market", require("../server/routes/marketplace"));
   server = await new Promise((resolve) => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
@@ -51,6 +52,36 @@ test("gifts only go to friends, with names instead of Steam IDs", async () => {
   user = null;
   assert.equal((await call("/gifts")).status, 401);
   user = { steam_id: ANNA };
+});
+
+test("swaps show each player their own side, and only start between friends", async () => {
+  db.exec("DELETE FROM friend_blocks");
+  if (!require("../server/db").areFriends(ANNA, BEN)) acceptFriendRequest(BEN, sendFriendRequest(ANNA, BEN).id);
+  const offerId = "22222222-2222-4222-8222-222222222222";
+  const swap = { id: ID, starterSteamId: ANNA, partnerSteamId: BEN, status: "proposed", starterDino: { species: "Triceratops" }, partnerDino: { species: "Carnotaurus", offerId } };
+  const sent = [];
+  automation.startDinoSwap = async (args) => { sent.push(args); return { swap }; };
+  automation.agreeDinoSwap = async (args) => { sent.push(args); return { pending: true, error: "slow" }; };
+  automation.listDinoSwaps = async () => ({ enabled: true, swaps: [swap] });
+  const body = { slot: "a", requestId: "request-1", confirm: true };
+  assert.equal((await call("/swaps", "POST", { ...body, partnerSteamId: CARA })).status, 403);
+  assert.equal((await call("/swaps", "POST", { ...body, partnerSteamId: BEN, wantedSpecies: "Dragon" })).status, 400);
+  assert.equal((await call("/swaps", "POST", { ...body, partnerSteamId: BEN, confirm: false })).status, 400);
+  assert.equal(sent.length, 0);
+  assert.equal((await call("/swaps", "POST", { ...body, partnerSteamId: BEN, steamId: CARA })).status, 200);
+  assert.deepEqual(sent.pop(), { steamId: ANNA, partnerSteamId: BEN, slot: "a", wantedSpecies: null, requestKey: `swap:${ANNA}:request-1` });
+  assert.equal((await call(`/swaps/${ID}/agree`, "POST", { offerId })).status, 400);
+  assert.equal((await call(`/swaps/${ID}/agree`, "POST", { offerId, confirm: true })).status, 202);
+  assert.equal((await call("/swaps/nope/stop", "POST")).status, 404);
+  const sideOf = async (steamId) => {
+    user = { steam_id: steamId };
+    const reply = (await call("/swaps")).body;
+    assert.doesNotMatch(JSON.stringify(reply), /7656/);
+    const [mine] = reply.swaps;
+    return [mine.player, mine.give.species, mine.get.species];
+  };
+  assert.deepEqual(await sideOf(BEN), ["Anna", "Carnotaurus", "Triceratops"]);
+  assert.deepEqual(await sideOf(ANNA), ["Ben", "Triceratops", "Carnotaurus"]);
 });
 
 test("the wishlist marks matching listings, never your own", async () => {

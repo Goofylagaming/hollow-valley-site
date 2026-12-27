@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="assets/livemap-trail.css?v=4">
   <link rel="stylesheet" href="assets/territory-map-overlay.css?v=7">
   <link rel="stylesheet" href="assets/livemap-precision.css?v=3">
-  <link rel="stylesheet" href="assets/livemap-navigation.css?v=1">
+  <link rel="stylesheet" href="assets/livemap-navigation.css?v=2">
   <link rel="stylesheet" href="assets/livemap-routes.css?v=1">
   <link rel="stylesheet" href="assets/livemap-wildlife.css?v=1">
   <link rel="stylesheet" href="assets/livemap-pins.css?v=1">
@@ -88,6 +88,7 @@
                   <img class="gateway-live-base" src="assets/gateway-map.webp?v=1" alt="Gateway island map" draggable="false">
                   <svg class="map-layer" id="tracker-grid" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
                   <svg class="map-layer" id="tracker-heatmap" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+                  <svg class="map-layer" id="tracker-busy" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
                   <svg class="map-layer" id="tracker-wildlife-density" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
                   <svg class="map-layer map-shapes" id="tracker-shapes" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
                   <svg class="map-layer" id="tracker-roads" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -136,6 +137,9 @@
             </div>
             <label class="layer-toggle"><input type="checkbox" id="layer-heatmap"><span class="layer-swatch heatmap"></span>My 24h heatmap</label>
             <small class="map-private-note">Private to this browser. It stores only your own recent map samples.</small>
+            <label class="layer-toggle" id="busy-layer-row" hidden><input type="checkbox" id="layer-busy"><span class="layer-swatch busy"></span>Busy areas</label>
+            <select id="busy-window" aria-label="Busy areas time range" hidden><option value="week" selected>Last 7 days</option><option value="day">Last 24 hours</option></select>
+            <small class="map-private-note" id="busy-note" hidden></small>
             <label class="layer-toggle"><input type="checkbox" id="layer-grid"><span class="layer-swatch grid"></span>Gateway grid</label>
             <label class="layer-toggle" id="territory-layer-row" data-territory-wars hidden><input type="checkbox" id="layer-territoryWars" checked><span class="layer-swatch territory"></span>Territory Wars boundaries</label>
             <div class="territory-layer-tools" id="territory-layer-tools" hidden>
@@ -193,6 +197,7 @@
   <script src="assets/livemap-navigation.js?v=1"></script>
   <script src="assets/livemap-pins.js?v=1"></script>
   <script src="assets/livemap-heatmap.js?v=1"></script>
+  <script src="assets/livemap-busy.js?v=1"></script>
   <script src="assets/livemap-prime-summary.js?v=2"></script>
   <script src="assets/livemap-trail.js?v=2"></script>
   <script src="assets/livemap-discovery.js?v=5"></script>

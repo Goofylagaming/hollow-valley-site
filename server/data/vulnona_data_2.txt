@@ -1080,38 +1080,7 @@ path	road	South Plains - Eastern Road
 87,-141,
 83,-142,
 80,-145,
-159,-157,M,
-184,-134,
-204,-137,
-212,-153,
-205,-176,
-202,-178,
-184,-134,M
-190,-128,
-192,-104,
-185,-73,
-193,-24,
-193,-19,
-183,2,
-175,5,
-172,13,
-166,14,
-166,9,
-183,2,M
-188,20,
-180,30,
-165,33,
-162,36,
-162,39,
-164,39,
-168,37,
-170,38,
-168,44,
-171,45,
-173,41,
-183,38,
-185,47,
-195,46,
+80,-145,* 追加しました
 #---
 path	road	South Plains - Mud Pit Road
 201,-178,M,
@@ -1865,16 +1834,13 @@ dir	- Animal (terrestrial) -
 dir	Boar
 #---
 food	Boar
--390,188,up2026/09/12
+-420,255,up2026/05/25
+#---
+food	Boar
+-403,189,up2026/04/21
 #---
 food	Boar
 -337,230,up2026/06/14
-#---
-food	Boar
--325,330,up2026/08/17
-#---
-food	Boar
--312,183,up2026/07/08
 #---
 food	Boar
 -298,131,up2026/04/23
@@ -1899,9 +1865,6 @@ food	Boar
 #---
 food	Boar
 -158,157,up2025/10/02
-#---
-food	Boar
--158,520,up2026/08/27,1/1/1
 #---
 food	Boar
 -155,444,up2026/03/04
@@ -2006,10 +1969,7 @@ food	Boar
 84,191,up2025/08/21
 #---
 food	Boar
-120,231,up2026/08/05
-#---
-food	Boar
-181,49,up2026/08/15
+106,-221,up2026/06/25
 #---
 food	Boar
 224,149,up2025/08/06,25/50/
@@ -2018,28 +1978,19 @@ food	Boar
 243,-256,up2025/11/09
 #---
 food	Boar
-247,-171,up2026/08/16
-#---
-food	Boar
 249,-344,up2026/05/16
 #---
 food	Boar
 260,-240,up2025/12/29
 #---
 food	Boar
-265,-70,up2026/08/16,15/15/
-#---
-food	Boar
-281,-166,up2026/09/09
+262,-55,up2025/12/30,15/15/
 #---
 food	Boar
 283,63,up2026/03/16
 #---
 food	Boar
 285,-232,up2026/03/21
-#---
-food	Boar
-300,-259,up2026/08/06
 #---
 food	Boar
 302,-146,up2025/07/08
@@ -2068,30 +2019,21 @@ food	Boar
 food	Boar
 373,34,up2026/04/29
 #---
-food	Boar
-385,-236,up2026/09/09
-#---
 dirEnd	Boar
 #---
 dir	Chicken
 #---
 food	Chicken
--343,177,up2026/09/12
-#---
-food	Chicken
 -283,516,up2026/03/21,//
 #---
 food	Chicken
--276,488,up2026/09/04
+-209,-178,up2025/07/05
 #---
 food	Chicken
--236,521,up2026/08/10,40/14/3
+-209,18,up2025/12/26,30/40/50
 #---
 food	Chicken
 -208,13,up2025/12/26
-#---
-food	Chicken
--196,29,up2026/08/14
 #---
 food	Chicken
 -179,135,up2026/04/27
@@ -2106,22 +2048,19 @@ food	Chicken
 -137,-44,up2026/03/03
 #---
 food	Chicken
--125,237,up2026/08/14
-#---
-food	Chicken
 -114,197,up2025/07/21
 #---
 food	Chicken
 -107,59,up2026/01/16,50/50/
 #---
 food	Chicken
--85,89,up2026/08/05
-#---
-food	Chicken
 -74,221,up2025/11/25
 #---
 food	Chicken
 -71,153,up2025/07/21
+#---
+food	Chicken
+-70,-462,up2026/04/17
 #---
 food	Chicken
 -62,226,up2025/07/21
@@ -2133,6 +2072,9 @@ food	Chicken
 -33,132,up2026/04/15
 #---
 food	Chicken
+-31,336,up2025/12/15
+#---
+food	Chicken
 -30,290,up2025/12/11
 #---
 food	Chicken
@@ -2142,13 +2084,7 @@ food	Chicken
 -19,-303,up2025/12/29
 #---
 food	Chicken
--10,245,up2026/08/09
-#---
-food	Chicken
 -7,74,up2026/05/01
-#---
-food	Chicken
-5,328,up2026/08/06
 #---
 food	Chicken
 8,-220,up2025/07/24,//
@@ -2178,22 +2114,13 @@ food	Chicken
 79,-184,up2026/04/04,70/30/-50
 #---
 food	Chicken
-93,302,up2026/08/14
-#---
-food	Chicken
 104,33,up2025/08/26
-#---
-food	Chicken
-106,205,up2026/08/05
 #---
 food	Chicken
 132,40,up2025/07/11
 #---
 food	Chicken
 151,-369,up2026/04/25
-#---
-food	Chicken
-201,139,up2026/08/05
 #---
 food	Chicken
 233,118,up2025/12/21
@@ -2211,13 +2138,7 @@ food	Chicken
 298,-286,up2025/11/07
 #---
 food	Chicken
-299,119,up2026/08/12
-#---
-food	Chicken
 305,167,up2025/10/02
-#---
-food	Chicken
-314,-369,up2026/07/26
 #---
 food	Chicken
 322,-45,up2026/02/11
@@ -2231,15 +2152,12 @@ food	Chicken
 food	Chicken
 363,136,up2026/03/18
 #---
-food	Chicken
-420,28,up2026/08/15
-#---
 dirEnd	Chicken
 #---
 dir	Deer
 #---
 food	Deer
--418,180,up2026/08/25
+-409,293,up2025/11/12,10/10/10
 #---
 food	Deer
 -399,224,up2025/12/15
@@ -2258,9 +2176,6 @@ food	Deer
 #---
 food	Deer
 -324,397,up2025/11/29
-#---
-food	Deer
--310,188,up2026/07/08
 #---
 food	Deer
 -300,124,up2026/04/19
@@ -2291,9 +2206,6 @@ food	Deer
 #---
 food	Deer
 -149,-27,up2026/06/13
-#---
-food	Deer
--146,505,up2026/08/27,0.2/0.2/0.2
 #---
 food	Deer
 -143,387,up2025/09/05
@@ -2374,9 +2286,6 @@ food	Deer
 -61,204,up2025/07/21
 #---
 food	Deer
--48,133,up2026/08/03
-#---
-food	Deer
 -37,136,up2026/04/15
 #---
 food	Deer
@@ -2384,9 +2293,6 @@ food	Deer
 #---
 food	Deer
 -30,402,up2026/03/05
-#---
-food	Deer
--25,-254,up2026/08/01
 #---
 food	Deer
 -22,119,up2025/07/11
@@ -2416,9 +2322,6 @@ food	Deer
 25,142,up2025/08/24
 #---
 food	Deer
-26,293,up2026/08/01
-#---
-food	Deer
 28,227,up2026/04/17,20/20/
 #---
 food	Deer
@@ -2437,9 +2340,6 @@ food	Deer
 56,255,up2026/04/17,30/30/
 #---
 food	Deer
-57,88,up2026/07/30
-#---
-food	Deer
 58,314,up2025/07/16
 #---
 food	Deer
@@ -2455,16 +2355,7 @@ food	Deer
 86,-249,up2025/12/29,15/15/
 #---
 food	Deer
-107,200,up2026/08/05
-#---
-food	Deer
-124,216,up2026/08/05
-#---
-food	Deer
-198,147,up2026/08/05
-#---
-food	Deer
-205,-282,up2026/09/09
+114,249,up2025/07/21
 #---
 food	Deer
 212,-348,up2026/02/21
@@ -2491,9 +2382,6 @@ food	Deer
 289,-159,up2025/10/02
 #---
 food	Deer
-292,-94,up2026/08/16
-#---
-food	Deer
 301,-203,up2025/11/09
 #---
 food	Deer
@@ -2507,9 +2395,6 @@ food	Deer
 #---
 food	Deer
 324,-43,up2025/09/06
-#---
-food	Deer
-327,-365,up2026/07/26
 #---
 food	Deer
 327,162,up2025/10/02
@@ -2529,21 +2414,12 @@ food	Deer
 food	Deer
 378,70,up2025/07/12,20/50/120
 #---
-food	Deer
-419,27,up2026/08/15
-#---
 dirEnd	Deer
 #---
 dir	Goat
 #---
 food	Goat
--214,41,up2026/07/26
-#---
-food	Goat
 -190,28,up2026/04/23
-#---
-food	Goat
--187,35,up2026/08/14
 #---
 food	Goat
 -175,-10,up2026/06/14,30/50/45
@@ -2579,9 +2455,6 @@ food	Goat
 -39,-181,up2026/03/21
 #---
 food	Goat
--5,-156,up2026/08/16
-#---
-food	Goat
 0,0,up2026/06/13
 #---
 food	Goat
@@ -2596,9 +2469,6 @@ food	Goat
 dirEnd	Goat
 #---
 dir	Rabbit
-#---
-food	Rabbit
--405,280,up2026/08/09
 #---
 food	Rabbit
 -342,236,up2026/06/14
@@ -2626,9 +2496,6 @@ food	Rabbit
 #---
 food	Rabbit
 -111,42,up2025/10/02
-#---
-food	Rabbit
--108,233,up2026/08/06
 #---
 food	Rabbit
 -106,208,up2025/07/21
@@ -2667,9 +2534,6 @@ food	Rabbit
 196,-362,up2026/04/09,//
 #---
 food	Rabbit
-279,170,up2026/07/13
-#---
-food	Rabbit
 286,-314,up2025/11/07
 #---
 dirEnd	Rabbit
@@ -2678,9 +2542,6 @@ dir	Taco
 #---
 food	Taco
 -417,357,up2026/06/14
-#---
-food	Taco
--372,411,up2026/08/21
 #---
 food	Taco
 -358,387,up2026/05/07
@@ -2737,9 +2598,6 @@ food	Taco
 196,-132,up2026/01/01
 #---
 food	Taco
-197,-343,up2026/08/19
-#---
-food	Taco
 206,-382,up2025/07/12
 #---
 food	Taco
@@ -2773,9 +2631,6 @@ food	Taco
 291,27,up2026/01/05
 #---
 food	Taco
-296,-319,up2026/09/09
-#---
-food	Taco
 305,-305,up2026/03/03
 #---
 food	Taco
@@ -2783,9 +2638,6 @@ food	Taco
 #---
 food	Taco
 322,-33,up2026/04/24
-#---
-food	Taco
-335,24,up2026/08/14
 #---
 food	Taco
 337,-361,up2026/01/15
@@ -2799,63 +2651,38 @@ food	Taco
 food	Taco
 347,-217,up2026/01/30
 #---
-food	Taco
-348,-9,up2026/08/14
-#---
 dirEnd	Taco
 #---
-dir	GalliAI
+dir	Galli
 #---
-food	GalliAI
--336,-257,up2026/09/03,20/20/
-#---
-food	GalliAI
--137,-42,up2026/07/14
-#---
-food	GalliAI
+food	Galli
 -132,336,up2026/06/09
 #---
-food	GalliAI
+food	Galli
 -75,-132,up2026/04/04
 #---
-food	GalliAI
+food	Galli
 -70,-180,up2026/04/16
 #---
-food	GalliAI
+food	Galli
 -34,-103,up2026/03/19,160/40/65
 #---
-food	GalliAI
+food	Galli
 -19,-191,up2026/06/19
 #---
-food	GalliAI
+food	Galli
 -8,-146,up2026/05/08
 #---
-food	GalliAI
+food	Galli
 26,-371,up2026/05/31
 #---
-food	GalliAI
+food	Galli
 37,-183,up2026/04/25,//
 #---
-food	GalliAI
+food	Galli
 39,-177,up2026/04/25,//
 #---
-food	GalliAI
-203,-329,up2026/09/07
-#---
-food	GalliAI
-211,-25,up2026/07/13
-#---
-food	GalliAI
-265,-169,up2026/07/13
-#---
-dirEnd	GalliAI
-#---
-dir	DeinoAI
-#---
-food	DeinoAI
--117,293,up2026/07/13
-#---
-dirEnd	DeinoAI
+dirEnd	Galli
 #---
 dirEnd	- Animal (terrestrial) -
 #---
@@ -2864,16 +2691,13 @@ dir	- Animal (aquatic) -
 dir	Fish
 #---
 food	Fish
+-395,327,up2026/02/20
+#---
+food	Fish
 -385,351,up2026/02/20
 #---
 food	Fish
 -361,316,up2026/02/20
-#---
-food	Fish
--293,367,up2026/07/21
-#---
-food	Fish
--283,261,up2026/07/21
 #---
 food	Fish
 -282,75,up2026/02/23
@@ -2888,12 +2712,6 @@ food	Fish
 -247,60,up2026/02/06
 #---
 food	Fish
--211,140,up2026/07/12
-#---
-food	Fish
--186,162,up2026/07/12
-#---
-food	Fish
 -173,478,up2025/07/02
 #---
 food	Fish
@@ -2901,9 +2719,6 @@ food	Fish
 #---
 food	Fish
 -170,452,up2025/07/02
-#---
-food	Fish
--164,203,up2026/07/12
 #---
 food	Fish
 -152,209,up2025/07/21
@@ -2934,9 +2749,6 @@ food	Fish
 #---
 food	Fish
 -67,185,up2026/01/27
-#---
-food	Fish
--28,166,up2026/01/04
 #---
 food	Fish
 -18,165,up2026/02/08,40/40/
@@ -2975,10 +2787,7 @@ food	Fish
 71,247,up2026/05/30
 #---
 food	Fish
-121,246,up2026/09/04
-#---
-food	Fish
-132,231,up2026/09/04
+151,39,up2026/05/11,//
 #---
 food	Fish
 153,226,up2025/09/06
@@ -3003,9 +2812,6 @@ food	Fish
 #---
 food	Fish
 198,182,up2025/12/28
-#---
-food	Fish
-198,190,up2026/07/12
 #---
 food	Fish
 203,157,up2025/07/21,15/10/
@@ -3096,9 +2902,6 @@ dirEnd	Fish
 dir	Crab
 #---
 food	Crab
--129,524,up2026/08/23
-#---
-food	Crab
 -123,523,up2026/02/07
 #---
 food	Crab
@@ -3117,19 +2920,13 @@ food	Crab
 -13,344,up2026/02/08,20/50/
 #---
 food	Crab
--4,433,up2026/08/02
-#---
-food	Crab
-1,404,up2026/08/07
-#---
-food	Crab
-4,-364,up2026/08/20
-#---
-food	Crab
 9,-277,up2026/01/12
 #---
 food	Crab
 26,348,up2026/02/08,10/100/15
+#---
+food	Crab
+42,-349,up2025/08/22
 #---
 food	Crab
 49,241,up2025/06/29
@@ -3142,9 +2939,6 @@ food	Crab
 #---
 food	Crab
 95,307,up2026/04/08
-#---
-food	Crab
-121,346,up2026/09/03
 #---
 food	Crab
 135,244,up2025/12/20
@@ -3237,9 +3031,6 @@ food	Crab
 400,82,up2026/03/22
 #---
 food	Crab
-416,-260,up2026/09/09
-#---
-food	Crab
 421,-18,up2025/12/28
 #---
 dirEnd	Crab
@@ -3259,43 +3050,19 @@ food	Frog
 -240,101,up2026/03/19
 #---
 food	Frog
--233,72,up2026/07/24,//
-#---
-food	Frog
--231,111,up2026/08/23
-#---
-food	Frog
--192,335,up2026/08/23
-#---
-food	Frog
--184,337,up2026/08/23
-#---
-food	Frog
--169,340,up2026/08/23
+-233,72,up2026/03/24
 #---
 food	Frog
 -160,343,up2026/03/20
 #---
 food	Frog
--133,231,up2026/07/23
-#---
-food	Frog
 -97,55,up2026/04/15
-#---
-food	Frog
--92,223,up2026/07/07
 #---
 food	Frog
 -24,169,up2026/01/21
 #---
 food	Frog
 -14,170,up2026/01/21
-#---
-food	Frog
-79,217,up2026/09/04
-#---
-food	Frog
-124,237,up2026/08/26,10/10/
 #---
 food	Frog
 125,206,up2026/01/28
@@ -3311,25 +3078,25 @@ dirEnd	Frog
 dir	Turtle
 #---
 food	Turtle
+-307,66,up2026/04/28
+#---
+food	Turtle
+-233,-195,up2025/08/21
+#---
+food	Turtle
 -153,545,up2025/11/24
 #---
 food	Turtle
 -130,524,up2026/02/07
 #---
 food	Turtle
--123,521,up2026/08/23
-#---
-food	Turtle
 -86,511,up2026/02/08,10/80/15
 #---
 food	Turtle
--39,474,up2026/09/09
-#---
-food	Turtle
--38,170,up2026/08/26
-#---
-food	Turtle
 -31,442,up2026/03/30
+#---
+food	Turtle
+-20,346,up2026/01/06
 #---
 food	Turtle
 -14,440,up2026/01/09
@@ -3341,40 +3108,16 @@ food	Turtle
 5,402,up2026/01/06
 #---
 food	Turtle
-9,-366,up2026/08/20
-#---
-food	Turtle
 10,425,up2026/01/10
-#---
-food	Turtle
-23,352,up2026/09/08
 #---
 food	Turtle
 25,-375,up2026/03/07,25/25/
 #---
 food	Turtle
-31,380,up2026/09/08
-#---
-food	Turtle
-42,346,up2026/09/08
-#---
-food	Turtle
 48,-348,up2026/03/07,15/50/-50
 #---
 food	Turtle
-59,343,up2026/09/08
-#---
-food	Turtle
-60,-340,up2026/08/20
-#---
-food	Turtle
-62,-338,up2026/07/29
-#---
-food	Turtle
 65,338,up2026/04/12
-#---
-food	Turtle
-66,522,up2026/08/02
 #---
 food	Turtle
 85,-318,up2026/03/07,35/65/-49
@@ -3398,19 +3141,7 @@ food	Turtle
 155,-300,up2026/03/07,60/40/15
 #---
 food	Turtle
-156,-382,up2026/07/11
-#---
-food	Turtle
-159,-313,up2026/07/12
-#---
-food	Turtle
 161,-384,up2026/02/09
-#---
-food	Turtle
-173,-276,up2026/08/06
-#---
-food	Turtle
-190,-393,up2026/07/16
 #---
 food	Turtle
 200,-275,up2026/03/07,70/40/65
@@ -3419,16 +3150,16 @@ food	Turtle
 200,222,up2026/06/29
 #---
 food	Turtle
-215,-395,up2026/08/17
-#---
-food	Turtle
 242,-211,up2026/04/25
 #---
 food	Turtle
 254,-398,up2025/11/16
 #---
 food	Turtle
-275,-364,up2026/09/08
+275,-364,up2026/02/13
+#---
+food	Turtle
+290,-398,up2025/12/29
 #---
 food	Turtle
 290,179,up2025/07/20
@@ -3437,7 +3168,7 @@ food	Turtle
 318,-340,up2026/03/07
 #---
 food	Turtle
-332,-13,up2026/07/29
+343,-167,up2025/07/10
 #---
 food	Turtle
 344,209,up2025/07/20
@@ -3446,31 +3177,28 @@ food	Turtle
 355,-80,up2025/08/03
 #---
 food	Turtle
+357,-180,up2025/07/20
+#---
+food	Turtle
 362,-335,up2026/03/07,110/15/17
 #---
 food	Turtle
 365,-275,up2026/03/07,50/20/340
 #---
 food	Turtle
-377,-200,up2026/09/03
+366,-62,up2026/01/18
 #---
 food	Turtle
 377,173,up2025/09/01
 #---
 food	Turtle
-378,-155,up2026/07/21,10/40/47
-#---
-food	Turtle
 382,117,up2025/12/25,//
 #---
 food	Turtle
-385,-19,up2026/07/22
-#---
-food	Turtle
-387,-206,up2026/07/21
-#---
-food	Turtle
 394,-252,up2026/01/03
+#---
+food	Turtle
+395,64,up2025/11/24
 #---
 food	Turtle
 401,62,up2025/11/23
@@ -3479,7 +3207,7 @@ food	Turtle
 405,55,up2026/02/17,50/10/-50
 #---
 food	Turtle
-419,35,up2026/07/12
+415,-30,up2026/01/18
 #---
 food	Turtle
 431,2,up2025/12/28
@@ -3493,10 +3221,10 @@ dir	- Fruits -
 dir	Ash
 #---
 food	Ash
--173,-62,up2026/08/03
+-148,-52,up2025/07/29,20/20/
 #---
 food	Ash
--148,-52,up2025/07/29,20/20/
+-106,-466,up2026/05/17
 #---
 food	Ash
 -76,22,up2025/07/24
@@ -3542,9 +3270,6 @@ dir	Jackfruit
 #---
 food	Jackfruit
 -299,116,up2025/07/24,40/40/
-#---
-food	Jackfruit
--280,138,up2026/08/14
 #---
 food	Jackfruit
 97,-203,up2026/03/10
@@ -3643,12 +3368,6 @@ food	Orange
 -201,526,up2025/07/02
 #---
 food	Orange
--1,420,up2026/07/27
-#---
-food	Orange
-22,438,up2026/07/27
-#---
-food	Orange
 210,-348,up2025/07/24
 #---
 food	Orange
@@ -3690,9 +3409,6 @@ dirEnd	RedCurrant
 dir	Papaya
 #---
 food	Papaya
--420,266,up2026/08/27
-#---
-food	Papaya
 -327,127,up2025/07/10
 #---
 food	Papaya
@@ -3700,9 +3416,6 @@ food	Papaya
 #---
 food	Papaya
 -286,124,up2025/07/24
-#---
-food	Papaya
--20,-197,up2026/08/03
 #---
 food	Papaya
 -12,-243,up2026/04/07
@@ -3775,9 +3488,6 @@ food	Cashew
 -293,314,up2026/04/10
 #---
 food	Cashew
--212,546,up2026/09/07
-#---
-food	Cashew
 -6,-150,up2026/04/10
 #---
 food	Cashew
@@ -3838,7 +3548,7 @@ dirEnd	Potato
 dir	Radish
 #---
 food	Radish
--176,-61,up2026/08/03
+-164,0,up2025/07/29
 #---
 food	Radish
 -144,-2,up2026/05/22,//
@@ -3864,9 +3574,6 @@ dir	- Flower -
 dir	Fireweed
 #---
 food	Fireweed
--183,-75,up2026/08/03
-#---
-food	Fireweed
 -174,544,up2025/07/02
 #---
 food	Fireweed
@@ -3889,9 +3596,6 @@ food	Fireweed
 #---
 food	Fireweed
 -89,8,up2025/07/29
-#---
-food	Fireweed
-9,425,up2026/07/27
 #---
 food	Fireweed
 160,-306,up2025/07/24
@@ -4123,9 +3827,6 @@ food	AzureApol
 64,204,up2025/07/27,25/50/135
 #---
 food	AzureApol
-284,-222,up2026/07/09
-#---
-food	AzureApol
 305,-101,up2026/03/13
 #---
 food	AzureApol
@@ -4140,9 +3841,6 @@ dir	CrimApol
 #---
 food	CrimApol
 -407,273,up2025/07/27
-#---
-food	CrimApol
--331,189,up2026/07/12
 #---
 food	CrimApol
 -321,126,up2025/07/10
@@ -4212,9 +3910,6 @@ food	VioletApol
 -164,5,up2025/07/29
 #---
 food	VioletApol
--157,4,up2026/08/14
-#---
-food	VioletApol
 -118,-12,up2025/07/29
 #---
 food	VioletApol
@@ -4277,9 +3972,6 @@ food	Fiddlehead
 -299,125,up2025/07/24,20/20/
 #---
 food	Fiddlehead
--280,134,up2026/08/14
-#---
-food	Fiddlehead
 -85,268,up2025/07/27
 #---
 food	Fiddlehead
@@ -4327,9 +4019,6 @@ food	Chanterelle
 dirEnd	Chanterelle
 #---
 dir	Russula
-#---
-food	Russula
-37,-373,up2026/07/24
 #---
 food	Russula
 227,32,up2026/04/20
@@ -4403,6 +4092,9 @@ dir	- Earthworks -
 dir	Gastro
 #---
 food	Gastro
+-446,424,up2026/06/11,40/3/35
+#---
+food	Gastro
 -446,462,up2025/12/30
 #---
 food	Gastro
@@ -4446,9 +4138,6 @@ food	Gastro
 #---
 food	Gastro
 -318,248,up2026/05/11
-#---
-food	Gastro
--316,110,up2026/07/12
 #---
 food	Gastro
 -316,312,up2025/07/11
@@ -4565,9 +4254,6 @@ food	Gastro
 -195,450,up2026/01/03
 #---
 food	Gastro
--184,330,up2026/08/23
-#---
-food	Gastro
 -172,192,up2026/02/22
 #---
 food	Gastro
@@ -4577,10 +4263,10 @@ food	Gastro
 -170,258,up2025/09/17
 #---
 food	Gastro
--170,340,up2026/08/23,5/5/
+-168,178,up2025/12/31
 #---
 food	Gastro
--168,178,up2025/12/31
+-165,-49,up2025/12/21
 #---
 food	Gastro
 -161,359,up2025/08/26
@@ -4592,19 +4278,10 @@ food	Gastro
 -156,281,up2025/09/21
 #---
 food	Gastro
--155,-56,up2026/07/11
-#---
-food	Gastro
 -154,531,up2025/08/11
 #---
 food	Gastro
 -153,295,up2025/09/21
-#---
-food	Gastro
--153,329,up2026/08/23,8/2/-50
-#---
-food	Gastro
--150,448,up2026/07/05
 #---
 food	Gastro
 -149,-66,up2025/08/01
@@ -4647,15 +4324,6 @@ food	Gastro
 #---
 food	Gastro
 -120,-46,up2025/08/25
-#---
-food	Gastro
--118,-189,up2026/07/17
-#---
-food	Gastro
--114,-60,up2026/07/09
-#---
-food	Gastro
--113,-70,up2026/07/09
 #---
 food	Gastro
 -112,-27,up2026/02/12,//
@@ -4751,22 +4419,13 @@ food	Gastro
 -47,224,up2025/11/28
 #---
 food	Gastro
--36,430,up2026/08/21
-#---
-food	Gastro
 -31,215,up2025/12/29
-#---
-food	Gastro
--28,492,up2026/08/05
 #---
 food	Gastro
 -27,226,up2025/12/29
 #---
 food	Gastro
 -27,295,up2026/05/27
-#---
-food	Gastro
--24,137,up2026/07/19
 #---
 food	Gastro
 -23,147,up2025/11/17
@@ -4781,9 +4440,6 @@ food	Gastro
 -19,241,up2026/06/26
 #---
 food	Gastro
--13,341,up2026/07/19,0.1/3/0
-#---
-food	Gastro
 -12,152,up2025/12/24
 #---
 food	Gastro
@@ -4793,7 +4449,7 @@ food	Gastro
 -8,195,up2025/08/27
 #---
 food	Gastro
--8,226,up2026/07/16
+0,0,up2026/01/04
 #---
 food	Gastro
 0,344,up2025/10/28
@@ -4803,9 +4459,6 @@ food	Gastro
 #---
 food	Gastro
 3,-361,up2025/08/22
-#---
-food	Gastro
-5,135,up2026/08/04
 #---
 food	Gastro
 7,416,up2026/01/09
@@ -4827,9 +4480,6 @@ food	Gastro
 #---
 food	Gastro
 13,275,up2025/11/20
-#---
-food	Gastro
-22,-390,up2026/07/14
 #---
 food	Gastro
 38,-57,up2025/08/14
@@ -4874,12 +4524,6 @@ food	Gastro
 86,310,up2026/01/23
 #---
 food	Gastro
-88,296,up2026/08/23
-#---
-food	Gastro
-92,-281,up2026/07/10
-#---
-food	Gastro
 97,162,up2026/05/10
 #---
 food	Gastro
@@ -4895,16 +4539,7 @@ food	Gastro
 115,-279,up2026/04/25
 #---
 food	Gastro
-117,-287,up2026/07/10
-#---
-food	Gastro
 122,237,up2025/06/29
-#---
-food	Gastro
-131,-105,up2026/07/20
-#---
-food	Gastro
-145,-296,up2026/08/31
 #---
 food	Gastro
 153,205,up2026/05/10,8/16/
@@ -4914,12 +4549,6 @@ food	Gastro
 #---
 food	Gastro
 164,-386,up2025/09/05
-#---
-food	Gastro
-165,-124,up2026/08/26
-#---
-food	Gastro
-168,-368,up2026/08/06
 #---
 food	Gastro
 168,-333,up2026/05/03
@@ -4964,9 +4593,6 @@ food	Gastro
 199,-126,up2026/02/20
 #---
 food	Gastro
-200,-116,up2026/08/03
-#---
-food	Gastro
 215,-259,up2025/07/08
 #---
 food	Gastro
@@ -4980,9 +4606,6 @@ food	Gastro
 #---
 food	Gastro
 223,-288,up2026/02/17
-#---
-food	Gastro
-224,-390,up2026/07/14
 #---
 food	Gastro
 224,-163,up2026/05/08
@@ -5012,6 +4635,9 @@ food	Gastro
 255,-395,up2025/07/08
 #---
 food	Gastro
+256,85,up2026/04/20
+#---
+food	Gastro
 257,56,up2025/07/30
 #---
 food	Gastro
@@ -5024,10 +4650,16 @@ food	Gastro
 272,-65,up2026/01/15
 #---
 food	Gastro
+274,-176,up2025/07/23
+#---
+food	Gastro
 278,-65,up2026/04/21
 #---
 food	Gastro
 279,104,up2025/08/09
+#---
+food	Gastro
+280,-157,up2025/07/14
 #---
 food	Gastro
 285,30,up2025/09/06
@@ -5134,9 +4766,6 @@ food	Gastro
 food	Gastro
 396,-252,up2025/08/11
 #---
-food	Gastro
-416,-230,up2026/07/09
-#---
 dirEnd	Gastro
 #---
 dir	SaltRock
@@ -5213,38 +4842,10 @@ food	SaltRock
 food	SaltRock
 288,13,up2024/12/17
 #---
+food	SaltRock
+405,32,up2026/02/26
+#---
 dirEnd	SaltRock
-#---
-dir	ClamRock
-#---
-food	ClamRock
--300,51,up2026/07/09
-#---
-food	ClamRock
--300,480,up2026/07/09
-#---
-food	ClamRock
--269,362,up2026/07/09
-#---
-food	ClamRock
--228,56,up2026/07/09
-#---
-food	ClamRock
--222,135,up2026/07/09
-#---
-food	ClamRock
--81,-156,up2026/07/09
-#---
-food	ClamRock
-60,-105,up2026/07/09
-#---
-food	ClamRock
-214,-69,up2026/07/09
-#---
-food	ClamRock
-285,19,up2026/07/09
-#---
-dirEnd	ClamRock
 #---
 dirEnd	- Earthworks -
 #---

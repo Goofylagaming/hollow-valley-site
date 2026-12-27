@@ -361,6 +361,7 @@ function createApp() {
   app.use("/api/mydinos", mydinosRouter);
   app.use("/api/player-milestones", require("./routes/playerMilestones"));
   app.use("/api/dino-gifts", require("./routes/dinoGifts"));
+  app.use("/api/dino-swaps", require("./routes/dinoSwaps"));
   app.use("/api/marketplace", marketplaceRouter);
   app.use("/api/skins/premium", require("./routes/premiumSkins"));
   app.use("/api/skins/promos", require("./routes/skinPromos"));
@@ -681,6 +682,8 @@ function startServer() {
       queue: (job) => require("./services/serverManagement").queueConsoleAction(job),
     });
     server.once("close", () => { if (careTimer) clearInterval(careTimer); });
+    const heatMapTimer = require("./services/heatMap").start({ getStatus: () => serverStatusService.getState() });
+    server.once("close", () => { if (heatMapTimer) clearInterval(heatMapTimer); });
     const bountyGroupTimer = require("./services/bountyGroupSync").start();
     server.once("close", () => { if (bountyGroupTimer) clearInterval(bountyGroupTimer); });
     server.once("close", () => { if (subscriberFundingTimer) clearInterval(subscriberFundingTimer); });

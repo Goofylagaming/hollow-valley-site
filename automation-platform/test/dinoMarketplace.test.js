@@ -22,6 +22,7 @@ function loadMarketplace({ transferError = null } = {}) {
   delete require.cache[storePath];
   delete require.cache[filePath];
   delete require.cache[servicePath];
+  delete require.cache[require.resolve('../src/services/dinoScrapService')];
 
   const filesState = {
     sellerPresent: true,

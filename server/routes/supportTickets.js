@@ -2,6 +2,7 @@
 const express=require("express");
 const { requireAuth, requireAdmin }=require("../middleware/requireAuth");
 const tickets=require("../services/supportTickets");
+const appeals=require("../services/banAppeals");
 const router=express.Router();
 function sameOriginJson(req,res,next) {
   let expected;
@@ -14,10 +15,13 @@ function sameOriginJson(req,res,next) {
   next();
 }
 function mapFailure(res,e) {
+  // Ban rules carry their own HTTP status.
+  if(!e.code && Number.isInteger(e.status) && e.status<500)
+    return res.status(e.status).json({code:"BAN_RULE",error:e.message});
   const status=e.code==="NOT_FOUND"?404 : e.code==="TICKET_LIMIT"?429 :
-    e.code==="TICKETS_DISABLED"?503 : e.code==="TICKET_CLOSED"?409 :
+    e.code==="TICKETS_DISABLED"?503 : ["TICKET_CLOSED","APPEAL_NOT_AVAILABLE"].includes(e.code)?409 :
     ["ADMIN_REQUIRED","STEAM_REQUIRED"].includes(e.code)?403 :
-    ["INVALID_TICKET","INVALID_REPLY","INVALID_EVIDENCE","INVALID_STATUS"].includes(e.code)?400 : 500;
+    ["INVALID_TICKET","INVALID_REPLY","INVALID_EVIDENCE","INVALID_STATUS","INVALID_DECISION"].includes(e.code)?400 : 500;
   if(status===500)console.error("[support-tickets] failed",e);
   return res.status(status).json({code:status===500?"SUPPORT_UNAVAILABLE":e.code,
     error:status===500?"Support tickets are temporarily unavailable.":e.message});
@@ -42,12 +46,24 @@ router.post("/mine/:id/replies",requireAuth,sameOriginJson,(req,res)=>{
   try{return res.json(tickets.reply(req.user,req.params.id,req.body));}
   catch(e){return mapFailure(res,e);}
 });
+router.get("/ban-appeal",requireAuth,(req,res)=>{
+  try{return res.json(appeals.mine(req.user));}
+  catch(e){return mapFailure(res,e);}
+});
+router.post("/ban-appeal",requireAuth,sameOriginJson,(req,res)=>{
+  try{return res.status(201).json(appeals.create(req.user,req.body));}
+  catch(e){return mapFailure(res,e);}
+});
 router.get("/admin",requireAdmin,(req,res)=>{
   try{return res.json({tickets:tickets.adminQueue(req.user,req.query)});}
   catch(e){return mapFailure(res,e);}
 });
 router.get("/admin/:id",requireAdmin,(req,res)=>{
-  try{return res.json(tickets.view(req.params.id,req.user));}
+  try{return res.json({...tickets.view(req.params.id,req.user),appeal:appeals.forTicket(req.user,req.params.id)});}
+  catch(e){return mapFailure(res,e);}
+});
+router.post("/admin/:id/appeal",requireAdmin,sameOriginJson,(req,res)=>{
+  try{return res.json(appeals.decide(req.user,req.params.id,req.body));}
   catch(e){return mapFailure(res,e);}
 });
 router.post("/admin/:id/replies",requireAdmin,sameOriginJson,(req,res)=>{

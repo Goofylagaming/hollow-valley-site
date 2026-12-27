@@ -9,6 +9,7 @@
 const { randomUUID } = require('node:crypto');
 const store = require('./economyStore');
 const files = require('./parkedDinoFileService');
+const escrow = require('./dinoEscrowMoves');
 const dinoScrap = require('./dinoScrapService');
 const { publicSnapshot } = require('./dinoMarketplaceService');
 
@@ -64,8 +65,6 @@ function advance(id, from, to, { outcome = null, error = null, now = Date.now() 
 function noteError(id, error) {
   db.prepare('UPDATE economy_dino_gifts SET error = ? WHERE id = ?').run(String(error.message).slice(0, 500), id);
 }
-
-const slotForGift = (id) => `gift_${id.replace(/-/g, '').slice(0, 24)}`;
 
 function publicGift(gift) {
   const { originalSlot, ...dino } = gift.snapshot;
@@ -149,32 +148,13 @@ async function sendGift({ senderSteamId, recipientSteamId, slot, requestKey, now
   return { duplicate: false, gift: publicGift(getGift(id)) };
 }
 
-// The game writes the new copy before it removes the escrow copy, so a missing
-// escrow copy means an earlier attempt already finished.
-async function moveOut(gift, move) {
-  try {
-    await move();
-  } catch (error) {
-    if (Number.isInteger(error.status) || await files.escrowExists(gift.id)) throw error;
-  }
-}
-
-const toStorage = (gift, steamId) => () =>
-  files.transferEscrowToStored({ listingId: gift.id, buyerSteamId: steamId, buyerSlot: slotForGift(gift.id) });
-
 async function deliver(gift) {
-  await moveOut(gift, toStorage(gift, gift.recipient_steam_id));
+  await escrow.deliver({ escrowId: gift.id, steamId: gift.recipient_steam_id, prefix: 'gift' });
   advance(gift.id, 'accepting', 'accepted', { outcome: 'accepted' });
 }
 
 async function giveBack(gift) {
-  try {
-    await moveOut(gift, () => files.restoreEscrowToSeller({ listingId: gift.id, sellerSteamId: gift.sender_steam_id, sellerSlot: gift.original_slot }));
-  } catch (error) {
-    if (error.code !== 'DINO_TARGET_EXISTS') throw error;
-    // The sender has since parked another dinosaur in that slot.
-    await moveOut(gift, toStorage(gift, gift.sender_steam_id));
-  }
+  await escrow.giveBack({ escrowId: gift.id, ownerSteamId: gift.sender_steam_id, originalSlot: gift.original_slot, prefix: 'gift' });
   advance(gift.id, 'returning', 'returned');
 }
 
