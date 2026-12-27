@@ -9,7 +9,7 @@
 </head>
 <body>
   <h1>Community</h1>
-  <p class="intro">Website chat, loot drops, skin contests, staff applications, dino guides and supporter queue skip. You only see the parts your role allows.</p>
+  <p class="intro">Website chat, loot drops, skin contests, creator codes, staff applications, dino guides and supporter queue skip. You only see the parts your role allows.</p>
 
   <section class="panel hidden" id="loot-panel">
     <h2>Loot drops</h2>
@@ -43,6 +43,22 @@
     <div class="msg" id="contests-msg"></div>
   </section>
 
+  <section class="panel hidden" id="codes-panel">
+    <h2>Creator codes</h2>
+    <p id="codes-note"></p>
+    <form id="code-form">
+      <label>Code <input name="code" minlength="4" maxlength="24" pattern="[A-Za-z0-9]+" title="Letters and numbers only" required></label>
+      <label>Creator's name <input name="creator" maxlength="40" required></label>
+      <label>Coins for each player <input name="amount" type="number" min="1" max="5000" value="500" required style="width:7em"></label>
+      <label>How many players <input name="maxUses" type="number" min="1" max="1000" value="100" required style="width:7em"></label>
+      <label>Days <input name="days" type="number" min="1" max="365" value="30" required style="width:5em"></label>
+      <button type="submit">Create code</button>
+    </form>
+    <p id="codes-cost"></p>
+    <div id="codes-list"></div>
+    <div class="msg" id="codes-msg"></div>
+  </section>
+
   <section class="panel hidden" id="apps-panel">
     <h2>Staff applications</h2>
     <p id="apps-note"></p>
@@ -74,6 +90,6 @@
   </section>
 
   <script src="/assets/console-page.js?v=1"></script>
-  <script src="/assets/console-community.js?v=2"></script>
+  <script src="/assets/console-community.js?v=3"></script>
 </body>
 </html>

@@ -32,6 +32,7 @@ const PERMISSIONS = Object.freeze({
   "chat.moderate": "Hide messages in the website chat",
   "events.loot": "Place and cancel map loot drops",
   "contests.manage": "Run skin contests and review entries",
+  "codes.manage": "Create and stop creator codes that give Valley Coin",
   "applications.review": "Read and decide staff applications",
   "guides.edit": "Write and publish dino guides",
   "world.rules": "Manage zones, species caps, spawn and arena points, Arena Nights and seasons",
@@ -46,7 +47,7 @@ const ROLES = Object.freeze({
   moderator: ["players.view", "players.message", "players.kick", "strikes.manage", "bans.manage", "server.save",
     "chat.moderate", "guides.edit", "help.respond", "players.teleport", "players.slay", "world.review"],
   admin: ["players.view", "players.message", "players.kick", "strikes.manage", "bans.manage", "server.save",
-    "server.restart", "ai.events", "streamers.manage", "audit.view", "chat.moderate", "events.loot", "contests.manage",
+    "server.restart", "ai.events", "streamers.manage", "audit.view", "chat.moderate", "events.loot", "contests.manage", "codes.manage",
     "applications.review", "guides.edit", "help.respond", "players.teleport", "players.slay", "world.rules", "world.review"],
 });
 

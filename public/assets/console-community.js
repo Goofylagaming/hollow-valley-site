@@ -50,6 +50,30 @@
     act("contests-msg", async () => { await api("/api/console/contests", { method: "POST", body }); say($("contests-msg"), "Contest started.", true); })();
   });
 
+  function renderCodes(c) {
+    $("codes-panel").classList.remove("hidden");
+    $("codes-note").textContent = c.enabled ? "Each player can use a code once at hollowvalleyisle.com/codes. Coins are paid by themselves."
+      : "Creator codes are off. Website setting needed: CREATOR_CODES_ENABLED=1.";
+    $("code-form").querySelector("button").disabled = !c.enabled;
+    showCodeCost();
+    $("codes-list").replaceChildren(c.codes.length ? el("table", {}, el("tbody", {}, c.codes.map((x) => el("tr", {},
+      el("td", {}, el("strong", {}, x.code)), el("td", {}, x.creator), el("td", {}, `${x.amount} coins`),
+      el("td", {}, `${x.uses} of ${x.maxUses} used${x.failed ? `, ${x.failed} payments being retried` : ""}`),
+      el("td", {}, `${x.state}, ends ${when(x.endsAt)}`),
+      el("td", {}, x.state === "running" ? el("button", { onclick: act("codes-msg", async () => { if (confirm(`Stop ${x.code}? It can't be started again.`)) await api(`/api/console/codes/${x.id}/stop`, { method: "POST", body: {} }); }) }, "Stop") : ""))))) : el("p", {}, "No codes yet."));
+  }
+  function showCodeCost() {
+    const f = $("code-form").elements;
+    $("codes-cost").textContent = `At most ${(Number(f.amount.value) * Number(f.maxUses.value)).toLocaleString("en-AU")} Valley Coin in total.`;
+  }
+  $("code-form").addEventListener("input", showCodeCost);
+  $("code-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const f = event.target.elements;
+    const body = { code: f.code.value, creator: f.creator.value, amount: Number(f.amount.value), maxUses: Number(f.maxUses.value), days: Number(f.days.value) };
+    act("codes-msg", async () => { await api("/api/console/codes", { method: "POST", body }); say($("codes-msg"), "Code created.", true); })();
+  });
+
   function renderApps(a) {
     $("apps-panel").classList.remove("hidden");
     $("apps-note").textContent = a.enabled ? `${a.list.length} waiting for review. Accepting doesn't give access: add them on the Staff page with the role you choose.`
@@ -122,6 +146,7 @@
     const d = await api("/api/console/community");
     if (d.loot) renderLoot(d.loot);
     if (d.contests) renderContests(d.contests);
+    if (d.codes) renderCodes(d.codes);
     if (d.applications) renderApps(d.applications);
     if (d.webChat) renderChat(d.webChat);
     if (d.guides && !guides) renderGuides(d.guides);
