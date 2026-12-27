@@ -568,6 +568,55 @@ function listDinoMarketplaceListings() {
   return call('/marketplace/listings');
 }
 
+function getMarketplacePrices() {
+  return call('/marketplace/prices');
+}
+
+function listDinoGifts(steamId) {
+  return call(`/dino-gifts/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+function sendDinoGift({ steamId, recipientSteamId, slot, requestKey }) {
+  return call('/dino-gifts', {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), recipientSteamId: validateSteamId(recipientSteamId), slot: String(slot || ''), requestKey },
+    timeoutMs: 25000,
+  });
+}
+
+function decideDinoGift({ steamId, giftId, decision }) {
+  return call(`/dino-gifts/${encodeURIComponent(String(giftId || ''))}/decide`, {
+    method: 'POST',
+    body: { steamId: validateSteamId(steamId), decision },
+    timeoutMs: 25000,
+  });
+}
+
+function listDinoSwaps(steamId) {
+  return call(`/dino-swaps/${encodeURIComponent(validateSteamId(steamId))}`);
+}
+
+// Two dinosaurs may move in one request, so these wait longer than a gift.
+function postDinoSwap(path, { steamId, ...body }) {
+  return call(`/dino-swaps${path}`, { method: 'POST', body: { steamId: validateSteamId(steamId), ...body }, timeoutMs: 40000 });
+}
+
+function startDinoSwap({ steamId, partnerSteamId, slot, wantedSpecies, requestKey }) {
+  return postDinoSwap('', { steamId, partnerSteamId: validateSteamId(partnerSteamId), slot: String(slot || ''), wantedSpecies, requestKey });
+}
+
+function offerDinoSwap({ steamId, swapId, slot, requestKey }) {
+  return postDinoSwap(`/${encodeURIComponent(swapId)}/offer`, { steamId, slot: String(slot || ''), requestKey });
+}
+
+function agreeDinoSwap({ steamId, swapId, offerId }) {
+  return postDinoSwap(`/${encodeURIComponent(swapId)}/agree`, { steamId, offerId: String(offerId || '') });
+}
+
+function stopDinoSwap({ steamId, swapId }) {
+  return postDinoSwap(`/${encodeURIComponent(swapId)}/stop`, { steamId });
+}
+
 function listMyDinoMarketplaceListings(steamId) {
   return call(`/marketplace/listings/mine/${encodeURIComponent(validateSteamId(steamId))}`);
 }
@@ -1160,6 +1209,15 @@ module.exports = {
   getDinoMarketplaceState,
   listDinoMarketplaceListings,
   listMyDinoMarketplaceListings,
+  getMarketplacePrices,
+  listDinoGifts,
+  sendDinoGift,
+  decideDinoGift,
+  listDinoSwaps,
+  startDinoSwap,
+  offerDinoSwap,
+  agreeDinoSwap,
+  stopDinoSwap,
   createDinoMarketplaceListing,
   cancelDinoMarketplaceListing,
   buyDinoMarketplaceListing,

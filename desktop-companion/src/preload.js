@@ -50,6 +50,7 @@ if (onSite()) {
       },
       overlay: {
         toggle: () => ipcRenderer.invoke("hv:overlay:toggle"),
+        arrange: (on) => ipcRenderer.invoke("hv:overlay:arrange", on === true),
         onState: (fn) => listen("hv:overlay:state", fn),
       },
       signOut: () => ipcRenderer.invoke("hv:sign-out"),
@@ -86,7 +87,14 @@ if (onSite()) {
 
   if (ROLE === "overlay") {
     // The overlay shows how many voice players are near you (a count, never names).
-    Object.assign(api, { voice: { onState: (fn) => listen("hv:voice:state", fn) } });
+    Object.assign(api, {
+      voice: { onState: (fn) => listen("hv:voice:state", fn) },
+      arrange: {
+        onState: (fn) => listen("hv:overlay:arranging", fn),
+        drag: (step) => ipcRenderer.send("hv:overlay:drag", step),
+        done: () => ipcRenderer.send("hv:overlay:arrange-done"),
+      },
+    });
   }
 
   contextBridge.exposeInMainWorld("hvCompanion", Object.freeze(api));

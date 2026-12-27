@@ -22,6 +22,10 @@
   const nearby = document.getElementById("voice-nearby");
   const slowNotice = document.getElementById("voice-slow-notice");
   const talking = document.getElementById("voice-talking");
+  const modeSelect = document.getElementById("voice-mode");
+  const talkButton = document.getElementById("voice-talk");
+  const heardPanel = document.getElementById("voice-heard");
+  const heardList = document.getElementById("voice-heard-list");
   if (!label || !detail || !enableButton || !muteButton || !nearby) return;
 
   const GATE_RMS = 0.02;
@@ -59,6 +63,105 @@
   let firstOpenReported = false;
   // Device and volume choices from the app (Voice settings). Browsers keep the defaults.
   const prefs = { micId: "", speakerId: "", volume: 1 };
+  // Push-to-talk on this page. The Windows app has its own hold-to-talk that
+  // works over the game, so there the page always stays on open mic.
+  const MODE_KEY = "hv-voice-mode";
+  const TALK_KEY = "KeyV";
+  let pushToTalk = !host && readMode() === "push";
+  let talkHeld = false;
+  // Voices heard recently, so one can be turned down. A voice is only listed
+  // after it has been heard, under a number instead of a name, and stays for
+  // the same time wherever that player goes. The list never shows who is near.
+  const HEARD_MS = 60_000;
+  const heardVoices = new Map();
+  let heardCount = 0;
+
+  function readMode() {
+    try { return window.localStorage.getItem(MODE_KEY); } catch { return null; }
+  }
+
+  function mayTalk() {
+    return !muted && (!pushToTalk || talkHeld);
+  }
+
+  function setTalking(held) {
+    const next = held === true && pushToTalk && !muted && Boolean(gatedTrack);
+    if (next === talkHeld) return;
+    talkHeld = next;
+    if (gatedTrack) gatedTrack.enabled = mayTalk();
+    if (!talkHeld) speaking = false;
+    if (talkButton) talkButton.setAttribute("aria-pressed", talkHeld ? "true" : "false");
+    if (label.dataset.state === "on") setState("on");
+  }
+
+  function setPushToTalk(on) {
+    setTalking(false);
+    pushToTalk = on && !host;
+    try { window.localStorage.setItem(MODE_KEY, pushToTalk ? "push" : "open"); } catch { /* private window */ }
+    if (gatedTrack) gatedTrack.enabled = mayTalk();
+    speaking = false;
+    if (label.dataset.state === "on") setState("on");
+  }
+
+  function voiceVolume(identity) {
+    const voice = heardVoices.get(identity);
+    return voice ? voice.volume : 1;
+  }
+
+  function noteHeard(identity, now) {
+    let voice = heardVoices.get(identity);
+    if (!voice) {
+      heardCount += 1;
+      voice = { number: heardCount, volume: 1, heardAt: now, talking: false, row: null, note: null };
+      heardVoices.set(identity, voice);
+    }
+    voice.heardAt = now;
+    voice.talking = true;
+  }
+
+  function voiceRow(voice) {
+    const row = document.createElement("li");
+    const name = document.createElement("label");
+    const slider = document.createElement("input");
+    const note = document.createElement("span");
+    slider.type = "range";
+    slider.min = "0";
+    slider.max = "100";
+    slider.step = "5";
+    slider.value = String(Math.round(voice.volume * 100));
+    slider.id = `voice-heard-${voice.number}`;
+    name.htmlFor = slider.id;
+    name.textContent = `Voice ${voice.number}`;
+    slider.addEventListener("input", () => {
+      const value = Number(slider.value);
+      voice.volume = Number.isFinite(value) ? Math.min(1, Math.max(0, value / 100)) : 1;
+      applyVolumes();
+    });
+    row.append(name, slider, note);
+    voice.row = row;
+    voice.note = note;
+    return row;
+  }
+
+  function renderHeard(now) {
+    if (!heardPanel || !heardList) return;
+    let shown = 0;
+    for (const voice of heardVoices.values()) {
+      const recent = Boolean(room) && now - voice.heardAt < HEARD_MS;
+      if (recent) {
+        shown += 1;
+        if (!voice.row) heardList.append(voiceRow(voice));
+        const text = voice.talking ? "Talking" : (voice.volume === 0 ? "Silenced" : "");
+        if (voice.note.textContent !== text) voice.note.textContent = text;
+      } else if (voice.row) {
+        // The chosen volume is kept for when this voice is heard again.
+        voice.row.remove();
+        voice.row = null;
+        voice.note = null;
+      }
+    }
+    heardPanel.hidden = shown === 0;
+  }
 
   function withTimeout(promise, ms) {
     let timer = 0;
@@ -132,7 +235,10 @@
     const copy = STATUS[state] || STATUS.offline;
     label.dataset.state = state === "not-on-server" ? "offline" : state;
     label.textContent = copy[0];
-    if (state === "on" && speaking) detail.textContent = "Microphone is open and sending your voice.";
+    if (state === "on" && pushToTalk) {
+      label.textContent = talkHeld ? "Talking" : "Push to talk";
+      detail.textContent = talkHeld ? "Sending your voice. Let go to stop." : "Hold the button to talk. Nothing is sent until you do.";
+    } else if (state === "on" && speaking) detail.textContent = "Microphone is open and sending your voice.";
     else detail.textContent = customDetail || copy[1];
     if (steamLink) steamLink.hidden = state !== "signed-out" && state !== "steam";
     const retry = state === "connecting" || state === "blocked" || state === "offline" || state === "not-on-server";
@@ -142,6 +248,7 @@
     muteButton.hidden = state !== "on" && state !== "muted";
     muteButton.textContent = state === "muted" ? "Unmute" : "Mute";
     muteButton.setAttribute("aria-pressed", state === "muted" ? "true" : "false");
+    if (talkButton) talkButton.hidden = !(pushToTalk && state === "on");
     reportToApp(state);
   }
 
@@ -167,7 +274,8 @@
   function setMuted(next) {
     if (!gatedTrack) return;
     muted = next;
-    gatedTrack.enabled = !muted;
+    if (muted) setTalking(false);
+    gatedTrack.enabled = mayTalk();
     speaking = false;
     setState(muted ? "muted" : "on");
   }
@@ -268,12 +376,16 @@
   }
 
   function applyVolumes() {
+    const now = Date.now();
+    for (const voice of heardVoices.values()) voice.talking = false;
     let heard = 0;
     let someoneTalking = false;
     if (room && room.remoteParticipants) {
       for (const participant of room.remoteParticipants.values()) {
         const row = latest.get(participant.identity);
-        const volume = row && row.audible ? row.gain * prefs.volume : 0;
+        const inRange = Boolean(row && row.audible && row.gain > 0 && prefs.volume > 0);
+        if (inRange && participant.isSpeaking) noteHeard(participant.identity, now);
+        const volume = inRange ? row.gain * prefs.volume * voiceVolume(participant.identity) : 0;
         try {
           if (typeof participant.setVolume === "function") participant.setVolume(volume);
           if (participant.audioTrackPublications) {
@@ -282,13 +394,14 @@
             }
           }
         } catch { /* missing audio output must not stop the poll */ }
-        if (volume > 0) {
+        if (inRange) {
           heard += 1;
           if (participant.isSpeaking) someoneTalking = true;
         }
       }
     }
     showNearby(heard, someoneTalking);
+    renderHeard(now);
   }
 
   function silenceAll() {
@@ -297,6 +410,7 @@
   }
 
   function releaseMic() {
+    setTalking(false);
     clearInterval(gateTimer);
     gateTimer = 0;
     speaking = false;
@@ -364,7 +478,7 @@
     let holdUntil = 0;
     gateTimer = setInterval(() => {
       if (!audioContext) return;
-      if (muted || audioContext.state !== "running") {
+      if (!mayTalk() || audioContext.state !== "running") {
         micLevel = 0;
         gain.gain.setTargetAtTime(0, audioContext.currentTime, 0.01);
         speaking = false;
@@ -374,7 +488,8 @@
       micLevel = rms;
       const now = performance.now();
       if (rms >= GATE_RMS) holdUntil = now + GATE_HOLD_MS;
-      const open = now < holdUntil;
+      // Holding the talk button is the switch, so quiet speech is sent too.
+      const open = pushToTalk || now < holdUntil;
       gain.gain.setTargetAtTime(open ? 1 : 0, audioContext.currentTime, 0.015);
       if (open !== speaking) {
         speaking = open;
@@ -419,7 +534,7 @@
     if (!published) {
       await room.localParticipant.publishTrack(gatedTrack, { source, dtx: true, red: true });
     }
-    gatedTrack.enabled = !muted;
+    gatedTrack.enabled = mayTalk();
   }
 
   function scheduleRefresh(expiresAt) {
@@ -636,6 +751,37 @@
   muteButton.addEventListener("click", () => {
     setMuted(!muted);
   });
+
+  if (modeSelect) {
+    if (host) modeSelect.disabled = true;
+    modeSelect.value = pushToTalk ? "push" : "open";
+    modeSelect.addEventListener("change", () => { setPushToTalk(modeSelect.value === "push"); });
+  }
+  if (talkButton) {
+    talkButton.addEventListener("pointerdown", (event) => {
+      if (event.button) return;
+      event.preventDefault();
+      // Keep the hold when a finger slides off the button.
+      try { talkButton.setPointerCapture(event.pointerId); } catch { /* not supported */ }
+      setTalking(true);
+    });
+    for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      talkButton.addEventListener(name, () => { setTalking(false); });
+    }
+    talkButton.addEventListener("contextmenu", (event) => { event.preventDefault(); });
+  }
+  const isTalkKey = (event) => event.code === TALK_KEY
+    || (event.target === talkButton && (event.code === "Space" || event.code === "Enter"));
+  document.addEventListener("keydown", (event) => {
+    if (!pushToTalk || !isTalkKey(event) || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.target && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName || "") && event.target.type !== "range") return;
+    event.preventDefault();
+    if (!event.repeat) setTalking(true);
+  });
+  document.addEventListener("keyup", (event) => { if (isTalkKey(event)) setTalking(false); });
+  // Never leave the microphone sending when the page loses the key or finger.
+  window.addEventListener("blur", () => { setTalking(false); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) setTalking(false); });
 
   if (host) {
     host.onCommand((command) => {

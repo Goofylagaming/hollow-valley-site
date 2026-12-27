@@ -1,12 +1,14 @@
 'use strict';
 
 // Dino Care (roadmap #32): a signed-in player pays Valley Coin to heal their own
-// live dinosaur to full health, or to free it when it is stuck in terrain.
+// live dinosaur to full health, free it when it is stuck in terrain, refill its
+// food and water, or top up its diet.
 // Each service has its own price and cooldown, and neither works within the
 // recent-combat lockout, so they can't be used to escape or win a fight.
 // Coins are refunded when the game refuses or the command never reaches it.
 //
-// Off unless DINO_CARE_ENABLED=true.
+// Off unless DINO_CARE_ENABLED=true. Feeding and diet have their own switches
+// too, because they need AdminActions v011 and CommandBridge v006.11.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -45,10 +47,20 @@ if (!db.prepare('PRAGMA table_info(dino_care_requests)').all().some((c) => c.nam
 }
 
 const SERVICES = Object.freeze({
-  heal: { verb: 'self_heal', label: 'Heal', costEnv: 'DINO_CARE_HEAL_COST', cost: 500,
+  heal: { verb: 'self_heal', label: 'Heal', blurb: 'Restore your dinosaur to full health.',
+    costEnv: 'DINO_CARE_HEAL_COST', cost: 500,
     cooldownEnv: 'DINO_CARE_HEAL_COOLDOWN_SECONDS', cooldown: 30 * 60 },
-  unstuck: { verb: 'unstuck', label: 'Unstuck', costEnv: 'DINO_CARE_UNSTUCK_COST', cost: 150,
+  unstuck: { verb: 'unstuck', label: 'Unstuck', blurb: 'Lift your dinosaur out of terrain to the nearest clear spot.',
+    costEnv: 'DINO_CARE_UNSTUCK_COST', cost: 150,
     cooldownEnv: 'DINO_CARE_UNSTUCK_COOLDOWN_SECONDS', cooldown: 10 * 60 },
+  feed: { verb: 'self_feed', label: 'Food and water', blurb: 'Fill your dinosaur\'s food and water.',
+    enabledEnv: 'DINO_CARE_FEED_ENABLED', costEnv: 'DINO_CARE_FEED_COST', cost: 300,
+    cooldownEnv: 'DINO_CARE_FEED_COOLDOWN_SECONDS', cooldown: 60 * 60 },
+  diet: { verb: 'self_diet', label: 'Diet', blurb: 'Top up all three nutrients to a full bar.',
+    enabledEnv: 'DINO_CARE_DIET_ENABLED', costEnv: 'DINO_CARE_DIET_COST', cost: 1000,
+    cooldownEnv: 'DINO_CARE_DIET_COOLDOWN_SECONDS', cooldown: 4 * 3600,
+    // Raw size of a full nutrient bar on a fully grown dinosaur; the mod scales it by growth.
+    tokens: (env) => [String(integer(env.DINO_CARE_DIET_FULL_VALUE, 3500, { min: 1, max: 9999 }))] },
 });
 // confirmed and unknown (may have run) start the cooldown; refused and failed don't.
 const COOLDOWN_STATUSES = ['confirmed', 'unknown'];
@@ -66,8 +78,10 @@ function integer(value, fallback, { min = 0, max = 1000000 } = {}) {
 function config(env = process.env) {
   const services = {};
   for (const [key, s] of Object.entries(SERVICES)) {
+    if (s.enabledEnv && !flag(env[s.enabledEnv])) continue;
     services[key] = {
       label: s.label,
+      blurb: s.blurb,
       cost: integer(env[s.costEnv], s.cost, { min: 0, max: 100000 }),
       cooldownSeconds: integer(env[s.cooldownEnv], s.cooldown, { min: 60, max: 24 * 3600 }),
     };
@@ -93,7 +107,7 @@ function validateSteamId(value) {
 }
 function validateService(value) {
   const key = String(value || '');
-  if (!Object.prototype.hasOwnProperty.call(SERVICES, key)) throw serviceError(400, 'DINO_CARE_UNKNOWN', 'Choose heal or unstuck.');
+  if (!Object.prototype.hasOwnProperty.call(SERVICES, key)) throw serviceError(400, 'DINO_CARE_UNKNOWN', 'Choose a Dino Care service.');
   return key;
 }
 
@@ -148,8 +162,8 @@ async function request(steamIdInput, serviceInput, {
   const service = validateService(serviceInput);
   const current = state(steamId, { now, env });
   const svc = current.services[service];
-  if (!svc.eligible) {
-    const [status, code, message] = REFUSALS[svc.reason];
+  if (!svc?.eligible) {
+    const [status, code, message] = REFUSALS[svc?.reason || 'disabled'];
     throw serviceError(status, code, message, { state: current });
   }
 
@@ -182,7 +196,10 @@ async function request(steamIdInput, serviceInput, {
 
   try {
     const result = await audit.run('player_action', `dino_care_${service}`, { steamId, requestId: id, cost },
-      () => runCommand({ steamId, service: SERVICES[service].verb }),
+      () => runCommand({
+        steamId, service: SERVICES[service].verb,
+        ...(SERVICES[service].tokens ? { tokens: SERVICES[service].tokens(env) } : {}),
+      }),
       (value) => ({ confirmed: value?.outcome?.state === 'confirmed', message: value?.outcome?.message || null }));
     const message = result?.outcome?.message || `${svc.label} applied.`;
     finish('confirmed', message);

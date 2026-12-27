@@ -2,6 +2,7 @@ const express = require("express");
 const { randomUUID } = require("node:crypto");
 const { requireAuth, requireAdmin } = require("../middleware/requireAuth");
 const automation = require("../services/automationWebsiteClient");
+const wishlist = require("../services/marketWishlist");
 
 const router = express.Router();
 
@@ -173,6 +174,56 @@ router.get("/listings", async (_req, res) => {
   }
 });
 
+// Prices similar dinosaurs sold for in the last 90 days. No player names.
+router.get("/prices", async (_req, res) => {
+  try {
+    res.json(await automation.getMarketplacePrices());
+  } catch (error) {
+    const mapped = mapAutomationError(error, "Could not read past prices.");
+    res.status(mapped.status).json(mapped.body);
+  }
+});
+
+// Wishlist: what a player is looking for, with the listings that match now.
+function wishlistRoute(handler) {
+  return async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (!/^\d{17}$/.test(String(req.user?.steam_id || ""))) {
+      return res.status(400).json({ error: "Your Steam account is not linked. Please sign in with Steam first." });
+    }
+    try {
+      return res.json(await handler(String(req.user.steam_id), req));
+    } catch (error) {
+      const mapped = mapAutomationError(error, "Could not read your wishlist.");
+      return res.status(mapped.status).json(mapped.body);
+    }
+  };
+}
+
+// Wishes with the current listings that match each one, never the player's own.
+async function wishesWithListings(steamId) {
+  const wishes = wishlist.list(steamId);
+  if (!wishes.length) return [];
+  const [all, mine] = await Promise.all([automation.listDinoMarketplaceListings(), automation.listMyDinoMarketplaceListings(steamId)]);
+  const own = new Set((mine.listings || []).map((listing) => String(listing.id)));
+  const listings = (all.listings || []).map(mapListing).filter((listing) => !own.has(String(listing.id)));
+  return wishes.map((wish) => ({ ...wish, listings: wishlist.matches(wish, listings) }));
+}
+
+async function wishlistMatches(steamId) {
+  const found = (await wishesWithListings(steamId)).flatMap((wish) => wish.listings);
+  return [...new Map(found.map((listing) => [String(listing.id), listing])).values()];
+}
+
+router.get("/wishlist", requireAuth, wishlistRoute(async (steamId) => ({
+  wishes: (await wishesWithListings(steamId)).map(({ listings, ...wish }) => ({ ...wish, matches: listings.map((listing) => listing.id) })),
+  limit: wishlist.MAX_WISHES,
+})));
+
+router.post("/wishlist", requireAuth, wishlistRoute((steamId, req) => ({ ok: true, wish: wishlist.add(steamId, req.body || {}) })));
+
+router.delete("/wishlist/:id", requireAuth, wishlistRoute((steamId, req) => ({ ok: wishlist.remove(steamId, req.params.id) })));
+
 router.get("/listings/mine", requireAuth, async (req, res) => {
   if (!req.user?.steam_id) {
     return res.status(400).json({ error: "Your Steam account is not linked. Please sign in with Steam first." });
@@ -251,3 +302,4 @@ router.post("/listings/:id/buy", requireAuth, async (req, res) => {
 });
 
 module.exports = router;
+module.exports.wishlistMatches = wishlistMatches;

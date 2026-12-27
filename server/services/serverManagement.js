@@ -99,7 +99,8 @@ const CONSOLE_ACTIONS = Object.freeze({
   set_growth: { label: "Growth multiplier", cooldownMs: 10_000,
     params: (p) => ({ value: consoleNumber(p.value, "Growth multiplier", 1, 5, { step: 0.5 }) }) },
   set_ai_density: { label: "AI density", cooldownMs: 10_000,
-    params: (p) => ({ value: consoleNumber(p.value, "AI density", 0, 2, { step: 0.1 }) }) },
+    // liveOnly (agent v0.9.5+) changes the running game and leaves Game.ini alone.
+    params: (p) => ({ value: consoleNumber(p.value, "AI density", 0, 2, { step: 0.1 }), ...(p.liveOnly === true ? { liveOnly: true } : {}) }) },
   set_ai_spawning: { label: "AI spawning", cooldownMs: 10_000,
     params: (p) => {
       if (typeof p.enabled !== "boolean") reject("Choose AI on or off.");
@@ -357,6 +358,8 @@ function normalizeHeartbeat(source = {}) {
     consoleActions: source.consoleActions === true,
     staffActions: source.staffActions === true,
     worldActions: source.worldActions === true,
+    liveAiDensity: source.liveAiDensity === true,
+    performance: normalizePerformance(source.performance),
     settings: normalizeSettings(source.settings),
     gameIni: normalizeGameIni(source.gameIni),
     eventAi: normalizeEventAi(source.eventAi),
@@ -366,6 +369,19 @@ function normalizeHeartbeat(source = {}) {
 function finiteOr(value, min, max) {
   const n = Number(value);
   return value !== null && value !== "" && Number.isFinite(n) && n >= min && n <= max ? n : null;
+}
+// Memory of the game process and the PC, and the ServerFps mod's last summary (agent v0.9.5).
+function normalizePerformance(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const fpsAt = Date.parse(raw.fpsAt);
+  return {
+    gameMemoryMb: finiteOr(raw.gameMemoryMb, 0, 1e7),
+    freeMemoryMb: finiteOr(raw.freeMemoryMb, 0, 1e7),
+    totalMemoryMb: finiteOr(raw.totalMemoryMb, 1, 1e7),
+    avgFps: finiteOr(raw.avgFps, 0, 1000),
+    minFps: finiteOr(raw.minFps, 0, 1000),
+    fpsAt: Number.isFinite(fpsAt) ? new Date(fpsAt).toISOString() : null,
+  };
 }
 function normalizeSettings(raw) {
   if (!raw || typeof raw !== "object") return null;
@@ -409,6 +425,8 @@ function normalizeBackups(raw) {
     files: finiteOr(raw.files, 0, 1e7),
     bytes: finiteOr(raw.bytes, 0, 1e13),
     count: finiteOr(raw.count, 0, 10000),
+    damaged: finiteOr(raw.damaged, 0, 1e6),
+    lastGood: /^\d{8}-\d{6}$/.test(String(raw.lastGood || "")) ? String(raw.lastGood) : null,
     message: scrubLogLine(raw.message || ""),
   };
 }

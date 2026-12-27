@@ -43,6 +43,17 @@ function allowPermission(permission, requestingUrl, site = SITE) {
   return permission === "media" && u.pathname.startsWith("/voice");
 }
 
+const TRADE_TITLES = {
+  gift: (t) => `${t.from} sent you a ${t.species}`,
+  "swap-offer": (t) => `${t.from} wants to swap a ${t.species}`,
+  "swap-agree": (t) => `${t.from} offered a ${t.species}`,
+};
+const TRADE_BODIES = {
+  gift: "Accept or decline it in My Dinosaur.",
+  "swap-offer": "Offer one of yours in My Dinosaur, or decline.",
+  "swap-agree": "Check both dinosaurs in My Dinosaur, then agree or stop.",
+};
+
 // Compare two summaries and return the alerts worth a desktop notification.
 // The first reading never alerts. `notified` remembers event ids already announced.
 function alerts(prev, next, now = Date.now(), notified = new Set()) {
@@ -85,6 +96,18 @@ function alerts(prev, next, now = Date.now(), notified = new Set()) {
     if (fresh.length === 1) out.push({ kind: "messages", title: `Message from ${fresh[0].from}`, body: fresh[0].preview, section: "friends" });
     else if (fresh.length > 1) out.push({ kind: "messages", title: `${fresh.length} new messages`, body: [...new Set(fresh.map((m) => m.from))].join(", "), section: "friends" });
   }
+  // Gifts, swaps and wishlist matches (1.8.0). The first reading only sets the
+  // starting point, so what was already waiting doesn't pop up at every start.
+  if (next.trades) {
+    const items = [
+      ...(next.trades.waiting || []).map((t) => ({ key: "trade:" + t.id, title: TRADE_TITLES[t.kind]?.(t) || "A trade is waiting", body: TRADE_BODIES[t.kind] || "Open My Dinosaur to answer it." })),
+      ...(next.trades.matches || []).map((m) => ({ key: "wish:" + m.id, title: `${m.species} on your wishlist is for sale`, body: `${Number(m.price).toLocaleString("en-AU")} Valley Coin on the player market.` })),
+    ];
+    const fresh = items.filter((t) => !notified.has(t.key));
+    for (const t of fresh) notified.add(t.key);
+    if (prev?.trades && fresh.length === 1) out.push({ kind: "trades", title: fresh[0].title, body: fresh[0].body, section: "dinos" });
+    else if (prev?.trades && fresh.length > 1) out.push({ kind: "trades", title: `${fresh.length} trades to look at`, body: fresh.slice(0, 3).map((t) => t.title).join(", "), section: "dinos" });
+  }
   // Territory Wars (1.7.0): your group's fights, captures and the war window.
   if (prev?.territory && next.territory && Array.isArray(next.territory.zones)) {
     const before = new Map((prev.territory.zones || []).map((z) => [z.key, z]));
@@ -125,12 +148,12 @@ function trayText(summary) {
 const DEFAULT_SETTINGS = Object.freeze({
   hotkeys: Object.freeze({ talk: "F8", voiceWindow: "CommandOrControl+Shift+V", overlay: "CommandOrControl+Shift+O" }),
   voice: Object.freeze({ mode: "open", autoConnect: false, micId: "", speakerId: "", volume: 1, holdKey: "Mouse4" }),
-  overlay: Object.freeze({ enabled: false, clickThrough: true, opacity: 0.9, corner: "top-right", size: 300 }),
+  overlay: Object.freeze({ enabled: false, clickThrough: true, opacity: 0.9, corner: "top-right", size: 300, x: null, y: null }),
   app: Object.freeze({ closeToTray: true, launchAtLogin: false, alerts: true, startInTray: false, discordPresence: true }),
   // What happens when The Isle starts and stops on this computer.
   game: Object.freeze({ autoVoice: true, autoOverlay: false }),
   // Which desktop alerts to show (app.alerts switches them all off).
-  alerts: Object.freeze({ server: true, events: true, friends: true, messages: true, loot: true, territory: true, updates: true }),
+  alerts: Object.freeze({ server: true, events: true, friends: true, messages: true, loot: true, territory: true, trades: true, updates: true }),
 });
 const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
 const MODIFIERS = new Set(["CommandOrControl", "Control", "Ctrl", "Alt", "Shift", "Super"]);
@@ -194,6 +217,8 @@ function sanitizeSettings(input) {
       clickThrough: pick(ov.clickThrough, bool, d.overlay.clickThrough),
       opacity: Number.isFinite(ov.opacity) ? Math.min(1, Math.max(0.3, Math.round(ov.opacity * 100) / 100)) : d.overlay.opacity,
       corner: pick(ov.corner, (v) => CORNERS.includes(v), d.overlay.corner),
+      // Where the overlay was dragged to, in screen pixels. Null means the chosen corner.
+      ...(Number.isFinite(ov.x) && Number.isFinite(ov.y) ? { x: Math.round(ov.x), y: Math.round(ov.y) } : { x: null, y: null }),
       size: Number.isFinite(ov.size) ? Math.min(480, Math.max(220, Math.round(ov.size))) : d.overlay.size,
     },
     app: { closeToTray: pick(ap.closeToTray, bool, d.app.closeToTray), launchAtLogin: pick(ap.launchAtLogin, bool, d.app.launchAtLogin), alerts: pick(ap.alerts, bool, d.app.alerts), startInTray: pick(ap.startInTray, bool, d.app.startInTray), discordPresence: pick(ap.discordPresence, bool, d.app.discordPresence) },
@@ -208,6 +233,20 @@ function overlayBounds(workArea, corner, size, margin = 16) {
   const left = corner.endsWith("left") ? workArea.x + margin : workArea.x + workArea.width - w - margin;
   const top = corner.startsWith("top") ? workArea.y + margin : workArea.y + workArea.height - h - margin;
   return { x: left, y: top, width: w, height: h };
+}
+
+// Where the overlay goes: the spot it was dragged to, kept fully on the nearest
+// screen (a monitor may be gone since), or the chosen corner of the main screen.
+function overlayPlace(overlay, primaryArea, areas = [primaryArea]) {
+  const corner = overlayBounds(primaryArea, overlay.corner, overlay.size);
+  if (!Number.isFinite(overlay.x) || !Number.isFinite(overlay.y)) return corner;
+  const { width, height } = corner;
+  const spots = areas.map((a) => ({
+    x: Math.max(a.x, Math.min(overlay.x, a.x + a.width - width)),
+    y: Math.max(a.y, Math.min(overlay.y, a.y + a.height - height)),
+  }));
+  const away = (s) => Math.hypot(s.x - overlay.x, s.y - overlay.y);
+  return { ...spots.sort((a, b) => away(a) - away(b))[0], width, height };
 }
 
 // Map an alert's kind to its switch (event alerts use "events").
@@ -235,4 +274,4 @@ function redact(text) {
     .replace(/("?(?:micId|speakerId)"?\s*[:=]\s*")[^"]*"/g, '$1[device]"');
 }
 
-module.exports = { HOLD_KEYS, validHoldKey, mouseHoldKey, alertAllowed, STEAM_APP_ID, GAME_LAUNCH_URL, gameRunning, redact, SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowedInFrame, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds };
+module.exports = { HOLD_KEYS, validHoldKey, mouseHoldKey, alertAllowed, STEAM_APP_ID, GAME_LAUNCH_URL, gameRunning, redact, SITE, EVENT_SOON_MS, DEFAULT_SETTINGS, isAppUrl, allowedInWindow, allowedInFrame, allowPermission, alerts, trayText, validAccelerator, sanitizeSettings, overlayBounds, overlayPlace };

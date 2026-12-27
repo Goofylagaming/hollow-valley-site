@@ -71,7 +71,7 @@ function overlayState(steamId, { status = serverStatus.getState(), feed = fastFe
     groupMembers: mates,
     // Quick actions the overlay can offer as hotkeys; each has its own page and checks.
     actions: [
-      { id: "dino-care", label: "Heal or unstuck", api: "/api/dino-care" },
+      { id: "dino-care", label: "Dino Care", api: "/api/dino-care" },
       { id: "body-drop", label: "Body drop", page: "/bodydrop" },
       { id: "dino-storage", label: "Park or redeem", page: "/mydinos" },
       ...(group ? [{ id: "teleport", label: "Teleport to group", api: "/api/teleport" }] : []),

@@ -93,6 +93,7 @@ async function createDinoListing({ sellerSteamId, slot, price, idempotencyKey })
     return { duplicate: true, listing: existing };
   }
 
+  require('./dinoScrapService').assertNotBeingScrapped(seller, selectedSlot);
   const state = await files.readStoredDino(seller, selectedSlot);
   const listingId = randomUUID();
   const snapshot = publicSnapshot(state, selectedSlot);
@@ -532,6 +533,31 @@ function listPublicListings({ limit = 100 } = {}) {
   }));
 }
 
+// What similar dinosaurs sold for on the player market. Grouped by species and
+// size, with no names, so a price can be judged before buying or selling.
+function priceHistory({ days = 90 } = {}) {
+  const { tierForDino } = require('./dinoScrapService');
+  const groups = new Map();
+  const rows = store.db.prepare(`
+    SELECT price, snapshot_json, sold_at FROM economy_dino_listings
+    WHERE status = 'sold' AND sold_at >= datetime('now', ?) ORDER BY sold_at DESC LIMIT 5000
+  `).all(`-${days} days`);
+  for (const row of rows) {
+    const dino = JSON.parse(row.snapshot_json);
+    if (!dino.species) continue;
+    const tier = tierForDino(dino);
+    const key = `${dino.species}|${tier}`;
+    if (!groups.has(key)) groups.set(key, { species: dino.species, tier, prices: [], lastSoldAt: row.sold_at });
+    groups.get(key).prices.push(Number(row.price));
+  }
+  return [...groups.values()].map(({ prices, ...group }) => {
+    prices.sort((a, b) => a - b);
+    const middle = Math.floor(prices.length / 2);
+    const median = prices.length % 2 ? prices[middle] : Math.round((prices[middle - 1] + prices[middle]) / 2);
+    return { ...group, sold: prices.length, low: prices[0], median, high: prices.at(-1) };
+  }).sort((a, b) => a.species.localeCompare(b.species) || a.tier.localeCompare(b.tier));
+}
+
 function listSellerListings(sellerSteamId, { limit = 100 } = {}) {
   return store.listDinoListings({ sellerSteamId, limit });
 }
@@ -549,6 +575,7 @@ module.exports = {
   buyDinoListing,
   listPublicListings,
   listSellerListings,
+  priceHistory,
   finalizeSale,
   refundReservation,
   reconcileDinoListings,

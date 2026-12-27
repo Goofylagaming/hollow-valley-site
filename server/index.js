@@ -360,6 +360,8 @@ function createApp() {
   app.use("/api/dashboard", dashboardRouter);
   app.use("/api/mydinos", mydinosRouter);
   app.use("/api/player-milestones", require("./routes/playerMilestones"));
+  app.use("/api/dino-gifts", require("./routes/dinoGifts"));
+  app.use("/api/dino-swaps", require("./routes/dinoSwaps"));
   app.use("/api/marketplace", marketplaceRouter);
   app.use("/api/skins/premium", require("./routes/premiumSkins"));
   app.use("/api/skins/promos", require("./routes/skinPromos"));
@@ -485,7 +487,7 @@ function createApp() {
     if (process.env.COMPANION_ENABLED !== "1") return next();
     res.sendFile(path.join(__dirname, "..", "public", "companion.html"));
   });
-  // Companion download page: shown with the companion, not linked in the menu yet.
+  // Companion download page (linked under More in the menu), shown with the companion.
   app.get("/download", (req, res, next) => {
     if (process.env.COMPANION_ENABLED !== "1") return next();
     res.sendFile(path.join(__dirname, "..", "public", "download.html"));
@@ -674,6 +676,14 @@ function startServer() {
       getStatus: () => serverStatusService.getState(),
     });
     server.once("close", () => { if (alertTimer) clearInterval(alertTimer); });
+    const careTimer = require("./services/serverCare").start({
+      getHealth: () => require("./services/serverManagement").heartbeat(),
+      getStatus: () => serverStatusService.getState(),
+      queue: (job) => require("./services/serverManagement").queueConsoleAction(job),
+    });
+    server.once("close", () => { if (careTimer) clearInterval(careTimer); });
+    const heatMapTimer = require("./services/heatMap").start({ getStatus: () => serverStatusService.getState() });
+    server.once("close", () => { if (heatMapTimer) clearInterval(heatMapTimer); });
     const bountyGroupTimer = require("./services/bountyGroupSync").start();
     server.once("close", () => { if (bountyGroupTimer) clearInterval(bountyGroupTimer); });
     server.once("close", () => { if (subscriberFundingTimer) clearInterval(subscriberFundingTimer); });

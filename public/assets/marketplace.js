@@ -339,16 +339,19 @@ async function loadListings() {
         const buyEnabled = marketplaceState.p2pBuyEnabled === true && !isMine;
         const buttonText = isMine ? "Your Listing" : marketplaceState.p2pBuyEnabled === true ? "Buy" : "Buying Coming Online";
         const mutations = Array.isArray(listing.mutations) ? listing.mutations : [];
-        return `<div class="storage-card">
+        return `<div class="storage-card" data-listing="${escapeHtml(listing.id)}" data-species="${escapeHtml(listing.species_id)}" data-size="${Number(listing.size_percent || 0)}" data-prime="${listing.is_prime ? "true" : "false"}">
           <h3>${escapeHtml(listing.nickname || species.name)}</h3>
+          <div data-wish-match hidden><small>★ On your wishlist</small></div>
           <small>${Number(listing.size_percent || 0)}% growth${listing.gender ? ` · ${escapeHtml(listing.gender)}` : ""}${listing.is_prime ? " · PRIME" : ""}</small>
           ${mutations.length ? `<div class="market-listing-meta">${mutations.slice(0,4).map((mutation) => `<span>${escapeHtml(mutation)}</span>`).join("")}</div>` : ""}
           ${listingSkinPreview(listing.skin)}
           <div class="stat-row"><span>${Number(listing.price || 0).toLocaleString()} Valley Coin</span></div>
+          <small data-price-hint></small>
           <div class="actions"><button class="small-button buy-listing-btn" data-id="${listing.id}" ${buyEnabled ? "" : "disabled"}>${buttonText}</button></div>
         </div>`;
       })
       .join("");
+    document.dispatchEvent(new CustomEvent("hv:listings"));
     grid.querySelectorAll(".buy-listing-btn").forEach((btn) =>
       btn.addEventListener("click", async () => {
         if (!marketplaceState.p2pBuyEnabled || myListingIds.has(String(btn.dataset.id))) return;

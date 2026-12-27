@@ -13,6 +13,8 @@ const playtimeRewards = require('../services/playtimeRewardsService');
 const questBoosts = require('../services/questBoostService');
 const supporterBonuses = require('../services/supporterBonusService');
 const dinoMarketplace = require('../services/dinoMarketplaceService');
+const dinoGifts = require('../services/dinoGiftService');
+const dinoSwaps = require('../services/dinoSwapService');
 const parkedDinoMutations = require('../services/parkedDinoMutationService');
 const skinPresets = require('../services/skinPresetService');
 const skinWear = require('../services/skinWearService');
@@ -460,6 +462,58 @@ router.get('/marketplace/listings', (_req, res) => {
   res.json({ listings: dinoMarketplace.listPublicListings({ limit: 200 }) });
 });
 
+router.get('/marketplace/prices', (_req, res) => {
+  res.json({ days: 90, prices: dinoMarketplace.priceHistory({ days: 90 }) });
+});
+
+// Dino gifts. The website has already checked that the two players are friends.
+function giftError(res, error) {
+  const status = Number.isInteger(error.status) ? error.status
+    : error.code === 'DINO_FILE_NOT_FOUND' ? 404
+      : ['DINO_LISTED', 'DINO_SCRAP_PENDING', 'DINO_LEAVING'].includes(error.code) ? 409 : 400;
+  res.status(status).json({ error: error.message || 'That did not work.', code: error.code || null, ...(status === 202 ? { pending: true } : {}) });
+}
+
+router.get('/dino-gifts/:steamId', (req, res) => {
+  try { res.json(dinoGifts.listGifts(req.params.steamId)); } catch (error) { giftError(res, error); }
+});
+
+router.post('/dino-gifts', async (req, res) => {
+  try {
+    const body = { senderSteamId: req.body?.steamId, recipientSteamId: req.body?.recipientSteamId, slot: req.body?.slot, requestKey: req.body?.requestKey };
+    const result = await audit.run('website', 'dino_gift_send', body, () => dinoGifts.sendGift(body),
+      (value) => ({ giftId: value.gift.id, status: value.gift.status, duplicate: value.duplicate }));
+    res.json({ ok: true, ...result });
+  } catch (error) { giftError(res, error); }
+});
+
+router.post('/dino-gifts/:id/decide', async (req, res) => {
+  try {
+    const body = { steamId: req.body?.steamId, giftId: req.params.id, decision: req.body?.decision };
+    const result = await audit.run('website', 'dino_gift_decide', body, () => dinoGifts.decideGift(body),
+      (value) => ({ giftId: value.gift.id, status: value.gift.status }));
+    res.json({ ok: true, ...result });
+  } catch (error) { giftError(res, error); }
+});
+
+// Dino swaps. The website has already checked that the two players are friends.
+router.get('/dino-swaps/:steamId', (req, res) => {
+  try { res.json(dinoSwaps.listSwaps(req.params.steamId)); } catch (error) { giftError(res, error); }
+});
+
+const swapRoute = (action, run) => async (req, res) => {
+  try {
+    const body = { ...req.body, swapId: req.params.id };
+    const result = await audit.run('website', `dino_swap_${action}`, body, () => run(body),
+      (value) => ({ swapId: value.swap.id, status: value.swap.status }));
+    res.json({ ok: true, ...result });
+  } catch (error) { giftError(res, error); }
+};
+router.post('/dino-swaps', swapRoute('start', dinoSwaps.startSwap));
+router.post('/dino-swaps/:id/offer', swapRoute('offer', dinoSwaps.offerDino));
+router.post('/dino-swaps/:id/agree', swapRoute('agree', dinoSwaps.agreeSwap));
+router.post('/dino-swaps/:id/stop', swapRoute('stop', dinoSwaps.stopSwap));
+
 router.get('/marketplace/listings/mine/:steamId', (req, res) => {
   try {
     const steamId = validateSteamId(req.params.steamId);
@@ -489,7 +543,7 @@ router.post('/marketplace/listings', async (req, res) => {
     res.status(result.duplicate ? 200 : 201).json({ ok: true, ...result });
   } catch (error) {
     const status = error.code === 'MARKETPLACE_WRITE_DISABLED' ? 503 :
-      error.code === 'DINO_ALREADY_LISTED' ? 409 :
+      ['DINO_ALREADY_LISTED', 'DINO_SCRAP_PENDING', 'DINO_LEAVING'].includes(error.code) ? 409 :
       error.code === 'DINO_FILE_NOT_FOUND' ? 404 : 400;
     res.status(status).json({ error: error.message || 'Unable to list parked dinosaur.' });
   }
@@ -1036,6 +1090,10 @@ router.get('/dinostorage/stored/:steamId/:slot/scrap-quote', async (req, res) =>
 async function dinoAction(req, res, action) {
   const slot = String(req.body?.slot || 'default').trim();
   try {
+    if (action === 'redeem') {
+      await dinoScrap.reconcilePendingScraps({ steamId: String(req.body?.steamId || '') }).catch(() => null);
+      dinoScrap.assertNotBeingScrapped(req.body?.steamId, slot);
+    }
     const request = await audit.run('website', `dinostorage_${action}`, { slot },
       () => dinoStorage.requestDinoStorageAction({
         action,
@@ -1048,6 +1106,7 @@ async function dinoAction(req, res, action) {
     if (error.code === 'DINOSTORAGE_PENDING') {
       return res.status(409).json({ error: error.message, request: error.request });
     }
+    if (['DINO_SCRAP_PENDING', 'DINO_LEAVING'].includes(error.code)) return res.status(409).json({ error: error.message, code: error.code });
     res.status(Number.isInteger(error.status) ? error.status : 502).json({ error: error.message || `DinoStorage ${action} failed.`, code: error.code || null });
   }
 }
@@ -1060,6 +1119,7 @@ router.post('/dinostorage/delete', async (req, res) => {
     const steamId = validateSteamId(req.body?.steamId);
     const slot = dinoStorage.validateSlot(req.body?.slot);
     dinoScrap.assertNotListed(steamId, slot);
+    dinoScrap.assertNotBeingScrapped(steamId, slot);
     const dino = await dinoStorage.getStoredDino(steamId, slot);
     const result = await audit.run('website', 'dinostorage_delete', { steamId, slot },
       () => dinoStorage.deleteStoredDino({ steamId, slot }),
@@ -1067,7 +1127,7 @@ router.post('/dinostorage/delete', async (req, res) => {
     res.json({ ok: true, slot, species: dino.species, message: `${dino.species} deleted from My Dinos.`, result });
   } catch (error) {
     const status = error.code === 'DINO_FILE_NOT_FOUND' ? 404 :
-      error.code === 'DINO_LISTED' ? 409 :
+      ['DINO_LISTED', 'DINO_SCRAP_PENDING', 'DINO_LEAVING'].includes(error.code) ? 409 :
       error.code === 'DINOSTORAGE_COMMAND_TIMEOUT' ? 504 : 400;
     res.status(status).json({ error: error.message || 'Unable to delete parked dinosaur.', code: error.code || null });
   }
@@ -1083,7 +1143,7 @@ router.post('/dinostorage/scrap', async (req, res) => {
     res.json({ ok: true, ...result });
   } catch (error) {
     const status = error.code === 'DINO_FILE_NOT_FOUND' ? 404 :
-      error.code === 'DINO_LISTED' ? 409 :
+      ['DINO_LISTED', 'DINO_LEAVING'].includes(error.code) ? 409 :
       error.code === 'DINO_SCRAP_DISABLED' ? 503 :
       error.code === 'DINO_SCRAP_UNAVAILABLE' ? 409 :
       error.code === 'DINO_SCRAP_PENDING' ? 202 :

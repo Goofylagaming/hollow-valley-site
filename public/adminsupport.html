@@ -6,7 +6,7 @@
   <link rel="stylesheet" href="/assets/styles.css?v=46">
   <link rel="stylesheet" href="/assets/ui-v2.css?v=3">
   <link rel="stylesheet" href="/assets/snapshot-ui.css?v=8">
-  <link rel="stylesheet" href="/assets/support-hub.css?v=1">
+  <link rel="stylesheet" href="/assets/support-hub.css?v=2">
   <link rel="stylesheet" href="/assets/hv-ui.css?v=5">
 </head><body>
   <div class="app-shell"><div id="nav-slot"></div>
@@ -14,7 +14,7 @@
       <header class="hv-support-hero">
         <p class="hv-support-eyebrow">HOLLOW VALLEY · ADMIN SUPPORT</p>
         <h1>Support ticket queue.</h1>
-        <p>Review website support requests, answer players and record internal staff notes. No buttons here can restore dinosaurs, change wallets or run server commands.</p>
+        <p>Review website support requests, answer players and record internal staff notes. Ban appeals can be decided here. Nothing else on this page changes the game, dinosaurs or wallets.</p>
         <a href="/admin">Admin Hub ↗</a>
       </header>
       <section class="hv-support-panel" id="hv-admin-support-guard" hidden>Admin access is required.</section>
@@ -43,6 +43,27 @@
           <h2 id="hv-admin-support-detail-heading">Selected ticket</h2>
           <p id="hv-admin-support-detail-meta"></p>
           <div id="hv-admin-support-messages" class="hv-support-messages"></div>
+          <form id="hv-admin-appeal" class="hv-support-form" hidden>
+            <div class="hv-support-wide">
+              <h3>Ban appeal</h3>
+              <p id="hv-admin-appeal-ban"></p>
+              <p id="hv-admin-appeal-history"></p>
+            </div>
+            <label>Decision
+              <select id="hv-admin-appeal-decision">
+                <option value="lift">Lift the ban</option>
+                <option value="shorten">Shorten the ban</option>
+                <option value="deny">Keep the ban</option>
+              </select>
+            </label>
+            <label id="hv-admin-appeal-days-row" hidden>Days left from now
+              <input id="hv-admin-appeal-days" type="number" min="1" max="365" step="1" value="3">
+            </label>
+            <label class="hv-support-wide">Message to the player
+              <textarea id="hv-admin-appeal-note" rows="3" minlength="2" maxlength="1000" required></textarea>
+            </label>
+            <button type="submit">Save decision</button>
+          </form>
           <div class="hv-support-admin-actions">
             <form id="hv-admin-support-reply-form" class="hv-support-form">
               <h3>Respond to player</h3>
@@ -84,5 +105,5 @@
     <footer><span>© 2026 Hollow Valley</span><span>ADMIN ONLY · SUPPORT QUEUE</span><a href="/admin">Admin Hub ↑</a></footer>
   </div>
   <script src="/assets/common.js?v=2026122401"></script>
-  <script src="/assets/admin-support-hub.js?v=1"></script>
+  <script src="/assets/admin-support-hub.js?v=2"></script>
 </body></html>
