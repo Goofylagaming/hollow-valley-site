@@ -45,4 +45,4 @@ function withFastPositions(state,feed){
  const at=sourceTime(feed.voiceSampledAt);
  return {...state,characters,lastChecked:at===null?state.lastChecked:new Date(at).toISOString()};
 }
-module.exports={positions,health,position,detailed,withFastPositions,MAX_AGE_MS};
+module.exports={source,positions,health,position,detailed,withFastPositions,MAX_AGE_MS};

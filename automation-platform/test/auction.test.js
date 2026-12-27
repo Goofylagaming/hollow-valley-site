@@ -19,6 +19,7 @@ function load(t) {
   const modules = [
     '../src/services/auctionService',
     '../src/services/economyStore',
+    '../src/services/dinoScrapService',
     '../src/services/automationStore',
     '../src/services/auditService',
     '../src/services/parkedDinoFileService',

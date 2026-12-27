@@ -1,20 +1,22 @@
 # Hollow Valley Console (desktop app)
 
-A private Windows app for the owner console at `https://hollowvalleyisle.com/console`.
-It opens the console in its own window, keeps you signed in, and sits in the tray
-with desktop alerts when the server goes down or comes back, the VPS agent drops,
-or a console action (restart, save, growth, AI event...) finishes.
+A private Windows app for the console at `https://hollowvalleyisle.com/console`, for the
+owner and for staff the owner has added under **Staff team**. It opens the console in its
+own window, keeps you signed in, and sits in the tray with desktop alerts when the server
+goes down or comes back, the VPS agent drops, or a console action finishes.
 
-It holds no passwords, tokens or server credentials. It signs in with your normal
-owner login (email and password, or Steam) and uses the same owner-only website
-APIs and VPS agent as the web console, so nobody else can use it.
+It holds no passwords, tokens or server credentials, so the installer is safe to download
+publicly. The website decides who gets in and what each person can do; anyone else only
+sees a "no console access" screen.
 
 ## Install
-1. Open the latest **Desktop console app** run under the repository's Actions tab.
-2. Download the `Hollow-Valley-Console-Windows` artifact and unzip it.
-3. Run `Hollow Valley Console Setup x.y.z.exe`. The installer is not code-signed yet,
-   so Windows SmartScreen may warn: choose **More info → Run anyway**.
-4. Sign in with your owner email and password (or Steam).
+1. Download [Hollow-Valley-Console-Setup.exe](https://github.com/Goofylagaming/hollow-valley-site/releases/download/console-latest/Hollow-Valley-Console-Setup.exe).
+2. Run it. The installer is not code-signed, so Windows SmartScreen may warn:
+   choose **More info → Run anyway**.
+3. Choose **Sign in with Steam**. The owner can also use their owner email and password.
+
+The app updates itself from the `console-latest` release. Version 1.0.0 had no updater, so
+replace it by hand once. To ship an update, bump `version` in `package.json` and merge to master.
 
 Closing the window keeps the app in the tray; use **Quit** from the tray menu to exit.
 **Sign out** in the tray menu clears the saved login.

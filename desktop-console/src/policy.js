@@ -28,6 +28,25 @@ function consoleRedirect(url, site = SITE) {
   return null;
 }
 
+// Buttons on the app's own screens (start.html) are hv-console: links.
+const LOCAL_PATHS = Object.freeze({
+  steam: "/auth/steam?returnTo=/console",
+  owner: "/owner-login",
+  retry: "/console",
+});
+function localAction(url) {
+  const m = /^hv-console:([a-z]+)$/.exec(String(url));
+  return m && (m[1] === "switch" || Object.hasOwn(LOCAL_PATHS, m[1])) ? m[1] : null;
+}
+
+// The site hides the console behind a 404 for anyone who may not open it.
+function accessDenied(url, httpStatus, site = SITE) {
+  const u = parse(url);
+  const s = parse(site);
+  if (!u || !s || u.origin !== s.origin) return false;
+  return /^\/console(\/|$)/.test(u.pathname) && [401, 403, 404].includes(httpStatus);
+}
+
 // Compare two status readings and return the alerts worth a desktop notification.
 function statusAlerts(prev, next) {
   const alerts = [];
@@ -73,4 +92,4 @@ function trayText(summary) {
   return `Hollow Valley: server ${server}, VPS agent ${summary.agentUp ? "connected" : "offline"}`;
 }
 
-module.exports = { SITE, isAppUrl, consoleRedirect, statusAlerts, summarize, trayText };
+module.exports = { SITE, LOCAL_PATHS, isAppUrl, localAction, accessDenied, consoleRedirect, statusAlerts, summarize, trayText };

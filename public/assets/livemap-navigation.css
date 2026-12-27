@@ -142,3 +142,25 @@
     grid-column:1/-1;
   }
 }
+#tracker-busy{
+  z-index:3;
+  pointer-events:none;
+  mix-blend-mode:screen;
+}
+#tracker-busy .busy-node{
+  fill:#ff7a45;
+}
+.layer-swatch.busy{
+  background:radial-gradient(circle,#ff9a6b 0 24%,rgba(255,122,69,.44) 35% 58%,transparent 70%);
+}
+#busy-window{
+  margin:6px 0 2px 26px;
+  min-height:36px;
+  padding:4px 8px;
+}
+#busy-layer-row[hidden],#busy-window[hidden],#busy-note[hidden]{display:none}
+#busy-note{
+  font-size:12px;
+  line-height:1.4;
+  color:#a3b0a7;
+}

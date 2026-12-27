@@ -41,7 +41,7 @@
       const badge=node("span",statuses[t.status]||"Unverified","hv-support-status");
       badge.dataset.status=t.status;
       head.append(title,badge);
-      const summary=node("p",(t.category||"General")+" · updated "+at(t.updatedAt));
+      const summary=node("p",(t.category==="ban-appeal"?"Ban appeal":t.category||"General")+" · updated "+at(t.updatedAt));
       const button=node("button","View conversation");
       button.type="button";
       button.addEventListener("click",()=>openThread(t.id));
@@ -108,13 +108,52 @@
     try {
       const data=await api("/api/support-tickets",{method:"POST",body:JSON.stringify(content)});
       createNonce=null;
-      $("hv-ticket-create").reset();
+      $("hv-support-create").reset();
       $("hv-ticket-create-status").textContent="Ticket received. Reference: "+data.ticket.id;
       await loadTickets();
       await openThread(data.ticket.id);
     }catch(e) {
       $("hv-ticket-create-status").textContent=e.message||"Could not submit this request.";
     }finally {busy=false;button.disabled=false;}
+  }
+  async function loadAppeal() {
+    let data;
+    try {data=await api("/api/support-tickets/ban-appeal");}catch {return;}
+    const panel=$("hv-appeal-panel");
+    panel.hidden=!data.ban;
+    if(!data.ban)return;
+    $("hv-appeal-ban").textContent="Reason: "+data.ban.reason+". "+
+      (data.ban.permanent?"This ban is permanent.":"It ends "+at(data.ban.expiresAt)+".");
+    const appeal=data.appeal;
+    let state="Tell staff why the ban should change. You get one appeal at a time.";
+    if(appeal?.status==="pending")state="Your appeal is with staff. They'll answer in the conversation.";
+    else if(appeal?.status==="shortened")state="Staff shortened this ban after your appeal.";
+    else if(appeal?.status==="denied")state="Staff turned down your last appeal.";
+    if(appeal && appeal.status!=="pending" && !data.canAppeal && data.nextAppealAt &&
+       (data.ban.permanent || data.nextAppealAt<data.ban.expiresAt))
+      state+=" You can appeal again from "+at(data.nextAppealAt)+".";
+    if(!appeal && !data.canAppeal)state="Appeals aren't open on the website yet. Contact staff on Discord.";
+    $("hv-appeal-state").textContent=state;
+    $("hv-appeal-form").hidden=!data.canAppeal;
+    const open=$("hv-appeal-open");
+    open.hidden=!appeal;
+    open.onclick=appeal?()=>openThread(appeal.ticketId):null;
+  }
+  async function sendAppeal(event) {
+    event.preventDefault();if(busy)return;
+    busy=true;const button=$("hv-appeal-btn");button.disabled=true;
+    $("hv-appeal-status").textContent="Sending your appeal…";
+    try {
+      const link=$("hv-appeal-evidence").value.trim();
+      const data=await api("/api/support-tickets/ban-appeal",{method:"POST",
+        body:JSON.stringify({body:$("hv-appeal-body").value.trim(),evidenceUrls:link?[link]:[]})});
+      $("hv-appeal-form").reset();
+      $("hv-appeal-status").textContent="Appeal sent.";
+      await loadAppeal();
+      await loadTickets();
+      await openThread(data.ticket.id);
+    }catch(e) {$("hv-appeal-status").textContent=e.message||"Your appeal could not be sent.";}
+    finally {busy=false;button.disabled=false;}
   }
   async function reply(event) {
     event.preventDefault();if(busy||!chosen||!enabled)return;
@@ -150,7 +189,8 @@
     $("hv-support-create").addEventListener("submit",create);
     $("hv-support-reply").addEventListener("submit",reply);
     $("hv-support-refresh").addEventListener("click",loadTickets);
-    await loadTickets();
+    $("hv-appeal-form").addEventListener("submit",sendAppeal);
+    await Promise.all([loadTickets(),loadAppeal()]);
     const id=new URLSearchParams(window.location.search).get("ticket");
     if(id&&/^[0-9a-f-]{36}$/i.test(id))await openThread(id);
   }

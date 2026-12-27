@@ -83,6 +83,21 @@
     }
     if(!rows.length)host.append(node("p","No moderation changes recorded."));
   }
+  function showAppeal(appeal){
+    const form=$("hv-admin-appeal");
+    form.hidden=!appeal;
+    if(!appeal)return;
+    const b=appeal.ban;
+    $("hv-admin-appeal-ban").textContent=!b?"This ban is no longer on record.":
+      "Banned "+time(b.createdAt)+" for: "+b.reason+". "+
+      (!b.active?"The ban has already ended.":b.permanent?"Permanent.":"Ends "+time(b.expiresAt)+".")+
+      (b.source==="strikes"?" Added automatically by strikes.":"");
+    $("hv-admin-appeal-history").textContent=
+      appeal.activeStrikes+" active strike(s), "+appeal.totalBans+" ban(s) in total."+
+      (appeal.status==="pending"?"":" Decision: "+appeal.status+" by "+appeal.decidedBy+", "+time(appeal.decidedAt)+".");
+    for(const el of form.querySelectorAll("label,button"))el.hidden=appeal.status!=="pending";
+    $("hv-admin-appeal-days-row").hidden=appeal.status!=="pending"||$("hv-admin-appeal-decision").value!=="shorten";
+  }
   async function detail(id){
     try{
       const data=await api("/api/support-tickets/admin/"+encodeURIComponent(id));
@@ -97,6 +112,7 @@
       $("hv-admin-support-note-form").hidden=data.ticket.status==="closed";
       showThread(data.messages||[]);
       showAudit(data.audit||[]);
+      showAppeal(data.appeal||null);
       $("hv-admin-support-detail-feedback").textContent="Private staff moderation view.";
       $("hv-admin-support-detail").scrollIntoView({behavior:"smooth",block:"start"});
     }catch{$("hv-admin-support-detail-feedback").textContent="Unable to load this ticket.";}
@@ -135,6 +151,20 @@
         {body:$("hv-admin-support-note").value.trim(),internal:true},
         "Private staff note recorded.");
       if(result)$("hv-admin-support-note-form").reset();
+    });
+    $("hv-admin-appeal-decision").addEventListener("change",e=>{
+      $("hv-admin-appeal-days-row").hidden=e.target.value!=="shorten";
+    });
+    $("hv-admin-appeal").addEventListener("submit",async e=>{
+      e.preventDefault();
+      const result=await write("/api/support-tickets/admin/"+encodeURIComponent(selected)+"/appeal",
+        {decision:$("hv-admin-appeal-decision").value,days:Number($("hv-admin-appeal-days").value),
+          note:$("hv-admin-appeal-note").value.trim()},"Decision saved and sent to the player.");
+      if(result){
+        $("hv-admin-appeal").reset();
+        if(result.stillBanned)$("hv-admin-support-detail-feedback").textContent=
+          "Decision saved, but another ban still applies: "+result.stillBanned.reason+". Lift it from the console if it should go too.";
+      }
     });
     $("hv-admin-support-status-form").addEventListener("submit",async e=>{
       e.preventDefault();

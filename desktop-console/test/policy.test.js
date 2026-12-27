@@ -35,3 +35,19 @@ test("alerts fire on changes, not on the first reading", () => {
   assert.equal(agentGone.serverUp, null);
   assert.deepEqual(p.statusAlerts(down, agentGone).map((a) => a.title), ["VPS agent offline"]);
 });
+
+test("start screen buttons map to fixed actions only", () => {
+  assert.equal(p.localAction("hv-console:steam"), "steam");
+  assert.equal(p.localAction("hv-console:switch"), "switch");
+  assert.equal(p.localAction("hv-console:constructor"), null);
+  assert.equal(p.localAction("https://hollowvalleyisle.com/console"), null);
+  assert.equal(p.LOCAL_PATHS.steam, "/auth/steam?returnTo=/console");
+});
+
+test("only a refused console page counts as no access", () => {
+  assert.equal(p.accessDenied("https://hollowvalleyisle.com/console", 404), true);
+  assert.equal(p.accessDenied("https://hollowvalleyisle.com/console", 200), false);
+  assert.equal(p.accessDenied("https://hollowvalleyisle.com/console", 502), false);
+  assert.equal(p.accessDenied("https://hollowvalleyisle.com/other", 404), false);
+  assert.equal(p.accessDenied("https://steamcommunity.com/console", 404), false);
+});

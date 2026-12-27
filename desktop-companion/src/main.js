@@ -363,24 +363,48 @@ function showOverlay() {
   overlayWin.setAlwaysOnTop(true, "screen-saver");
   guard(overlayWin.webContents, "overlay");
   overlayWin.once("ready-to-show", () => overlayWin && overlayWin.showInactive());
-  overlayWin.on("closed", () => { overlayWin = null; send(win, "hv:overlay:state", { open: false }); updateTray(); });
+  overlayWin.on("closed", () => { overlayWin = null; arranging = false; grab = null; send(win, "hv:overlay:state", { open: false, arranging: false }); updateTray(); });
   placeOverlay();
   overlayWin.loadURL(SITE + "/overlay?clear=1&app=1");
-  overlayWin.webContents.on("did-finish-load", () => send(overlayWin, "hv:voice:state", voiceState));
+  overlayWin.webContents.on("did-finish-load", () => { send(overlayWin, "hv:voice:state", voiceState); send(overlayWin, "hv:overlay:arranging", arranging); });
   send(win, "hv:overlay:state", { open: true });
   updateTray();
 }
 function closeOverlay() { if (overlayWin) overlayWin.close(); }
 function overlayRect() {
-  const display = screen.getPrimaryDisplay();
-  return policy.overlayBounds(display.workArea, settings.overlay.corner, settings.overlay.size);
+  return policy.overlayPlace(settings.overlay, screen.getPrimaryDisplay().workArea, screen.getAllDisplays().map((d) => d.workArea));
 }
 function placeOverlay() {
   if (!overlayWin) return;
   overlayWin.setBounds(overlayRect());
   overlayWin.setOpacity(settings.overlay.opacity);
-  overlayWin.setIgnoreMouseEvents(settings.overlay.clickThrough, { forward: true });
+  overlayWin.setIgnoreMouseEvents(settings.overlay.clickThrough && !arranging, { forward: true });
 }
+// Move mode: the overlay takes the mouse until Done, and follows it while pressed.
+let arranging = false, grab = null;
+function setArranging(on) {
+  arranging = on;
+  grab = null;
+  if (on && !settings.overlay.enabled) saveSettings({ overlay: { enabled: true } });
+  placeOverlay();
+  send(overlayWin, "hv:overlay:arranging", arranging);
+  send(win, "hv:overlay:state", { open: Boolean(overlayWin), arranging });
+}
+ipcMain.handle("hv:overlay:arrange", (event, on) => { if (fromSite(event, win)) setArranging(on === true); });
+ipcMain.on("hv:overlay:arrange-done", (event) => { if (fromSite(event, overlayWin)) setArranging(false); });
+ipcMain.on("hv:overlay:drag", (event, step) => {
+  if (!arranging || !fromSite(event, overlayWin)) return;
+  const mouse = screen.getCursorScreenPoint();
+  if (step === "start") {
+    const { x, y } = overlayWin.getBounds();
+    grab = { dx: mouse.x - x, dy: mouse.y - y };
+  } else if (grab) {
+    const { width, height } = overlayRect();
+    // Always the same size: moving between screens with different scaling can drift it.
+    overlayWin.setBounds({ x: mouse.x - grab.dx, y: mouse.y - grab.dy, width, height });
+    if (step === "end") { saveSettings({ overlay: { x: mouse.x - grab.dx, y: mouse.y - grab.dy } }); grab = null; }
+  }
+});
 ipcMain.handle("hv:overlay:toggle", (event) => {
   if (!fromSite(event, win)) return null;
   saveSettings({ overlay: { enabled: !settings.overlay.enabled } });

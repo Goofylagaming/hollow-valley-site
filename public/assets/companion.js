@@ -8,7 +8,7 @@
   const api = (path) => window.HDS.api(path, { cache: "no-store" });
   const SECTIONS = ["dashboard", "dinos", "events", "map", "territory", "news", "quests", "friends", "voice", "overlay", "hotkeys", "supporter", "settings"];
   const tz = { timeZone: "Australia/Brisbane" };
-  let me = null, settings = null, hotkeyErrors = {}, voice = { state: "off" }, overlayOpen = false, overlayData = null;
+  let me = null, settings = null, hotkeyErrors = {}, voice = { state: "off" }, overlayOpen = false, arranging = false, overlayData = null;
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const pct = (a, b) => `${Math.max(0, Math.min(100, b > 0 ? (a / b) * 100 : 0))}%`;
@@ -263,7 +263,12 @@
       $("hvc-mic-level").style.width = `${Math.round((l.mic || 0) * 100)}%`;
       $("hvc-in-level").style.width = `${Math.round((l.incoming || 0) * 100)}%`;
     });
-    app.overlay.onState((s) => { overlayOpen = Boolean(s && s.open); renderOverlay(); });
+    app.overlay.onState((s) => {
+      overlayOpen = Boolean(s && s.open);
+      arranging = Boolean(s && s.arranging);
+      $("hvc-overlay-arrange").textContent = arranging ? "Done moving" : "Move the overlay";
+      renderOverlay();
+    });
   }
 
   // ---- Settings, hotkeys, overlay (app only) -----------------------------------
@@ -287,6 +292,7 @@
     $("hvc-voice-auto").checked = settings.voice.autoConnect;
     $("hvc-overlay-click").checked = settings.overlay.clickThrough;
     $("hvc-overlay-corner").value = settings.overlay.corner;
+    $("hvc-overlay-reset").hidden = !Number.isFinite(settings.overlay.x);
     $("hvc-overlay-size").value = settings.overlay.size;
     $("hvc-overlay-opacity").value = settings.overlay.opacity;
     $("hvc-set-tray").checked = settings.app.closeToTray;
@@ -352,7 +358,11 @@
     $("hvc-voice-auto").addEventListener("change", (e) => save({ voice: { autoConnect: e.target.checked } }));
     $("hvc-overlay-toggle").addEventListener("click", () => save({ overlay: { enabled: !settings.overlay.enabled } }));
     $("hvc-overlay-click").addEventListener("change", (e) => save({ overlay: { clickThrough: e.target.checked } }));
-    $("hvc-overlay-corner").addEventListener("change", (e) => save({ overlay: { corner: e.target.value } }));
+    $("hvc-overlay-corner").addEventListener("change", (e) => save({ overlay: { corner: e.target.value, x: null, y: null } }));
+    // Older app versions can't move the overlay.
+    $("hvc-overlay-arrange-row").hidden = !app.overlay.arrange;
+    $("hvc-overlay-arrange").addEventListener("click", () => app.overlay.arrange(!arranging));
+    $("hvc-overlay-reset").addEventListener("click", () => save({ overlay: { x: null, y: null } }));
     $("hvc-overlay-size").addEventListener("change", (e) => save({ overlay: { size: Number(e.target.value) } }));
     $("hvc-overlay-opacity").addEventListener("change", (e) => save({ overlay: { opacity: Number(e.target.value) } }));
     $("hvc-set-tray").addEventListener("change", (e) => save({ app: { closeToTray: e.target.checked } }));
@@ -865,17 +875,18 @@
     if (!care) return;
     $("hvc-care-status").textContent = message || (careBusy ? "Sending to the game server…" : `Balance: ${Number(care.balance || 0).toLocaleString("en-AU")} Valley Coin. Charged only if it works.`);
     for (const [key, s] of Object.entries(care.services || {})) {
+      const blurb = s.blurb || CARE_BLURB[key] || "";
       const b = el("button", "hvc-button", `${s.label} · ${Number(s.cost || 0).toLocaleString("en-AU")} VC`);
       b.type = "button";
       b.disabled = careBusy || !s.eligible;
-      b.title = s.eligible ? CARE_BLURB[key] || "" : careWhy(s);
+      b.title = s.eligible ? blurb : careWhy(s);
       b.addEventListener("click", () => {
         carePick = key;
-        $("hvc-care-question").textContent = `${CARE_BLURB[key] || s.label} This costs ${Number(s.cost || 0).toLocaleString("en-AU")} Valley Coin, refunded if it doesn't work.`;
+        $("hvc-care-question").textContent = `${blurb || s.label} This costs ${Number(s.cost || 0).toLocaleString("en-AU")} Valley Coin, refunded if it doesn't work.`;
         $("hvc-care-confirm").hidden = false;
       });
       const wrap = el("div");
-      wrap.append(b, el("p", "hvc-note", s.eligible ? CARE_BLURB[key] || "" : careWhy(s)));
+      wrap.append(b, el("p", "hvc-note", s.eligible ? blurb : careWhy(s)));
       box.append(wrap);
     }
   }
@@ -901,12 +912,14 @@
       renderCare();
     } catch { care = null; $("hvc-care-status").textContent = "Dino Care couldn't be loaded right now."; }
   }
+  let storedDinos = [];
   async function loadStored() {
     const list = $("hvc-stored-list");
     if (!me?.user?.steam_id) { list.replaceChildren(el("p", "hvc-empty", "Sign in with Steam to see your stored dinosaurs.")); return; }
     try {
       const dinos = await api("/api/mydinos");
-      const rows = (Array.isArray(dinos) ? dinos : []).slice(0, 30).map((d) => {
+      storedDinos = Array.isArray(dinos) ? dinos : [];
+      const rows = storedDinos.slice(0, 30).map((d) => {
         const card = el("article", "hvc-item");
         const head = el("header");
         head.append(el("h3", "", `${d.species || "Dinosaur"}${d.isPrime ? " · Prime" : ""}`), el("span", "tag", d.gender || ""));
@@ -918,7 +931,65 @@
       list.replaceChildren(...(rows.length ? rows : [el("p", "hvc-empty", "No stored dinosaurs. Store one in game and it shows here.")]));
     } catch { list.replaceChildren(el("p", "hvc-empty", "Stored dinosaurs couldn't be loaded right now.")); }
   }
-  function loadDinos() { loadCare(); loadStored(); }
+  // Gifts and swaps that still need an answer, and swaps waiting for the other player.
+  const tradeDino = (d) => (d ? [d.species || "Dinosaur", `${growthPct(d.growth)}%`, d.gender, d.isPrime ? "Prime" : "", ...(d.mutationList || [])].filter(Boolean).join(" · ") : "nothing yet");
+  async function answerTrade(path, body, question, done) {
+    if (question && !confirm(question)) return;
+    const note = $("hvc-trades-note");
+    for (const b of $("hvc-trades").querySelectorAll("button")) b.disabled = true;
+    note.textContent = "Sending…";
+    try {
+      const r = await window.HDS.api(path, { method: "POST", body: JSON.stringify(body) });
+      note.textContent = r.pending ? r.error : done;
+    } catch (err) { note.textContent = err.message || "That didn't work."; }
+    loadTrades(); loadStored();
+  }
+  function tradeCard(title, lines, buttons) {
+    const card = el("article", "hvc-item");
+    card.append(el("h3", "", title), ...lines.map((line) => el("p", "", line)));
+    if (buttons.length) {
+      const row = el("div", "hvc-row-gap");
+      for (const [label, run] of buttons) { const b = el("button", "hvc-button", label); b.type = "button"; b.addEventListener("click", run); row.append(b); }
+      card.append(row);
+    }
+    return card;
+  }
+  function swapCard(swap) {
+    const path = `/api/dino-swaps/${encodeURIComponent(swap.id)}`;
+    const lines = [`You give: ${tradeDino(swap.give)}`, `You get: ${tradeDino(swap.get)}`];
+    const stop = [swap.started ? "Stop" : "Decline", () => answerTrade(`${path}/stop`, {}, "Stop this swap? Each dinosaur goes back to its owner.", "Stopped. Each dinosaur went back to its owner.")];
+    if (swap.status === "proposed" && swap.started) {
+      return tradeCard(`Swap with ${swap.player}`, lines, [["Agree to swap", () => answerTrade(`${path}/agree`, { offerId: swap.get.offerId, confirm: true },
+        `Swap your ${tradeDino(swap.give)} for ${swap.player}'s ${tradeDino(swap.get)}? This can't be undone.`, "Swapped. It's in your storage.")], stop]);
+    }
+    if (swap.status === "open" && !swap.started) {
+      const pick = el("select");
+      const free = storedDinos.filter((d) => d.slot);
+      for (const d of free) { const o = el("option", "", tradeDino(d)); o.value = d.slot; o.selected = d.species === swap.wantedSpecies; pick.append(o); }
+      const requestId = crypto.randomUUID();
+      const card = tradeCard(`${swap.player} wants to swap`, [`You get: ${tradeDino(swap.get)}`, `They want: ${swap.wantedSpecies || "any dinosaur"}`],
+        [...(free.length ? [["Offer this one", () => answerTrade(`${path}/offer`, { slot: pick.value, requestId, confirm: true }, "", `Offered. The swap happens when ${swap.player} agrees.`)]] : []), stop]);
+      if (free.length) { const label = el("label", "hvc-field", "Your dinosaur "); label.append(pick); card.querySelector(".hvc-row-gap").before(label); }
+      return card;
+    }
+    const waiting = ["open", "proposed"].includes(swap.status);
+    return tradeCard(`Swap with ${swap.player}`, [...lines, waiting ? `Waiting for ${swap.player}.` : "Waiting for the game to finish moving it."], waiting ? [stop] : []);
+  }
+  async function loadTrades() {
+    if (!me?.user?.steam_id) { $("hvc-trades-card").hidden = true; return; }
+    const [gifts, swaps] = await Promise.all([api("/api/dino-gifts").catch(() => null), api("/api/dino-swaps").catch(() => null)]);
+    const cards = [
+      ...(gifts?.incoming || []).filter((g) => g.status === "pending").map((g) => tradeCard(`${g.player} sent you a gift`, [tradeDino(g.dino)], ["accept", "decline"].map((decision) => [
+        decision === "accept" ? "Accept" : "Decline",
+        () => answerTrade(`/api/dino-gifts/${encodeURIComponent(g.id)}/${decision}`, {}, decision === "decline" ? "Decline this gift? The dinosaur goes back to your friend." : "", decision === "accept" ? "Accepted. It's in your storage." : "Declined."),
+      ]))),
+      ...(swaps?.swaps || []).filter((s) => !["done", "returned"].includes(s.status)).map(swapCard),
+    ];
+    $("hvc-trades").replaceChildren(...cards);
+    $("hvc-trades-card").hidden = !cards.length && !$("hvc-trades-note").textContent;
+  }
+  // The swap card offers your stored dinosaurs, so those load first.
+  function loadDinos() { $("hvc-trades-note").textContent = ""; loadCare(); loadStored().then(loadTrades); }
 
   // ---- Events (Discord scheduled events) --------------------------------------
   async function loadEvents() {

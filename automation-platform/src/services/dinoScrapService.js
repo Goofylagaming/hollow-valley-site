@@ -93,6 +93,39 @@ function assertNotListed(steamId, slot) {
   }
 }
 
+// A scrap still waiting for the game pays out once the dinosaur is gone, so the
+// same dinosaur must not leave storage any other way in the meantime.
+function pendingScrapForSlot(steamId, slot) {
+  return requests.listRequests({ kind: PENDING_KIND, statuses: [...PENDING_STATUSES], limit: 200 })
+    .find((request) => request.steam_id === steamId && request.details?.payment?.slot === slot) || null;
+}
+
+// True while the game may still be taking this dinosaur out of storage for a
+// gift or a swap. Those services create their tables when they load.
+function isLeaving(steamId, slot) {
+  return [
+    ['economy_dino_gifts', "sender_steam_id = ? AND original_slot = ? AND status = 'escrowing'"],
+    ['economy_dino_swap_legs', "owner_steam_id = ? AND original_slot = ? AND state = 'moving'"],
+  ].some(([table, where]) => store.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)
+    && store.db.prepare(`SELECT 1 FROM ${table} WHERE ${where}`).get(steamId, slot));
+}
+
+// Also refuses a dinosaur that is leaving as a gift or in a swap: the game may
+// take it at any moment, and a scrap would then be paid for nothing.
+function assertNotBeingScrapped(steamId, slot) {
+  if (isLeaving(String(steamId || ''), String(slot || ''))) {
+    const error = new Error('This dinosaur is already being sent to another player. Check again in a few minutes.');
+    error.code = 'DINO_LEAVING';
+    throw error;
+  }
+  const waiting = pendingScrapForSlot(String(steamId || ''), String(slot || ''));
+  if (!waiting) return;
+  const error = new Error('This dinosaur is already being scrapped. Your coins will be added as soon as the game confirms.');
+  error.code = 'DINO_SCRAP_PENDING';
+  error.requestId = waiting.id;
+  throw error;
+}
+
 async function quoteStoredDino(steamId, slot) {
   const steam = store.validateSteamId(steamId);
   const selectedSlot = dinoStorage.validateSlot(slot);
@@ -112,14 +145,7 @@ async function scrapStoredDino({ steamId, slot }) {
   assertNotListed(steam, selectedSlot);
 
   await reconcilePendingScraps({ steamId: steam }).catch(() => null);
-  const waiting = requests.listRequests({ kind: PENDING_KIND, statuses: [...PENDING_STATUSES], limit: 200 })
-    .find((request) => request.steam_id === steam && request.details?.payment?.slot === selectedSlot);
-  if (waiting) {
-    const error = new Error('This dinosaur is already being scrapped. Your coins will be added as soon as the game confirms.');
-    error.code = 'DINO_SCRAP_PENDING';
-    error.requestId = waiting.id;
-    throw error;
-  }
+  assertNotBeingScrapped(steam, selectedSlot);
 
   const dino = await dinoStorage.getStoredDino(steam, selectedSlot);
   const quote = quoteFromDino(dino);
@@ -287,5 +313,6 @@ module.exports = {
   quoteStoredDino,
   activeListingForSlot,
   assertNotListed,
+  assertNotBeingScrapped,
   scrapStoredDino,
 };
