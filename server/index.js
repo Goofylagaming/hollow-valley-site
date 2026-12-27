@@ -386,6 +386,8 @@ function createApp() {
   app.use("/api/live-boards", require("./routes/liveBoards").createBoardsRouter());
   app.use("/api/discord-posts", require("./routes/liveBoards").createPostsRouter());
   app.use("/api/loot-drops", require("./routes/lootDrops"));
+  app.use("/api/skin-contests", require("./routes/skinContests"));
+  app.use("/api/creator-codes", require("./routes/creatorCodes"));
   app.use("/api/nesting-leaderboard", require("./routes/nestingLeaderboard"));
   app.use("/api/pack-check", require("./routes/packCheck").router);
   app.use("/api/viewer-rewards", require("./routes/viewerRewards"));
@@ -481,7 +483,7 @@ function createApp() {
       return res.redirect(302, `/discord/${target}`);
     });
   }
-  const PAGE_ROUTES = ["inventory", "world", "live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "support", "status", "reports", "merch", "death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "gallery", "bounties", "auctions"];
+  const PAGE_ROUTES = ["inventory", "world", "live", "nesting", "apply", "guides", "streamers", "overlay", "legacy", "dashboard", "wallet", "quests", "profile", "mydinos", "bodydrop", "friends", "groups", "marketplace", "livemap", "voice", "leaderboard", "supporter", "events", "help", "rules", "packs", "support", "status", "reports", "merch", "death-recaps", "journeys", "skin-gifts", "skin-trading", "skin-codes", "skin-contests", "codes", "gallery", "bounties", "auctions"];
   // Player companion page (#30): hidden until COMPANION_ENABLED=1.
   app.get("/companion", (req, res, next) => {
     if (process.env.COMPANION_ENABLED !== "1") return next();
@@ -651,6 +653,10 @@ function startServer() {
     const lootTimer = require("./services/lootDrops").start({ credit: rewardCredit, announce: systemAnnounce,
       queueAction: (job) => require("./services/serverManagement").queueConsoleAction(job) });
     server.once("close", () => { if (lootTimer) clearInterval(lootTimer); });
+    const contestTimer = require("./services/skinContests").start({ credit: rewardCredit });
+    server.once("close", () => { if (contestTimer) clearInterval(contestTimer); });
+    const creatorCodeTimer = require("./services/creatorCodes").start({ credit: rewardCredit });
+    server.once("close", () => { if (creatorCodeTimer) clearInterval(creatorCodeTimer); });
     const queueSkipTimer = require("./services/supporterQueueSkip").start({
       queue: (job) => require("./services/serverManagement").queueConsoleAction(job),
     });
@@ -682,6 +688,8 @@ function startServer() {
       queue: (job) => require("./services/serverManagement").queueConsoleAction(job),
     });
     server.once("close", () => { if (careTimer) clearInterval(careTimer); });
+    const playerHistoryTimer = require("./services/playerHistory").start({ getStatus: () => serverStatusService.getState() });
+    server.once("close", () => clearInterval(playerHistoryTimer));
     const heatMapTimer = require("./services/heatMap").start({ getStatus: () => serverStatusService.getState() });
     server.once("close", () => { if (heatMapTimer) clearInterval(heatMapTimer); });
     const bountyGroupTimer = require("./services/bountyGroupSync").start();

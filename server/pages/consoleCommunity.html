@@ -9,7 +9,7 @@
 </head>
 <body>
   <h1>Community</h1>
-  <p class="intro">Website chat, loot drops, staff applications, dino guides and supporter queue skip. You only see the parts your role allows.</p>
+  <p class="intro">Website chat, loot drops, skin contests, creator codes, staff applications, dino guides and supporter queue skip. You only see the parts your role allows.</p>
 
   <section class="panel hidden" id="loot-panel">
     <h2>Loot drops</h2>
@@ -23,6 +23,40 @@
     </form>
     <table><thead><tr><th>Where</th><th>Coins</th><th>Status</th><th>Ends / claimed</th><th></th></tr></thead><tbody id="loot-list"></tbody></table>
     <div class="msg" id="loot-msg"></div>
+  </section>
+
+  <section class="panel hidden" id="contests-panel">
+    <h2>Skin contests</h2>
+    <p id="contests-note"></p>
+    <form id="contest-form">
+      <label>Title <input name="title" maxlength="60" required></label>
+      <label>Theme <input name="theme" maxlength="300" style="width:24em"></label>
+      <label>Species (blank for any) <input name="species" maxlength="40"></label>
+      <label>Days for entries <input name="entryDays" type="number" min="1" max="30" value="7" required style="width:5em"></label>
+      <label>Days for voting <input name="votingDays" type="number" min="1" max="30" value="3" required style="width:5em"></label>
+      <label>1st prize <input name="p1" type="number" min="0" max="20000" value="5000" required style="width:7em"></label>
+      <label>2nd <input name="p2" type="number" min="0" max="20000" value="2500" required style="width:7em"></label>
+      <label>3rd <input name="p3" type="number" min="0" max="20000" value="1000" required style="width:7em"></label>
+      <button type="submit">Start contest</button>
+    </form>
+    <div id="contests-list"></div>
+    <div class="msg" id="contests-msg"></div>
+  </section>
+
+  <section class="panel hidden" id="codes-panel">
+    <h2>Creator codes</h2>
+    <p id="codes-note"></p>
+    <form id="code-form">
+      <label>Code <input name="code" minlength="4" maxlength="24" pattern="[A-Za-z0-9]+" title="Letters and numbers only" required></label>
+      <label>Creator's name <input name="creator" maxlength="40" required></label>
+      <label>Coins for each player <input name="amount" type="number" min="1" max="5000" value="500" required style="width:7em"></label>
+      <label>How many players <input name="maxUses" type="number" min="1" max="1000" value="100" required style="width:7em"></label>
+      <label>Days <input name="days" type="number" min="1" max="365" value="30" required style="width:5em"></label>
+      <button type="submit">Create code</button>
+    </form>
+    <p id="codes-cost"></p>
+    <div id="codes-list"></div>
+    <div class="msg" id="codes-msg"></div>
   </section>
 
   <section class="panel hidden" id="apps-panel">
@@ -56,6 +90,6 @@
   </section>
 
   <script src="/assets/console-page.js?v=1"></script>
-  <script src="/assets/console-community.js?v=1"></script>
+  <script src="/assets/console-community.js?v=3"></script>
 </body>
 </html>

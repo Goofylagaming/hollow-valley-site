@@ -1,0 +1,40 @@
+/* Skin contests page. */
+.contest-message { padding: 0 clamp(20px, 6vw, 92px); color: #c6d0c8; }
+.contest-message:empty { display: none; }
+.contest-message.is-error { color: #ff9298; }
+#contest-list { display: grid; gap: 28px; padding: 0 clamp(20px, 6vw, 92px) 72px; }
+.contest { padding: 24px; border: 1px solid rgba(198, 165, 93, .3); border-radius: 14px; background: linear-gradient(140deg, rgba(23, 35, 29, .92), rgba(9, 15, 13, .96)); }
+.contest > h2 { margin: 0 0 6px; color: #f0ead5; }
+.contest p { color: #bcc8bd; line-height: 1.6; }
+.contest-facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0; padding: 0; list-style: none; color: #d5dfd6; font-size: .92rem; }
+.contest-facts strong { color: #f3cb80; }
+.contest-mine { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0; padding: 14px 16px; border: 1px solid #40513f; border-radius: 10px; }
+.contest-mine p { margin: 0; flex: 1 1 260px; }
+.contest-mine select { min-width: 0; flex: 1 1 200px; padding: 10px; border: 1px solid #40513f; border-radius: 7px; background: #0c1310; color: #f0ead5; font: inherit; }
+.contest button { min-height: 40px; padding: 9px 16px; border: 1px solid #40513f; border-radius: 7px; background: transparent; color: #d5dfd6; font: 700 .85rem Manrope, sans-serif; cursor: pointer; }
+.contest button.is-main { border-color: #bfa26a; background: #263629; color: #f8e9b9; }
+.contest button:disabled { cursor: default; opacity: .55; }
+.contest button:focus-visible, .contest select:focus-visible, .contest-viewer button:focus-visible { outline: 3px solid #d8a928; outline-offset: 3px; }
+.contest-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; margin-top: 18px; }
+.contest-card { display: flex; flex-direction: column; border: 1px solid #2b3a31; border-radius: 10px; overflow: hidden; background: #0c1310; }
+.contest-card.is-voted { border-color: #8fca4a; box-shadow: inset 0 0 0 1px #8fca4a; }
+.contest-card.is-winner { border-color: #d9a92b; }
+.contest-colours { display: grid; grid-template-columns: 3fr 2fr 2fr 1fr; grid-template-rows: 62px 34px; }
+.contest-colours span:first-child { grid-row: span 2; }
+.contest-card-body { display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 14px; }
+.contest-card h3 { margin: 0; color: #f3ebd4; font-size: 1rem; overflow-wrap: anywhere; }
+.contest-card p { margin: 0; font-size: .86rem; overflow-wrap: anywhere; }
+.contest-card .contest-result { color: #f3cb80; font-weight: 700; }
+.contest-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 10px; }
+.contest-small { color: #a8b8ae; font-size: .85rem; }
+.contest-viewer { width: min(720px, calc(100vw - 24px)); padding: 18px; border: 1px solid #40513f; border-radius: 14px; background: #0c1310; color: #d5dfd6; }
+.contest-viewer::backdrop { background: rgba(0, 0, 0, .7); }
+.contest-viewer header { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.contest-viewer h2 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.contest-viewer button { min-height: 40px; padding: 8px 16px; border: 1px solid #40513f; border-radius: 7px; background: #263629; color: #f8e9b9; font: 700 .85rem Manrope, sans-serif; cursor: pointer; }
+.contest-viewer a { color: #f3cb80; font-size: .85rem; }
+.contest-stage { position: relative; height: min(420px, 55vh); margin-top: 14px; }
+.contest-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.contest-stage-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.contest-stage-empty[hidden] { display: none; }
+@media (max-width: 580px) { .contest { padding: 18px 14px; } #contest-list, .contest-message { padding-left: 14px; padding-right: 14px; } }

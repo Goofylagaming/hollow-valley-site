@@ -144,6 +144,8 @@ router.post("/streamers/:steamId/review", sameOriginWrite, need("streamers.manag
 // ------------------------------------------- Roadmap 2 community tools (#50-#59)
 const liveFeed = () => require("./liveFeed");
 const loot = () => require("../services/lootDrops");
+const skinContests = () => require("../services/skinContests");
+const creatorCodes = () => require("../services/creatorCodes");
 const applications = () => require("../services/staffApplications");
 const dinoGuides = () => require("../services/dinoGuides");
 const queueSkip = () => require("../services/supporterQueueSkip");
@@ -155,6 +157,8 @@ router.get("/community", (req, res) => {
       .prepare("SELECT id, steam_id, name, message, at_ms, hidden_at_ms FROM web_chat_messages ORDER BY at_ms DESC LIMIT 100").all()
       .map((m) => ({ id: m.id, steamId: m.steam_id, name: m.name, message: m.message, at: new Date(m.at_ms).toISOString(), hidden: Boolean(m.hidden_at_ms) })) } : null,
     loot: access.can(a, "events.loot") ? { config: loot().config(), ...loot().list() } : null,
+    contests: access.can(a, "contests.manage") ? skinContests().staffList() : null,
+    codes: access.can(a, "codes.manage") ? creatorCodes().staffList() : null,
     applications: access.can(a, "applications.review") ? { enabled: applications().enabled(), list: applications().list({ status: req.query.applications || "pending" }) } : null,
     guides: access.can(a, "guides.edit") ? { enabled: dinoGuides().enabled(), fields: dinoGuides().FIELDS, species: dinoGuides().staffList() } : null,
     queueSkip: access.can(a, "settings.edit") ? queueSkip().status() : null,
@@ -177,6 +181,37 @@ router.post("/loot", sameOriginWrite, need("events.loot"), (req, res) => {
 });
 router.post("/loot/:id/cancel", sameOriginWrite, need("events.loot"), (req, res) => {
   try { loot().cancel(req.params.id); access.audit(req.consoleAccess, "loot_cancel", { detail: req.params.id }); res.json({ ok: true }); }
+  catch (e) { fail(res, e); }
+});
+router.post("/contests", sameOriginWrite, need("contests.manage"), (req, res) => {
+  try {
+    const { title, theme, species, prizes, entryDays, votingDays } = req.body || {};
+    const contest = skinContests().create({ title, theme, species, prizes, entryDays, votingDays, by: req.consoleAccess.steamId });
+    access.audit(req.consoleAccess, "contest_create", { detail: { id: contest.id, title: contest.title, prizes: contest.prizes } });
+    res.status(201).json({ contest });
+  } catch (e) { fail(res, e); }
+});
+router.post("/contests/:id/cancel", sameOriginWrite, need("contests.manage"), (req, res) => {
+  try { skinContests().cancel(req.params.id); access.audit(req.consoleAccess, "contest_cancel", { detail: req.params.id }); res.json({ ok: true }); }
+  catch (e) { fail(res, e); }
+});
+router.post("/contests/entries/:id/review", sameOriginWrite, need("contests.manage"), (req, res) => {
+  try {
+    const entry = skinContests().review(req.params.id, String(req.body?.decision || ""), req.consoleAccess.steamId);
+    access.audit(req.consoleAccess, "contest_entry_" + entry.status, { target: entry.steamId, detail: entry.name });
+    res.json({ entry });
+  } catch (e) { fail(res, e); }
+});
+router.post("/codes", sameOriginWrite, need("codes.manage"), (req, res) => {
+  try {
+    const { code, creator, amount, maxUses, days } = req.body || {};
+    const made = creatorCodes().create({ code, creator, amount, maxUses, days, by: req.consoleAccess.steamId });
+    access.audit(req.consoleAccess, "creator_code_create", { detail: made });
+    res.status(201).json({ code: made });
+  } catch (e) { fail(res, e); }
+});
+router.post("/codes/:id/stop", sameOriginWrite, need("codes.manage"), (req, res) => {
+  try { creatorCodes().stop(req.params.id); access.audit(req.consoleAccess, "creator_code_stop", { detail: req.params.id }); res.json({ ok: true }); }
   catch (e) { fail(res, e); }
 });
 router.post("/applications/:id/decide", sameOriginWrite, need("applications.review"), (req, res) => {

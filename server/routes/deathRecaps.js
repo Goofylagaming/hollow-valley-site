@@ -1,6 +1,6 @@
 'use strict';
 const express = require('express');
-function createDeathRecapsRouter({ db, client = require('../services/automationWebsiteClient'), enabled = () => process.env.DEATH_RECAP_ENABLED === '1' && process.env.VALLEY_LEGACY_ENABLED === '1' } = {}) {
+function createDeathRecapsRouter({ db, client = require('../services/automationWebsiteClient'), enabled = () => process.env.DEATH_RECAP_ENABLED === '1' && process.env.VALLEY_LEGACY_ENABLED === '1', addFights = (...args) => require('../services/fightRecap').attach(...args) } = {}) {
   const router = express.Router();
   const fail = (status,message) => { throw Object.assign(new Error(message),{status}); };
   function actor(req) {
@@ -26,7 +26,7 @@ function createDeathRecapsRouter({ db, client = require('../services/automationW
       const data = await client.legacyRequest('/death-recaps/list',{method:'POST',body:{steamId:user.steamId}});
       if (actor(req).binding !== user.binding) fail(403,'Your linked account changed. Reload this page.');
       if (!enabled()) fail(503,'Death recaps were paused');
-      return res.json({...data,actorBinding:user.binding});
+      return res.json({...data,recaps:addFights(user.steamId,data.recaps),actorBinding:user.binding});
     } catch(error) { return respond(res,error); }
   });
   return router;
