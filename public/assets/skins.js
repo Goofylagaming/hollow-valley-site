@@ -1103,3 +1103,9 @@ async function init() {
 }
 
 init().catch((err) => showAlert(err.message, "error"));
+
+// The link to skin contests only shows while contests are switched on.
+fetch("/api/skin-contests", { credentials: "same-origin" })
+  .then((response) => (response.ok ? response.json() : { enabled: false }))
+  .then((data) => { document.getElementById("skin-contest-link").hidden = !data.enabled; })
+  .catch(() => {});
