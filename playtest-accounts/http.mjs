@@ -76,6 +76,7 @@ export function playtestHandler({ service, builds = null, secureCookies = true, 
     return { account, token };
   }
 
+  let buildCheck = null;
   async function api(req, res, route, query) {
     const method = req.method;
     const write = method === 'POST' || method === 'DELETE';
@@ -84,7 +85,26 @@ export function playtestHandler({ service, builds = null, secureCookies = true, 
     const ip = addressOf(req);
 
     switch (key) {
-      case 'GET health': return send(res, 200, { ok: true, mail: service.mailer.kind, preview: showCodes, builds: Boolean(builds) });
+      case 'GET health': {
+        const health = { ok: true, mail: service.mailer.kind, preview: showCodes, builds: Boolean(builds) };
+        // ?check=1 also says whether the build key works: how many files it sees and whether
+        // GitHub hands out a signed link. Numbers only, and at most one look a minute.
+        if (builds && query.get('check') === '1') {
+          if (!buildCheck || Date.now() - buildCheck.at > 60_000) {
+            const found = { at: Date.now(), buildFiles: 0, buildLink: false };
+            try {
+              const files = await builds.list();
+              found.buildFiles = files.length;
+              const first = files.find((file) => file.name === 'playtest.txt') || files[0];
+              if (first) found.buildLink = /^https:\/\//.test(await builds.link(first.name));
+            } catch (error) { console.error('Playtest build check failed:', error.message); }
+            buildCheck = found;
+          }
+          health.buildFiles = buildCheck.buildFiles;
+          health.buildLink = buildCheck.buildLink;
+        }
+        return send(res, 200, health);
+      }
       case 'GET pass-key': return send(res, 200, { algorithm: 'ed25519', publicKey: service.passKey.publicKeyRaw });
 
       case 'POST signup':
