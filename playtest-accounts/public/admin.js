@@ -68,7 +68,7 @@
     const week = Date.now() - 7 * 86400000;
     const active = played.filter((a) => Date.parse(a.progress.lastSeenAt) >= week);
     const waiting = accounts.filter((a) => a.status === 'waiting');
-    $('summary').textContent = `${accounts.length} accounts, ${waiting.length} waiting for a place, ${active.length} played in the last 7 days.`;
+    $('summary').textContent = `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}, ${waiting.length} waiting for a place, ${active.length} played in the last 7 days.`;
 
     const totals = $('totals');
     totals.replaceChildren();
