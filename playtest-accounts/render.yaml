@@ -1,0 +1,38 @@
+# Render Blueprint for the playtest accounts PREVIEW. Free plans only.
+# The free database is temporary (Render removes free databases after 30 days),
+# so this is for trying the pages, not for real testers.
+services:
+  - type: web
+    name: primalbound-playtest-accounts-preview
+    runtime: node
+    plan: free
+    region: singapore
+    repo: https://github.com/Goofylagaming/hollow-valley-site
+    branch: claude/playtest-accounts
+    rootDir: playtest-accounts
+    buildCommand: npm ci --no-audit --no-fund
+    startCommand: node server.mjs
+    healthCheckPath: /api/playtest/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: DATABASE_URL
+        fromDatabase:
+          name: primalbound-playtest-preview-db
+          property: connectionString
+      - key: PLAYTEST_SECRET
+        generateValue: true
+      - key: PLAYTEST_PASS_SEED
+        generateValue: true
+      - key: PLAYTEST_MAIL_FROM
+        value: Primalbound <support@primalboundgame.com>
+      - key: PLAYTEST_ADMIN_EMAILS
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+
+databases:
+  - name: primalbound-playtest-preview-db
+    plan: free
+    region: singapore

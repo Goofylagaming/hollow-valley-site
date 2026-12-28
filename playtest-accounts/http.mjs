@@ -1,0 +1,183 @@
+// HTTP layer for playtest accounts. `playtestHandler` returns a function
+// (req, res) => Promise<boolean> that answers /playtest pages and
+// /api/playtest calls and returns false for anything else, so it can run on
+// its own (server.mjs) or be mounted inside another Node server.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { clearedCookie, rateLimiter, sessionCookie, tokenFromBearer, tokenFromCookie } from './core.mjs';
+import { PlaytestError } from './service.mjs';
+
+const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
+const PAGES = {
+  '/playtest': 'playtest.html',
+  '/playtest/admin': 'admin.html',
+  '/playtest/privacy': 'privacy.html',
+  '/playtest/app.css': 'app.css',
+  '/playtest/app.js': 'app.js',
+  '/playtest/admin.js': 'admin.js'
+};
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+const MAX_BODY = 8 * 1024;
+
+async function readJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw new PlaytestError(413, 'too_large', 'Request too large.');
+    chunks.push(chunk);
+  }
+  if (!size) return {};
+  try {
+    const value = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('not an object');
+    return value;
+  } catch {
+    throw new PlaytestError(400, 'bad_json', 'The request could not be read.');
+  }
+}
+
+export function playtestHandler({ service, secureCookies = true, preview = false, trustProxy = true }) {
+  const cookieOptions = { secure: secureCookies };
+  const codeLimit = rateLimiter(10, 10 * 60_000);    // code requests per address
+  const verifyLimit = rateLimiter(30, 10 * 60_000);  // code guesses per address
+  const reportLimit = rateLimiter(120, 10 * 60_000); // game reports per address
+  const showCodes = preview && service.mailer.kind === 'memory';
+
+  const send = (res, status, body, headers = {}) => {
+    res.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff', ...headers
+    });
+    res.end(JSON.stringify(body));
+  };
+  const addressOf = (req) => {
+    const forwarded = trustProxy ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '';
+    return forwarded || req.socket.remoteAddress || 'unknown';
+  };
+  // Browsers send Origin on every POST and DELETE. A request that carries one
+  // must come from this site's own pages.
+  const originOk = (req) => {
+    const origin = req.headers.origin;
+    if (!origin) return true;
+    try { return new URL(origin).host === req.headers.host; } catch { return false; }
+  };
+
+  async function signedIn(req, { needOrigin }) {
+    const bearer = tokenFromBearer(req.headers.authorization);
+    const cookie = bearer ? null : tokenFromCookie(req.headers.cookie, cookieOptions);
+    if (cookie && needOrigin && !req.headers.origin) throw new PlaytestError(403, 'origin', 'Request blocked.');
+    const token = bearer || cookie;
+    const account = await service.accountForToken(token);
+    if (!account) throw new PlaytestError(401, 'signed_out', 'Please log in.');
+    return { account, token };
+  }
+
+  async function api(req, res, route) {
+    const method = req.method;
+    const write = method === 'POST' || method === 'DELETE';
+    if (write && !originOk(req)) throw new PlaytestError(403, 'origin', 'Request blocked.');
+    const key = `${method} ${route}`;
+    const ip = addressOf(req);
+
+    switch (key) {
+      case 'GET health': return send(res, 200, { ok: true, mail: service.mailer.kind, preview: showCodes });
+      case 'GET pass-key': return send(res, 200, { algorithm: 'ed25519', publicKey: service.passKey.publicKeyRaw });
+
+      case 'POST signup':
+      case 'POST login': {
+        if (!codeLimit(ip)) throw new PlaytestError(429, 'slow_down', 'Too many tries. Please wait a few minutes.');
+        const body = await readJson(req);
+        const signup = route === 'signup'
+          ? { hunterName: body.hunterName, ageOk: body.ageOk, newsOptIn: body.newsOptIn } : null;
+        const result = await service.requestCode({ email: body.email, signup });
+        const answer = { ok: true };
+        if (showCodes && result.sent) answer.previewCode = service.mailer.codes.get(String(body.email).trim().toLowerCase());
+        return send(res, 200, answer);
+      }
+      case 'POST verify': {
+        if (!verifyLimit(ip)) throw new PlaytestError(429, 'slow_down', 'Too many tries. Please wait a few minutes.');
+        const body = await readJson(req);
+        const kind = body.kind === 'app' ? 'app' : 'web';
+        const result = await service.verifyCode({ email: body.email, code: body.code, kind });
+        if (kind === 'app') return send(res, 200, { ok: true, token: result.token, days: result.days, account: result.account });
+        return send(res, 200, { ok: true, account: result.account },
+          { 'Set-Cookie': sessionCookie(result.token, { ...cookieOptions, days: result.days }) });
+      }
+      case 'GET me': {
+        const { account } = await signedIn(req, { needOrigin: false });
+        return send(res, 200, { account: service.describe(account), progress: await service.progressFor(account) });
+      }
+      case 'POST logout': {
+        const { token } = await signedIn(req, { needOrigin: true });
+        await service.logout(token);
+        return send(res, 200, { ok: true }, { 'Set-Cookie': clearedCookie(cookieOptions) });
+      }
+      case 'POST news': {
+        const { account } = await signedIn(req, { needOrigin: true });
+        await service.setNews(account, (await readJson(req)).newsOptIn);
+        return send(res, 200, { ok: true });
+      }
+      case 'DELETE account': {
+        const { account } = await signedIn(req, { needOrigin: true });
+        await service.deleteAccount(account);
+        return send(res, 200, { ok: true }, { 'Set-Cookie': clearedCookie(cookieOptions) });
+      }
+      case 'POST pass': {
+        const { account } = await signedIn(req, { needOrigin: true });
+        return send(res, 200, { ok: true, ...service.issuePass(account) });
+      }
+      case 'POST progress': {
+        if (!reportLimit(ip)) throw new PlaytestError(429, 'slow_down', 'Too many reports.');
+        const { account } = await signedIn(req, { needOrigin: true });
+        return send(res, 200, await service.report(account, await readJson(req)));
+      }
+      case 'GET admin/overview': {
+        const { account } = await signedIn(req, { needOrigin: false });
+        return send(res, 200, await service.adminOverview(account));
+      }
+      case 'POST admin/status': {
+        const { account } = await signedIn(req, { needOrigin: true });
+        const body = await readJson(req);
+        return send(res, 200, await service.adminSetStatus(account, body.id, body.status));
+      }
+      case 'POST admin/open-entry': {
+        const { account } = await signedIn(req, { needOrigin: true });
+        return send(res, 200, await service.adminSetOpenEntry(account, (await readJson(req)).open));
+      }
+      default:
+        return send(res, 404, { error: 'not_found', message: 'Not found.' });
+    }
+  }
+
+  return async function handle(req, res) {
+    const url = new URL(req.url, 'http://local');
+    const pathname = url.pathname.length > 1 ? url.pathname.replace(/\/$/, '') : url.pathname;
+    if (pathname.startsWith('/api/playtest/')) {
+      try {
+        await api(req, res, pathname.slice('/api/playtest/'.length));
+      } catch (error) {
+        if (error instanceof PlaytestError) send(res, error.status, { error: error.code, message: error.message });
+        else {
+          console.error('Playtest API error:', error);
+          send(res, 500, { error: 'server', message: 'Something went wrong on our side. Please try again.' });
+        }
+      }
+      return true;
+    }
+    const file = PAGES[pathname];
+    if (file && (req.method === 'GET' || req.method === 'HEAD')) {
+      const body = fs.readFileSync(path.join(publicDir, file));
+      res.writeHead(200, {
+        'Content-Type': TYPES[path.extname(file)], 'Cache-Control': 'no-cache',
+        'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'same-origin', 'X-Robots-Tag': preview ? 'noindex' : 'all'
+      });
+      res.end(req.method === 'HEAD' ? undefined : body);
+      return true;
+    }
+    return false;
+  };
+}

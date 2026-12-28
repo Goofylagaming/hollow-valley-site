@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Primalbound World playtest</title>
+<link rel="stylesheet" href="/playtest/app.css">
+</head>
+<body>
+<header class="top"><a href="https://primalboundgame.com/">PRIMALBOUND</a><nav><a href="/playtest/privacy">Privacy</a></nav></header>
+<main>
+<div id="preview" class="banner" hidden>Preview. No emails are sent from this page. Login codes are shown here instead.</div>
+
+<section id="entry" hidden>
+  <div class="eyebrow">Primalbound World · PC · Closed playtest</div>
+  <h1>Join the playtest</h1>
+  <p class="lead">Sign up with your email. We send a 6-digit code to log in, so there is no password to remember.</p>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-signup" aria-selected="true">Sign up</button>
+    <button type="button" role="tab" id="tab-login" aria-selected="false">Log in</button>
+  </div>
+  <form id="form-signup" class="panel" novalidate>
+    <label for="su-email">Email</label>
+    <input id="su-email" type="email" autocomplete="email" required maxlength="254">
+    <label for="su-name">Hunter name</label>
+    <input id="su-name" type="text" autocomplete="nickname" required minlength="3" maxlength="24">
+    <div class="note">3 to 24 letters, numbers, spaces, dashes or underscores. Shown to the studio and in the game.</div>
+    <label class="check"><input id="su-age" type="checkbox" required><span>I am 13 or older, and if I am under 18 a parent or guardian is OK with me joining.</span></label>
+    <label class="check"><input id="su-news" type="checkbox"><span>Email me news about Primalbound now and then. Optional, and you can turn it off any time.</span></label>
+    <div class="actions"><button type="submit">Send my code</button></div>
+    <div class="msg" id="msg-signup" role="status"></div>
+    <div class="note">By signing up you agree to how we handle your details in the <a href="/playtest/privacy">privacy note</a>.</div>
+  </form>
+  <form id="form-login" class="panel" novalidate hidden>
+    <label for="li-email">Email</label>
+    <input id="li-email" type="email" autocomplete="email" required maxlength="254">
+    <div class="actions"><button type="submit">Send my code</button></div>
+    <div class="msg" id="msg-login" role="status"></div>
+  </form>
+</section>
+
+<section id="code" hidden>
+  <div class="eyebrow">Check your email</div>
+  <h1>Enter your code</h1>
+  <p class="lead">If <strong id="code-email"></strong> can log in, a 6-digit code is on its way. It lasts 10 minutes. No account yet? Go back and sign up.</p>
+  <form id="form-code" class="panel" novalidate>
+    <label for="code-input">6-digit code</label>
+    <input id="code-input" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+    <div class="actions"><button type="submit">Log in</button><button type="button" class="quiet" id="code-back">Back</button></div>
+    <div class="msg" id="msg-code" role="status"></div>
+  </form>
+</section>
+
+<section id="account" hidden>
+  <div class="eyebrow">Your playtest account</div>
+  <h1 id="acc-name"></h1>
+  <p class="lead"><span id="acc-email"></span> · <span id="acc-status" class="status"></span></p>
+  <div class="panel" id="acc-waiting" hidden>
+    <h2>You are on the list</h2>
+    <p>Places in the closed playtest are limited. When yours opens, this page will show the download. You do not need to do anything else.</p>
+  </div>
+  <div class="panel" id="acc-approved" hidden>
+    <h2>You have a place</h2>
+    <p>Download the Primalbound Playtest app, then log in to it with this same email. The app installs the game and keeps it up to date.</p>
+    <p class="note" id="acc-download-note">The download for approved testers is being set up. It will appear here.</p>
+  </div>
+  <div class="panel" id="acc-progress" hidden>
+    <h2>Your progress</h2>
+    <dl class="stats" id="acc-stats"></dl>
+    <p class="note" id="acc-last"></p>
+  </div>
+  <div class="panel">
+    <h2>Settings</h2>
+    <label class="check"><input id="acc-news" type="checkbox"><span>Email me news about Primalbound now and then.</span></label>
+    <div class="actions">
+      <a id="acc-admin" class="linkbtn" href="/playtest/admin" hidden>Studio page</a>
+      <button type="button" class="quiet" id="acc-logout">Log out</button>
+      <button type="button" class="danger" id="acc-delete">Delete my account</button>
+    </div>
+    <div class="panel" id="acc-confirm" hidden>
+      <p>This removes your account, your logins and your play stats for good. Saves on your own PC are not touched.</p>
+      <div class="actions"><button type="button" class="danger" id="acc-delete-yes">Yes, delete everything</button><button type="button" class="quiet" id="acc-delete-no">Keep my account</button></div>
+    </div>
+    <div class="msg" id="msg-account" role="status"></div>
+  </div>
+</section>
+</main>
+<script src="/playtest/app.js"></script>
+</body>
+</html>

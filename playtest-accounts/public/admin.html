@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Playtest accounts · studio page</title>
+<link rel="stylesheet" href="/playtest/app.css">
+</head>
+<body>
+<header class="top"><a href="/playtest">PRIMALBOUND</a><nav><a href="/playtest">My account</a></nav></header>
+<main class="wide">
+<div class="eyebrow">Studio page</div>
+<h1>Playtest accounts</h1>
+<p class="lead" id="summary">Loading…</p>
+<div class="msg bad" id="msg" role="status"></div>
+<div id="content" hidden>
+  <div class="panel">
+    <dl class="stats" id="totals"></dl>
+  </div>
+  <div class="panel row">
+    <div><h2>Who gets in</h2><div class="note" id="entry-note"></div></div>
+    <button type="button" class="quiet" id="entry-toggle"></button>
+  </div>
+  <div class="panel">
+    <h2>How far testers get</h2>
+    <div class="note">Testers who have played and reached each stage.</div>
+    <div class="bars" id="reach"></div>
+  </div>
+  <div class="panel">
+    <div class="row"><h2>Accounts</h2><label class="check"><input type="checkbox" id="only-waiting"><span>Only waiting</span></label></div>
+    <div class="scroll"><table>
+      <thead><tr>
+        <th data-sort="hunterName">Hunter</th><th data-sort="email">Email</th><th data-sort="status">Place</th>
+        <th data-sort="createdAt">Signed up</th><th data-sort="lastSeen">Last played</th>
+        <th class="num" data-sort="hours">Played</th><th class="num" data-sort="sessions">Sessions</th>
+        <th class="num" data-sort="stage">Stage</th><th class="num" data-sort="level">Level</th>
+        <th class="num" data-sort="quests">Quests</th><th class="num" data-sort="bosses">Bosses</th>
+        <th class="num" data-sort="crashes">Crashes</th><th class="num" data-sort="build">Build</th><th></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </div>
+</div>
+</main>
+<script src="/playtest/admin.js"></script>
+</body>
+</html>
