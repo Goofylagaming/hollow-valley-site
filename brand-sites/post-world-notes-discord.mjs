@@ -30,7 +30,11 @@ const niceDate = x => {const m = String(x || '').match(/^(\d{4})-(\d{2})-(\d{2})
 const plain = x => String(x ?? '').replace(/\*\*/g, '').replace(/`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
 
 let toPost;
-if (arg('--version') === 'all') {
+if (String(arg('--version') || '').startsWith('file:')) {
+  // Discord-only posts kept in their own file (not on the website), posted in file order.
+  toPost = JSON.parse(await readFile(fileURLToPath(new URL('../' + arg('--version').slice(5), import.meta.url)), 'utf8'));
+  toPost.forEach((e, i) => { e.order = i; e.noLink = true; });
+} else if (arg('--version') === 'all') {
   // Every Unreal version, oldest first, so the newest ends up as the latest message.
   toPost = current.filter(e => rank(e.version) >= 0);
 } else if (arg('--version')) {
@@ -46,7 +50,7 @@ if (arg('--version') === 'all') {
 } else {
   throw Error('Pass --before <file> or --version <x.y.z>');
 }
-toPost.sort((a, b) => rank(a.version) - rank(b.version));
+toPost.sort((a, b) => (a.order ?? rank(a.version)) - (b.order ?? rank(b.version)));
 if (!toPost.length) { console.log('No new World patch notes.'); process.exit(0); }
 
 function message(entry) {
@@ -58,10 +62,10 @@ function message(entry) {
     allowed_mentions: {parse: []},
     embeds: [{
       title: plain(entry.title).slice(0, 250),
-      url: NOTES_URL + '#release-' + slug(entry.version),
+      ...(entry.noLink ? {} : {url: NOTES_URL + '#release-' + slug(entry.version)}),
       description,
       color: 0xd08a2c,
-      footer: {text: 'Version ' + entry.version + (added ? ' · Added ' + added : '')},
+      footer: {text: (entry.label || 'Version ' + entry.version) + (added ? ' · Added ' + added : '')},
     }]
   };
 }
