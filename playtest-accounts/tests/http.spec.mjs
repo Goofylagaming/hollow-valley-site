@@ -31,12 +31,13 @@ test('playtest http', { skip }, async (t) => {
     assert.equal((await web.call('GET', '/api/playtest/me', { cookie: verified.cookie })).status, 401);
   });
 
-  await t.test('known and unknown emails get the same login answer', async () => {
+  await t.test('an unknown email is told to sign up first', async () => {
     await login('kai@example.com');
     const known = await web.call('POST', '/api/playtest/login', { body: { email: 'kai@example.com' } });
     const unknown = await web.call('POST', '/api/playtest/login', { body: { email: 'ghost@example.com' } });
-    assert.equal(known.status, unknown.status);
-    assert.equal(known.text, unknown.text);
+    assert.equal(known.status, 200);
+    assert.equal(unknown.status, 404);
+    assert.equal(unknown.json.error, 'no_account');
   });
 
   await t.test('login codes are never in a reply unless the server is a preview', async () => {

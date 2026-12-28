@@ -76,7 +76,8 @@ export class PlaytestService {
     const now = this.date();
     const account = (await this.pool.query('SELECT id,status FROM pt_accounts WHERE email_lower=$1', [address.lower])).rows[0];
     if (account?.status === 'removed') return { sent: false };
-    if (!account && !pending) return { sent: false };
+    // Said plainly: a silent "sent" left people waiting for an email that never came.
+    if (!account && !pending) fail(404, 'no_account', 'No playtest account uses this email yet. Choose Sign up first.');
     if (account) pending = null;
 
     const existing = (await this.pool.query(

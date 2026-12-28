@@ -33,7 +33,7 @@ test('playtest service', { skip }, async (t) => {
   });
 
   await t.test('login for an unknown email sends nothing and stores nothing', async () => {
-    assert.deepEqual(await ctx.service.requestCode({ email: 'ghost@example.com' }), { sent: false });
+    await assert.rejects(ctx.service.requestCode({ email: 'ghost@example.com' }), { code: 'no_account' });
     assert.equal(ctx.mailer.codes.size, 0);
     assert.equal((await ctx.pool.query('SELECT count(*)::int AS n FROM pt_login_codes')).rows[0].n, 0);
   });
