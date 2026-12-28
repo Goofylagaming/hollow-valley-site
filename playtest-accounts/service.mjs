@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   APP_SESSION_DAYS, CODE_MAX_ATTEMPTS, CODE_MINUTES, CODES_PER_HOUR, WEB_SESSION_DAYS,
   cleanCode, cleanEmail, cleanHunterName, cleanReport, hashCode, hashSession,
-  newAccountId, newCode, newSessionToken, sameHash, signPass
+  newAccountId, newCode, newSessionToken, sameHash, signPass, readPass
 } from './core.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -162,6 +162,14 @@ export class PlaytestService {
     const { rows } = await this.pool.query(
       `SELECT a.*, s.kind AS session_kind FROM pt_sessions s JOIN pt_accounts a ON a.id=s.account_id
        WHERE s.token_hash=$1 AND s.expires_at>$2 AND a.status<>'removed'`, [hashSession(token), this.date()]);
+    return rows[0] || null;
+  }
+
+  // The game holds no login, only the signed pass the tester app saved for it.
+  async accountForPass(pass) {
+    const payload = readPass(this.passKey, pass, this.now());
+    if (!payload) return null;
+    const { rows } = await this.pool.query(`SELECT * FROM pt_accounts WHERE id=$1 AND status<>'removed'`, [payload.sub]);
     return rows[0] || null;
   }
 

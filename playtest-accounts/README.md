@@ -39,7 +39,7 @@ Browsers use a `HttpOnly` session cookie. The tester app and the game send `Auth
 | `POST logout`, `POST news {newsOptIn}`, `DELETE account` | signed in | |
 | `POST pass` | approved | `{pass,expiresAt}`, valid 14 days |
 | `GET pass-key` | anyone | the raw Ed25519 public key (base64) the game embeds |
-| `POST progress {event,build,version,playSeconds,summary}` | approved | `event` is `start`, `tick`, `exit` or `crash`; `playSeconds` is the time since the last report (15 minutes at most) |
+| `POST progress {event,build,version,playSeconds,summary}` | approved | `event` is `start`, `tick`, `exit` or `crash`; `playSeconds` is the time since the last report (15 minutes at most). The game sends its signed pass in an `X-Playtest-Pass` header instead of a login |
 | `GET build/files` | approved | `{files:[{name,size}]}` of the playtest release |
 | `GET build/file?name=` | approved | `302` to GitHub's signed link for that file, valid a few minutes |
 | `GET admin/overview`, `POST admin/status {id,status}`, `POST admin/open-entry {open}` | studio | |

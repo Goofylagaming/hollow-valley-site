@@ -132,7 +132,12 @@ export function playtestHandler({ service, builds = null, secureCookies = true, 
       }
       case 'POST progress': {
         if (!reportLimit(ip)) throw new PlaytestError(429, 'slow_down', 'Too many reports.');
-        const { account } = await signedIn(req, { needOrigin: true });
+        const pass = req.headers['x-playtest-pass'];
+        let account;
+        if (typeof pass === 'string' && pass) {
+          account = await service.accountForPass(pass);
+          if (!account) throw new PlaytestError(401, 'bad_pass', 'Open the Primalbound Playtest app to renew your pass.');
+        } else ({ account } = await signedIn(req, { needOrigin: true }));
         return send(res, 200, await service.report(account, await readJson(req)));
       }
       // The tester app asks for the file list, then for one short-lived link per file.

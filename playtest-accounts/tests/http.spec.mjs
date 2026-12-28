@@ -75,6 +75,15 @@ test('playtest http', { skip }, async (t) => {
     assert.deepEqual(report.json, { saved: true });
     assert.equal((await web.call('GET', '/api/playtest/me', { bearer })).json.progress.summary.stage, 9);
     assert.equal((await web.call('POST', '/api/playtest/progress', { bearer, origin: null, body: { event: 'bad' } })).status, 400);
+    // The game has no login of its own: it reports with the signed pass.
+    const send = (headers) => fetch(`${web.base}/api/playtest/progress`, { method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ event: 'tick', build: 64, playSeconds: 60, summary: { stage: 12 } }) });
+    assert.equal((await send({ 'X-Playtest-Pass': pass.json.pass })).status, 200);
+    assert.equal((await web.call('GET', '/api/playtest/me', { bearer })).json.progress.summary.stage, 12);
+    assert.equal((await send({ 'X-Playtest-Pass': pass.json.pass.slice(0, -3) + 'AAA' })).status, 401);
+    assert.equal((await send({})).status, 401);
+    await web.call('POST', '/api/playtest/admin/status', { cookie: owner.cookie, body: { id: app.json.account.id, status: 'waiting' } });
+    assert.equal((await send({ 'X-Playtest-Pass': pass.json.pass })).status, 403);
   });
 
   await t.test('the studio page data is for the owner only', async () => {
