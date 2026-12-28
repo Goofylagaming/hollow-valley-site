@@ -87,7 +87,8 @@ export function playtestHandler({ service, builds = null, secureCookies = true, 
 
     switch (key) {
       case 'GET health': {
-        const health = { ok: true, mail: service.mailer.kind, preview: showCodes, builds: Boolean(builds) };
+        const health = { ok: true, mail: service.mailer.kind, preview: showCodes, builds: Boolean(builds),
+          database: process.env.PLAYTEST_DATABASE_URL ? 'lasting' : 'temporary' };
         // ?check=1 also says whether the build key works: how many files it sees and whether
         // GitHub hands out a signed link. Numbers only, and at most one look a minute.
         if (builds && query.get('check') === '1') {

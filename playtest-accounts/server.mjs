@@ -17,7 +17,7 @@ if (preview && env.RESEND_API_KEY) throw new Error('PLAYTEST_PREVIEW shows login
 if (preview && env.RENDER) throw new Error('PLAYTEST_PREVIEW is for a local machine only: it would let anyone log in as anyone.');
 
 const pool = new pg.Pool({
-  connectionString: env.DATABASE_URL, max: 5, idleTimeoutMillis: 15_000, connectionTimeoutMillis: 10_000,
+  connectionString: env.PLAYTEST_DATABASE_URL || env.DATABASE_URL, max: 3, idleTimeoutMillis: 15_000, connectionTimeoutMillis: 10_000,
   ssl: env.DATABASE_SSL === 'require' ? { rejectUnauthorized: true } : undefined
 });
 const mailer = env.RESEND_API_KEY

@@ -21,6 +21,9 @@ services:
         fromDatabase:
           name: primalbound-playtest-preview-db
           property: connectionString
+      # The lasting database (typed in by hand). When set it is used instead of the temporary one.
+      - key: PLAYTEST_DATABASE_URL
+        sync: false
       - key: PLAYTEST_SECRET
         generateValue: true
       - key: PLAYTEST_PASS_SEED

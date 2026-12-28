@@ -14,6 +14,7 @@ Primalbound World playtest, plus the studio's private accounts page.
 | Variable | Meaning |
 | --- | --- |
 | `DATABASE_URL` | Postgres connection string |
+| `PLAYTEST_DATABASE_URL` | Optional. Used instead of `DATABASE_URL` when set (the lasting database). |
 | `PLAYTEST_SECRET` | 32+ random characters; keys the login-code hashes |
 | `PLAYTEST_PASS_SEED` | 32+ random characters; the game pass key is made from it. Changing it makes every pass invalid and needs a new game build. (`PLAYTEST_PASS_PRIVATE_KEY`, a base64 PKCS8 Ed25519 key, can be used instead.) |
 | `PLAYTEST_ADMIN_EMAILS` | Comma-separated emails that may open `/playtest/admin` |
