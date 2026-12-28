@@ -9,7 +9,7 @@ export const primalboundLinks = {
   // "Get updates" button opens an email to the support inbox.
   newsletter: '',
   // Playtest accounts: sign up by email, then download the tester app.
-  playtest: 'https://primalbound-playtest-accounts-preview.onrender.com/playtest'
+  playtest: 'https://playtest.primalboundgame.com/playtest'
 };
 
 import { roadmapSection, roadmapStyles } from './primalbound-roadmap.mjs';
