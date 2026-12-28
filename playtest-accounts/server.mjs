@@ -2,6 +2,7 @@
 // environment; see README.md.
 import http from 'node:http';
 import pg from 'pg';
+import { BuildSource } from './builds.mjs';
 import { loadPassKey, loadPassKeyFromSeed } from './core.mjs';
 import { playtestHandler } from './http.mjs';
 import { memoryMailer, offMailer, resendMailer } from './mailer.mjs';
@@ -33,7 +34,16 @@ const service = new PlaytestService({
 await service.init();
 setInterval(() => service.cleanup().catch((error) => console.error('Playtest cleanup failed:', error.message)), 3600_000).unref();
 
-const handle = playtestHandler({ service, secureCookies: env.PLAYTEST_INSECURE_COOKIES !== 'true', preview });
+const builds = env.PLAYTEST_GITHUB_TOKEN
+  ? new BuildSource({
+    token: env.PLAYTEST_GITHUB_TOKEN,
+    repo: env.PLAYTEST_GITHUB_REPO || 'Goofylagaming/primalbound-playtest',
+    tag: env.PLAYTEST_GITHUB_TAG || 'unreal-playtest'
+  })
+  : null;
+if (!builds) console.warn('No PLAYTEST_GITHUB_TOKEN: the tester app cannot download builds from here yet.');
+
+const handle = playtestHandler({ service, builds, secureCookies: env.PLAYTEST_INSECURE_COOKIES !== 'true', preview });
 const server = http.createServer(async (req, res) => {
   if (await handle(req, res)) return;
   if (req.url === '/') { res.writeHead(302, { Location: '/playtest' }); res.end(); return; }

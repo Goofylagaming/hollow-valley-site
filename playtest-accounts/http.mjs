@@ -39,11 +39,12 @@ async function readJson(req) {
   }
 }
 
-export function playtestHandler({ service, secureCookies = true, preview = false, trustProxy = true }) {
+export function playtestHandler({ service, builds = null, secureCookies = true, preview = false, trustProxy = true }) {
   const cookieOptions = { secure: secureCookies };
   const codeLimit = rateLimiter(10, 10 * 60_000);    // code requests per address
   const verifyLimit = rateLimiter(30, 10 * 60_000);  // code guesses per address
   const reportLimit = rateLimiter(120, 10 * 60_000); // game reports per address
+  const fileLimit = rateLimiter(600, 10 * 60_000);   // build file links per account
   const showCodes = preview && service.mailer.kind === 'memory';
 
   const send = (res, status, body, headers = {}) => {
@@ -75,7 +76,7 @@ export function playtestHandler({ service, secureCookies = true, preview = false
     return { account, token };
   }
 
-  async function api(req, res, route) {
+  async function api(req, res, route, query) {
     const method = req.method;
     const write = method === 'POST' || method === 'DELETE';
     if (write && !originOk(req)) throw new PlaytestError(403, 'origin', 'Request blocked.');
@@ -83,7 +84,7 @@ export function playtestHandler({ service, secureCookies = true, preview = false
     const ip = addressOf(req);
 
     switch (key) {
-      case 'GET health': return send(res, 200, { ok: true, mail: service.mailer.kind, preview: showCodes });
+      case 'GET health': return send(res, 200, { ok: true, mail: service.mailer.kind, preview: showCodes, builds: Boolean(builds) });
       case 'GET pass-key': return send(res, 200, { algorithm: 'ed25519', publicKey: service.passKey.publicKeyRaw });
 
       case 'POST signup':
@@ -134,6 +135,24 @@ export function playtestHandler({ service, secureCookies = true, preview = false
         const { account } = await signedIn(req, { needOrigin: true });
         return send(res, 200, await service.report(account, await readJson(req)));
       }
+      // The tester app asks for the file list, then for one short-lived link per file.
+      case 'GET build/files':
+      case 'GET build/file': {
+        const { account } = await signedIn(req, { needOrigin: false });
+        service.requireApproved(account);
+        if (!builds) throw new PlaytestError(503, 'no_builds', 'Downloads are not switched on yet.');
+        try {
+          if (route === 'build/files') return send(res, 200, { files: await builds.list() });
+          if (!fileLimit(account.id)) throw new PlaytestError(429, 'slow_down', 'Too many downloads. Please wait a few minutes.');
+          const location = await builds.link(query.get('name'));
+          res.writeHead(302, { Location: location, 'Cache-Control': 'no-store' });
+          return res.end();
+        } catch (error) {
+          if (error instanceof PlaytestError) throw error;
+          console.error('Playtest build source failed:', error.message);
+          throw new PlaytestError(502, 'builds_down', 'The download server could not be reached. Please try again in a few minutes.');
+        }
+      }
       case 'GET admin/overview': {
         const { account } = await signedIn(req, { needOrigin: false });
         return send(res, 200, await service.adminOverview(account));
@@ -157,7 +176,7 @@ export function playtestHandler({ service, secureCookies = true, preview = false
     const pathname = url.pathname.length > 1 ? url.pathname.replace(/\/$/, '') : url.pathname;
     if (pathname.startsWith('/api/playtest/')) {
       try {
-        await api(req, res, pathname.slice('/api/playtest/'.length));
+        await api(req, res, pathname.slice('/api/playtest/'.length), url.searchParams);
       } catch (error) {
         if (error instanceof PlaytestError) send(res, error.status, { error: error.code, message: error.message });
         else {

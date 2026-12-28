@@ -19,6 +19,8 @@ Primalbound World playtest, plus the studio's private accounts page.
 | `PLAYTEST_ADMIN_EMAILS` | Comma-separated emails that may open `/playtest/admin` |
 | `RESEND_API_KEY` | Resend key with sending access. Without it nobody can log in. |
 | `PLAYTEST_MAIL_FROM` | For example `Primalbound <support@primalboundgame.com>` |
+| `PLAYTEST_GITHUB_TOKEN` | Read-only key for the private build repository (fine-grained, Contents: read, that repository only). Without it the tester app cannot download. |
+| `PLAYTEST_GITHUB_REPO`, `PLAYTEST_GITHUB_TAG` | Default `Goofylagaming/primalbound-playtest` and `unreal-playtest` |
 | `PLAYTEST_DAILY_MAIL_CAP` | Login emails per UTC day, default 90 (Resend's free plan allows 100) |
 | `PLAYTEST_PREVIEW` | `true` on a local machine only: no email, codes shown on the page |
 
@@ -38,6 +40,8 @@ Browsers use a `HttpOnly` session cookie. The tester app and the game send `Auth
 | `POST pass` | approved | `{pass,expiresAt}`, valid 14 days |
 | `GET pass-key` | anyone | the raw Ed25519 public key (base64) the game embeds |
 | `POST progress {event,build,version,playSeconds,summary}` | approved | `event` is `start`, `tick`, `exit` or `crash`; `playSeconds` is the time since the last report (15 minutes at most) |
+| `GET build/files` | approved | `{files:[{name,size}]}` of the playtest release |
+| `GET build/file?name=` | approved | `302` to GitHub's signed link for that file, valid a few minutes |
 | `GET admin/overview`, `POST admin/status {id,status}`, `POST admin/open-entry {open}` | studio | |
 
 A pass is `base64url(JSON).base64url(signature)`. The JSON is
