@@ -7,7 +7,9 @@ export const primalboundLinks = {
   discord: 'https://discord.gg/x7h8gdestv',
   // Mailing-list sign-up page (Buttondown, Mailchimp, Kit...). Until then the
   // "Get updates" button opens an email to the support inbox.
-  newsletter: ''
+  newsletter: '',
+  // Playtest accounts: sign up by email, then download the tester app.
+  playtest: 'https://primalbound-playtest-accounts-preview.onrender.com/playtest'
 };
 
 import { roadmapSection, roadmapStyles } from './primalbound-roadmap.mjs';
@@ -19,6 +21,7 @@ const button = (href, text, secondary = false) => `<a class="button ${secondary 
 const soon = (text) => `<span class="button secondary soon" aria-disabled="true">${text}</span>`;
 const steamButton = (secondary = false) => primalboundLinks.steam ? button(primalboundLinks.steam, 'Wishlist on Steam', secondary) : soon('Wishlist on Steam · page coming soon');
 const discordButton = primalboundLinks.discord ? button(primalboundLinks.discord, 'Join the Discord', true) : soon('Discord · opening soon');
+const playtestButton = button(primalboundLinks.playtest, 'Sign up for the playtest');
 const updatesButton = button(primalboundLinks.newsletter || updatesMail, 'Get email updates', true);
 
 export const primalboundStyles = roadmapStyles + `
@@ -78,12 +81,12 @@ export const primalboundHome = `<section class="hero"><img class="hero-logo" src
 <section class="section"><div class="eyebrow">What you’ll do</div><h2>One hunter. A whole wild world.</h2>${features}</section>
 <section class="section"><div class="eyebrow">Screenshots</div><h2>From the current build.</h2>${gallery}<p class="note"><a href="/press/">More media in the press kit →</a></p></section>
 <section class="section" id="follow"><div class="eyebrow">Follow development</div><h2>Be there for Early Access.</h2><p>Primalbound World is heading for Early Access. Wishlist it, join the community and get an email when there’s news.</p><div class="actions">${steamButton(true)}${discordButton}${updatesButton}</div></section>
-<div class="grid"><article class="card"><span class="number">01 / PC</span><h2>Primalbound World</h2><p>The main game, rebuilt in Unreal Engine 5. A small closed playtest is running now, with limited places through our Discord.</p><a href="/world/">About the playtest →</a></article><article class="card"><span class="number">02 / BROWSER</span><h2>Primalbound Web</h2><p>The browser RPG with its own cloud account service. Play at primalboundgame.com/web/.</p><p><a href="/web/about/">What is Primalbound Web?</a></p><a href="${game}">Enter Primalbound Web →</a></article></div>
+<div class="grid"><article class="card"><span class="number">01 / PC</span><h2>Primalbound World</h2><p>The main game, rebuilt in Unreal Engine 5. A closed playtest is running now. Sign up with your email to get a place.</p><a href="/world/">About the playtest →</a></article><article class="card"><span class="number">02 / BROWSER</span><h2>Primalbound Web</h2><p>The browser RPG with its own cloud account service. Play at primalboundgame.com/web/.</p><p><a href="/web/about/">What is Primalbound Web?</a></p><a href="${game}">Enter Primalbound Web →</a></article></div>
 ${roadmapSection}
 <section class="section"><h2>Find your bearings.</h2><p>Player guides and patch notes for both games are here.</p><div class="actions">${button('/world/wiki/', 'World player guide', true)}${button('/web/wiki/', 'Web player guide', true)}${button('/patch-notes/', 'Patch notes', true)}</div></section>`;
 
-export const primalboundWorld = `<section class="hero"><a class="crumb" href="/">← Primalbound</a><div class="eyebrow">Primalbound World · PC · Closed playtest</div><h1>The closed playtest is underway.</h1><p class="lead">Primalbound World has been rebuilt from the ground up in Unreal Engine 5, with new combat, companions, skills, dungeons and bosses. A small group of players is testing it now. Places are limited, and you can ask for one on our Discord.</p><div class="actions">${discordButton}${steamButton(true)}${updatesButton}</div>${trailer}</section>
-<section class="section"><div class="eyebrow">Ask for a place</div><h2>Playtest places go through Discord.</h2><p>Places in the closed playtest are limited. Join the server to ask for one, or get an email when there’s news. The <a href="/world/wiki/">World player guide</a> covers what testers need to know.</p><div class="actions">${discordButton}${updatesButton}</div></section>
+export const primalboundWorld = `<section class="hero"><a class="crumb" href="/">← Primalbound</a><div class="eyebrow">Primalbound World · PC · Closed playtest</div><h1>The closed playtest is underway.</h1><p class="lead">Primalbound World has been rebuilt from the ground up in Unreal Engine 5, with new combat, companions, skills, dungeons and bosses. Players are testing it now. Sign up with your email, then download the playtest app and log in with the same email.</p><div class="actions">${playtestButton}${discordButton}${steamButton(true)}${updatesButton}</div>${trailer}</section>
+<section class="section"><div class="eyebrow">Get a place</div><h2>Sign up with your email.</h2><p>Make a free playtest account with your email. There is no password: we email you a 6-digit code each time you log in. Your account page has the download for Windows. Join the Discord to talk with other testers. The <a href="/world/wiki/">World player guide</a> covers what testers need to know.</p><div class="actions">${playtestButton}${discordButton}${updatesButton}</div></section>
 <section class="section"><div class="eyebrow">What’s in the new build</div><h2>One hunter. A whole wild world.</h2>${features}<p class="note"><a href="/">Back to the Primalbound homepage →</a></p></section>`;
 
 export const primalboundPress = `<section class="hero"><a class="crumb" href="/">← Primalbound</a><div class="eyebrow">Press kit</div><h1>Primalbound World<br>press kit.</h1><p class="lead">Everything you need to write about Primalbound World. Use any of these assets in coverage of the game.</p><div class="actions">${button('/media/primalbound-world-trailer.mp4', 'Download the trailer (MP4)')}${button('mailto:' + pressContact + '?subject=Primalbound%20press%20enquiry', 'Contact the studio', true)}</div></section>
