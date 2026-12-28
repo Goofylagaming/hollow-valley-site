@@ -36,7 +36,8 @@ export class PlaytestService {
    * @param {string[]} [options.adminEmails]
    * @param {number} [options.dailyMailCap] login emails allowed per UTC day
    */
-  constructor({ pool, secret, passKey, mailer, adminEmails = [], dailyMailCap = 90, now = () => Date.now() }) {
+  constructor({ pool, secret, passKey, mailer, adminEmails = [], dailyMailCap = 90, openByDefault = false, now = () => Date.now() }) {
+    this.openByDefault = openByDefault === true;  // used until the studio page's switch is pressed
     if (!secret || secret.length < 32) throw new Error('PLAYTEST_SECRET must be at least 32 characters.');
     this.pool = pool;
     this.secret = secret;
@@ -56,7 +57,7 @@ export class PlaytestService {
 
   async openEntry() {
     const { rows } = await this.pool.query("SELECT value FROM pt_settings WHERE key='open_entry'");
-    return rows[0]?.value === true;
+    return rows.length ? rows[0].value === true : this.openByDefault;
   }
 
   // Step 1 of both sign-up and login. The answer is the same whether or not
@@ -134,7 +135,8 @@ export class PlaytestService {
       if (!account) {
         const pending = row.pending_signup;
         if (!pending) { await client.query('COMMIT'); wrong(); }
-        const open = (await client.query("SELECT value FROM pt_settings WHERE key='open_entry'")).rows[0]?.value === true;
+        const setting = (await client.query("SELECT value FROM pt_settings WHERE key='open_entry'")).rows;
+        const open = setting.length ? setting[0].value === true : this.openByDefault;
         const approved = open || this.isAdmin(address.lower);
         account = (await client.query(
           `INSERT INTO pt_accounts(id,email,email_lower,hunter_name,status,news_opt_in,age_confirmed_at,created_at,approved_at)

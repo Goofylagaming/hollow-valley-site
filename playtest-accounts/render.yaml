@@ -28,6 +28,9 @@ services:
         generateValue: true
       - key: PLAYTEST_PASS_SEED
         generateValue: true
+      # Goofy 2026-12-28: everyone who signs up gets a place. The studio page's switch overrides this.
+      - key: PLAYTEST_OPEN_ENTRY
+        value: "true"
       - key: PLAYTEST_MAIL_FROM
         value: Primalbound <support@primalboundgame.com>
       - key: PLAYTEST_ADMIN_EMAILS

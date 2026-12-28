@@ -206,3 +206,13 @@ test('playtest service', { skip }, async (t) => {
     await service.init();
   });
 });
+
+test('entry can start open until the studio switch says otherwise', { skip: !databaseUrl }, async () => {
+  const ctx = await makeService({ openByDefault: true });
+  assert.equal(await ctx.service.openEntry(), true);
+  assert.equal((await signUp(ctx, 'open@example.com', 'Open Door')).account.status, 'approved');
+  const owner = (await signUp(ctx, ADMIN, 'Owner')).account;
+  await ctx.service.adminSetOpenEntry(await ctx.service.accountForToken((await signUp(ctx, ADMIN, 'Owner')).token), false);
+  assert.equal(await ctx.service.openEntry(), false);
+  await ctx.pool.end();
+});
