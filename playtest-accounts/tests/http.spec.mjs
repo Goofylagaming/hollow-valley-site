@@ -75,6 +75,16 @@ test('playtest http', { skip }, async (t) => {
     assert.deepEqual(report.json, { saved: true });
     assert.equal((await web.call('GET', '/api/playtest/me', { bearer })).json.progress.summary.stage, 9);
     assert.equal((await web.call('POST', '/api/playtest/progress', { bearer, origin: null, body: { event: 'bad' } })).status, 400);
+    // No app file is shipped in the test tree, so the page offers no download.
+    assert.equal((await web.call('GET', '/api/playtest/me', { bearer })).json.appDownload, false);
+    assert.equal((await web.call('GET', '/api/playtest/app', { bearer })).status, 404);
+    assert.equal((await web.call('GET', '/api/playtest/app')).status, 401);
+    const withApp = await serve(ctx, { appFile: new URL('./helpers.mjs', import.meta.url).pathname });
+    assert.equal((await withApp.call('GET', '/api/playtest/me', { bearer })).json.appDownload, true);
+    const got = await withApp.call('GET', '/api/playtest/app', { bearer });
+    assert.equal(got.status, 200);
+    assert.match(got.headers.get('content-disposition'), /PrimalboundPlaytest\.exe/);
+    await withApp.close();
     // The game has no login of its own: it reports with the signed pass.
     const send = (headers) => fetch(`${web.base}/api/playtest/progress`, { method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ event: 'tick', build: 64, playSeconds: 60, summary: { stage: 12 } }) });

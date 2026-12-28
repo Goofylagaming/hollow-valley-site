@@ -93,7 +93,7 @@
     box.append(dt, dd); list.append(box);
   }
 
-  function render({ account, progress }) {
+  function render({ account, progress, appDownload }) {
     $('acc-name').textContent = account.hunterName;
     $('acc-email').textContent = account.email;
     const status = $('acc-status');
@@ -101,6 +101,9 @@
     status.className = `status ${account.status}`;
     show('acc-waiting', account.status === 'waiting');
     show('acc-approved', account.status === 'approved');
+    show('acc-download', appDownload === true);
+    show('acc-download-help', appDownload === true);
+    show('acc-download-note', appDownload !== true);
     show('acc-admin', account.admin === true);
     $('acc-news').checked = account.newsOptIn === true;
     show('acc-progress', Boolean(progress));

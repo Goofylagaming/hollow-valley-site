@@ -29,7 +29,7 @@ export async function signUp(ctx, email, hunterName = 'Test Hunter', kind = 'web
 }
 
 export async function serve(ctx, options = {}) {
-  const handle = playtestHandler({ service: ctx.service, secureCookies: false, trustProxy: false, ...options });
+  const handle = playtestHandler({ service: ctx.service, secureCookies: false, trustProxy: false, appFile: '/nonexistent/app.exe', ...options });
   const server = http.createServer(async (req, res) => {
     if (!(await handle(req, res))) { res.writeHead(404); res.end(); }
   });

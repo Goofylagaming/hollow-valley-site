@@ -9,6 +9,7 @@ import { clearedCookie, rateLimiter, sessionCookie, tokenFromBearer, tokenFromCo
 import { PlaytestError } from './service.mjs';
 
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
+const defaultAppFile = path.join(path.dirname(fileURLToPath(import.meta.url)), 'app', 'PrimalboundPlaytest.exe');
 const PAGES = {
   '/playtest': 'playtest.html',
   '/playtest/admin': 'admin.html',
@@ -39,7 +40,7 @@ async function readJson(req) {
   }
 }
 
-export function playtestHandler({ service, builds = null, secureCookies = true, preview = false, trustProxy = true }) {
+export function playtestHandler({ service, builds = null, secureCookies = true, preview = false, trustProxy = true, appFile = defaultAppFile }) {
   const cookieOptions = { secure: secureCookies };
   const codeLimit = rateLimiter(10, 10 * 60_000);    // code requests per address
   const verifyLimit = rateLimiter(30, 10 * 60_000);  // code guesses per address
@@ -129,7 +130,20 @@ export function playtestHandler({ service, builds = null, secureCookies = true, 
       }
       case 'GET me': {
         const { account } = await signedIn(req, { needOrigin: false });
-        return send(res, 200, { account: service.describe(account), progress: await service.progressFor(account) });
+        return send(res, 200, { account: service.describe(account), progress: await service.progressFor(account),
+          appDownload: account.status === 'approved' && fs.existsSync(appFile) });
+      }
+      // The tester app itself, for accounts with a place. It holds no key: its login is the lock.
+      case 'GET app': {
+        const { account } = await signedIn(req, { needOrigin: false });
+        service.requireApproved(account);
+        if (!fs.existsSync(appFile)) throw new PlaytestError(404, 'no_app', 'The playtest app is not available yet.');
+        const body = fs.readFileSync(appFile);
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': body.length,
+          'Content-Disposition': 'attachment; filename="PrimalboundPlaytest.exe"', 'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff' });
+        res.end(body);
+        return undefined;
       }
       case 'POST logout': {
         const { token } = await signedIn(req, { needOrigin: true });
