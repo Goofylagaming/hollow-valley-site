@@ -768,6 +768,87 @@
   ],
   "world": [
     {
+      "version": "0.11.17",
+      "published": "2026-12-28",
+      "discord": "posted",
+      "title": "Primalbound World 0.11.17 — islands, the boat and the biggest update so far",
+      "notes": [
+        "Build 64, 28 Dec 2026: islands, the boat and auto-dungeon.",
+        "New lands to reach: each tier is now its own island. Beat Orrath at stage 1,000, build a boat at Windharbour from three parts, name it and sail to the next tier. Saves that are already further keep everything they had.",
+        "Dungeons: auto-dungeon runs a dungeon for you once you have cleared it, and nine dungeon quests give you reasons to go back.",
+        "Your hunter: a new, smoother run, and sculpted armour and longswords for the ranks instead of recoloured shapes.",
+        "Controller and Steam Deck: every page can be reached with a controller, with button hints on screen. This hasn't been tried on a real controller yet.",
+        "Weaker PCs: a lighter Low setting, also on small screens.",
+        "Also: 31 long quests for the first three lands, a calmer open sea, and a land event that could end the moment it began is fixed.",
+        "Known: sleeves and trousers can show between armour plates, thigh pieces look like loose patches on some sets, the Riftborn helm sits low, only longswords and armour have the new look so far, Orrath is tuned for combat level 50, the Delta nest raid may be too hard, and the Catacombs may be too hard for auto-dungeon in weak gear.",
+        "Build 61, 27 Dec 2026: the biggest update so far.",
+        "Dinosaurs: six mutants, six hybrids, the last four guardians and four rebuilt champions (Emberjaw, Razorcrest, Nightquill, Sunleaf). Guardians wear their land's colours in all 20 lands, herds vary in shade and size, and calm animals rest and drink at waterholes.",
+        "Combat: perfect blocks, finishers, dodging or blocking out of a skill, new guardian moves, bodies that push you aside instead of overlapping you, and a better boss camera.",
+        "Things to do: auto-quest (it stops for story talks and big fights), 31 new side quests, a named person with small jobs in every town, and nest raids that stay quiet until you attack the gate.",
+        "Skills and homestead: your own tools in five grades, new recipes, rich gathering places, great rare finds, big town orders and four new buildings (Great Barn, Long Hall, Windmill, Trading Post).",
+        "World: weather, hidden places, happenings such as fallen stars and old beasts, sounds for every land, and each land's own plants and fish.",
+        "Fixed: a cleared dungeon now counts for trophies and companions, also on old saves, and town jobs no longer count stockpile goods twice.",
+        "Known: the Drowned Delta nest raid may be too hard, some tall dinosaurs stop short of the water, a Stegosaurus in land 6 can stand off a steep slope, and the Two-Headed Tyrant's second head is hard to see from the side.",
+        "Old saves carry over."
+      ]
+    },
+    {
+      "version": "0.11.16",
+      "discord": "posted",
+      "published": "2026-12-24",
+      "title": "Primalbound World 0.11.16 — the guardians rebuilt",
+      "notes": [
+        "Ten of the big dinosaurs have new, detailed bodies and new deaths: Tyrannosaurus, Giganotosaurus, Allosaurus, Carnotaurus, Therizinosaurus, Triceratops, Ankylosaurus, Suchomimus, Spinosaurus and Deinosuchus. They fight exactly as hard as before.",
+        "Skarn and Cindra grow their own crowns of bone and ember.",
+        "In the Verdant Expanse, the Ashen Badlands and the Drowned Delta, the rebuilt dinosaurs take on the colours of their land.",
+        "Companions and mounts use the new bodies, and riders sit properly on the new Tyrannosaurus, Triceratops, Allosaurus, Carnotaurus and Deinosuchus.",
+        "Fixed: text on the main screen no longer overlaps (the work bar, captions, prompts, Fury and the level-up card).",
+        "Known: the painted cards still show the old look, and the widest new bodies can overlap you in close fights.",
+        "Known: the camera can sit behind rocks in the Verdant stage 50 and Ashen stage 100 fights, and Cindra can walk through the Ashen market stalls.",
+        "This update is a bigger download than usual, about 1 GB.",
+        "Old saves carry over."
+      ]
+    },
+    {
+      "version": "0.11.15",
+      "discord": "posted",
+      "published": "2026-12-23",
+      "title": "Primalbound World 0.11.15 — block, bow and staff",
+      "notes": [
+        "While you block, you turn to face whoever is attacking you.",
+        "A block pressed during a skill or a roll comes up as soon as it can. A block stops as much damage as before.",
+        "The bow draws back to the jaw, and your hunter reaches back for each arrow.",
+        "Staffs and wands cast from a fighting stance with planted feet, and fingers curl round the shaft.",
+        "Known: throwing weapons still drop to the old resting pose between throws.",
+        "Old saves carry over."
+      ]
+    },
+    {
+      "version": "0.11.14",
+      "discord": "posted",
+      "published": "2026-12-23",
+      "title": "Primalbound World 0.11.14 — a proper grip",
+      "notes": [
+        "Fingers wrap round the grip of each weapon, and empty hands hang relaxed.",
+        "Fixed: the sword no longer goes through the shield when you block.",
+        "Known: a battleaxe can clip the shield for a split second in the middle of a swing.",
+        "Old saves carry over."
+      ]
+    },
+    {
+      "version": "0.11.13",
+      "discord": "posted",
+      "published": "2026-12-23",
+      "title": "Primalbound World 0.11.13 — the Trail Warden",
+      "notes": [
+        "Your hunter is now the Trail Warden, with a new face, hair and body.",
+        "New leather armour: a raptor skull guard, a scaled shoulder, a green half cape and wrap, a headband, bracers and rope. Your face stays visible.",
+        "Plate, ornate armour and robes are refitted to the new body, and robes hang straight.",
+        "The colour of the trim follows the armour's rank, and armour on the ground shows the Trail Warden's version.",
+        "Old saves carry over."
+      ]
+    },
+    {
       "version": "0.11.12",
       "published": "2026-12-23",
       "title": "Primalbound World 0.11.12 — steadier on their feet",

@@ -42,7 +42,8 @@ if (arg('--version') === 'all') {
   catch { console.log('No earlier archive to compare with: nothing posted.'); process.exit(0); }
   const old = new Set(before.map(e => e.version));
   // Only Unreal versions (x.y.z); the archived Godot notes are never posted.
-  toPost = current.filter(e => rank(e.version) >= 0 && !old.has(e.version));
+  // An entry marked "discord": "posted" already went to the channel by hand, so a push never posts it again.
+  toPost = current.filter(e => rank(e.version) >= 0 && !old.has(e.version) && e.discord !== 'posted');
 } else {
   throw Error('Pass --before <file> or --version <x.y.z>');
 }

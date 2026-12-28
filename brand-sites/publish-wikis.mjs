@@ -55,14 +55,17 @@ function wiki(mode,source){
  const verified=mode==='web'
   ? source.match(/Latest verified Web Preview:\s*(W\d+(?:\.\d+)?)/)?.[1]
   : source.match(/published Primalbound World\/Desktop (M\d+(?:\.\d+)?|\d+\.\d+\.\d+)/i)?.[1];
- if(!verified||!archive[mode].some(x=>x.version===verified))throw Error('Wiki guide version is not archived: '+mode+' '+verified);
+ // The World guide may run ahead of the archived notes: tester builds can go out before their website notes do.
+ const archived=archive[mode].some(x=>x.version===verified);
+ if(!verified||(!archived&&(mode==='web'||rank(verified)<rank(ordered(mode)[0].version))))throw Error('Wiki guide version is not archived: '+mode+' '+verified);
  let html=addNav(source),last=ordered(mode)[0],baseline=verified;
+ const ahead=archived?'':' The guide above already covers '+esc(verified)+'. Notes for builds newer than '+esc(last.version)+' are in the playtest app and on Discord until they are added here.';
  if(mode==='web'){
   const previous=html;
   html=html.replace(/class="version-chip">(?:Web )?Preview W\d+(?:\.\d+)?(?: · full guide updated)?/,'class="version-chip">Web Preview '+esc(verified)+' · full guide updated');
   if(html===previous)throw Error('Missing Web wiki version badge');
  }
- const intro='<section class="release-area release-inline" data-release-area id="guide-release-updates"><div class="release-inline-heading"><p class="eyebrow">Updated gameplay instructions</p><h2>What changed in '+(mode==='web'?'Web':'World')+'</h2><p>Read these verified release changes alongside the detailed player guide. Release-specific instructions have been incorporated through '+baseline+' and should not be confused with newer gameplay updates.</p><p class="feed-status" data-release-status role="status">Latest verified release: '+esc(last.version)+(last.published?' (added '+esc(niceDate(last.published))+')':'')+'.</p></div>'+list(mode,3)+'<a class="btn secondary" href="/'+mode+'/patch-notes/">Read all '+(mode==='web'?'Web':'World')+' Patch Notes</a></section>';
+ const intro='<section class="release-area release-inline" data-release-area id="guide-release-updates"><div class="release-inline-heading"><p class="eyebrow">Updated gameplay instructions</p><h2>What changed in '+(mode==='web'?'Web':'World')+'</h2><p>Read these verified release changes alongside the detailed player guide. Release-specific instructions have been incorporated through '+baseline+' and should not be confused with newer gameplay updates.</p><p class="feed-status" data-release-status role="status">Latest verified release: '+esc(last.version)+(last.published?' (added '+esc(niceDate(last.published))+')':'')+'.'+ahead+'</p></div>'+list(mode,3)+'<a class="btn secondary" href="/'+mode+'/patch-notes/">Read all '+(mode==='web'?'Web':'World')+' Patch Notes</a></section>';
  if(!html.includes('<p class="wiki-end">')||!html.includes('</body>'))throw Error('Unrecognized wiki HTML: '+mode);
  // Recent changes sit after the guide, so it opens with how to play rather than release history.
  html=html.replace('<p class="wiki-end">',intro+'<p class="wiki-end">');
