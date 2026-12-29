@@ -17,7 +17,7 @@ export const roadmapStages = [
     ['', 'New hunter', 'A new face, hair and body.', 'live'],
     ['', 'Champions at full quality', 'Emberjaw, Razorcrest, Nightquill and Sunleaf rebuilt at the hunter’s quality.', 'live'],
     ['', 'Weapon moves', 'Light, heavy, block, hit and death motions for every weapon.', 'live'],
-    ['', 'Clearer bows and magic', 'Clearer spells, better arrows and impacts.', 'building'],
+    ['', 'Clearer bows and magic', 'Every spell school has its own bolt and hit, area spells show where they will land, and arrows and thrown weapons leave a clearer streak.', 'built'],
     ['', 'Hide, horn and bone gear', 'Weapons and armour made from dinosaur hide, horn and bone that change clearly with each tier.', 'building'],
     ['', 'Better bosses', 'More moves per boss and a camera that pillars no longer block.', 'live']
   ]},
@@ -95,7 +95,7 @@ export const roadmapCounts = { live: countState(x => x === 'live'), built: count
 const textList = ahead.map((s, i) => `<li>${pad(i + 1)} ${s.title}: ${s.items.map(([, n, , state]) => state ? `${n} (${stateText[state]})` : n).join(', ')}.</li>`).join('');
 const done = roadmapStages.find(s => s.status === 'complete');
 
-export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg?v=20261228e"><img src="/media/roadmap/primalbound-world-roadmap.jpg?v=20261228e" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: ${finished} of ${ahead.length} stages are finished, and more islands and major bosses are being made now on the road to early access. ${done.items.length} updates are already in the game${roadmapCounts.built ? `, ${roadmapCounts.built} ${roadmapCounts.built === 1 ? 'feature is' : 'features are'} built for the next update and ${roadmapCounts.toCome} are still to come.` : ` and ${roadmapCounts.toCome} features are still to come.`}"></a><ol class="rm-sr">${textList}</ol></section>`;
+export const roadmapSection = `<section class="roadmap" id="roadmap"><h2 class="rm-sr">The road ahead: the future of Primalbound World</h2><a class="rm-pic" href="/media/roadmap/primalbound-world-roadmap.jpg?v=20261229"><img src="/media/roadmap/primalbound-world-roadmap.jpg?v=20261229" width="1080" height="1350" loading="lazy" alt="Primalbound World roadmap: ${finished} of ${ahead.length} stages are finished, and more islands and major bosses are being made now on the road to early access. ${done.items.length} updates are already in the game${roadmapCounts.built ? `, ${roadmapCounts.built} ${roadmapCounts.built === 1 ? 'feature is' : 'features are'} built for the next update and ${roadmapCounts.toCome} are still to come.` : ` and ${roadmapCounts.toCome} features are still to come.`}"></a><ol class="rm-sr">${textList}</ol></section>`;
 
 export const roadmapStyles = `
 .roadmap{max-width:640px;margin:60px auto;text-align:center}
