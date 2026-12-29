@@ -12,7 +12,7 @@ export const ADMIN = 'owner@studio.test';
 
 export async function makeService(options = {}) {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 4 });
-  await pool.query('DROP TABLE IF EXISTS pt_progress,pt_sessions,pt_login_codes,pt_accounts,pt_settings,pt_mail_days CASCADE');
+  await pool.query('DROP TABLE IF EXISTS pt_discord_links,pt_progress,pt_sessions,pt_login_codes,pt_accounts,pt_settings,pt_mail_days CASCADE');
   const clock = { now: Date.parse('2026-12-28T12:00:00Z') };
   const mailer = memoryMailer();
   const service = new PlaytestService({

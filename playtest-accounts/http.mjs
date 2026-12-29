@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { clearedCookie, rateLimiter, sessionCookie, tokenFromBearer, tokenFromCookie } from './core.mjs';
+import { clearedCookie, hashSession, rateLimiter, sessionCookie, tokenFromBearer, tokenFromCookie } from './core.mjs';
 import { PlaytestError } from './service.mjs';
 
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
@@ -46,6 +46,7 @@ export function playtestHandler({ service, builds = null, secureCookies = true, 
   const verifyLimit = rateLimiter(30, 10 * 60_000);  // code guesses per address
   const reportLimit = rateLimiter(120, 10 * 60_000); // game reports per address
   const fileLimit = rateLimiter(600, 10 * 60_000);   // build file links per account
+  const linkLimit = rateLimiter(20, 10 * 60_000);    // Discord link trips per address
   const showCodes = preview && service.mailer.kind === 'memory';
 
   const send = (res, status, body, headers = {}) => {
@@ -87,7 +88,7 @@ export function playtestHandler({ service, builds = null, secureCookies = true, 
 
     switch (key) {
       case 'GET health': {
-        const health = { ok: true, mail: service.mailer.kind, preview: showCodes, builds: Boolean(builds),
+        const health = { ok: true, mail: service.mailer.kind, preview: showCodes, builds: Boolean(builds), discord: Boolean(service.discord),
           database: process.env.PLAYTEST_DATABASE_URL ? 'lasting' : 'temporary' };
         // ?check=1 also says whether the build key works: how many files it sees and whether
         // GitHub hands out a signed link. Numbers only, and at most one look a minute.
@@ -132,6 +133,7 @@ export function playtestHandler({ service, builds = null, secureCookies = true, 
       case 'GET me': {
         const { account } = await signedIn(req, { needOrigin: false });
         return send(res, 200, { account: service.describe(account), progress: await service.progressFor(account),
+          discord: await service.discordView(account),
           appDownload: account.status === 'approved' && fs.existsSync(appFile) });
       }
       // The tester app itself, for accounts with a place. It holds no key: its login is the lock.
@@ -192,6 +194,47 @@ export function playtestHandler({ service, builds = null, secureCookies = true, 
           console.error('Playtest build source failed:', error.message);
           throw new PlaytestError(502, 'builds_down', 'The download server could not be reached. Please try again in a few minutes.');
         }
+      }
+      // "Link Discord": a trip to Discord's own consent page and back. Both
+      // steps are plain page loads, so they answer with a redirect, never JSON.
+      case 'GET discord/start':
+      case 'GET discord/callback': {
+        const back = (result) => { res.writeHead(302, { Location: `/playtest?discord=${result}`, 'Cache-Control': 'no-store' }); res.end(); };
+        if (!service.discord) return back('off');
+        if (!linkLimit(ip)) return back('slow');
+        const token = tokenFromCookie(req.headers.cookie, cookieOptions);
+        const account = await service.accountForToken(token);
+        if (!account) return back('login');
+        if (account.status !== 'approved') return back('no_place');
+        const sessionKey = hashSession(token);
+        if (route === 'discord/start') {
+          res.writeHead(302, { Location: service.discord.authorizeUrl(sessionKey), 'Cache-Control': 'no-store' });
+          return res.end();
+        }
+        if (!service.discord.stateOk(sessionKey, query.get('state'))) return back('expired');
+        if (query.get('error')) return back('cancelled');
+        try {
+          const user = await service.discord.identify(query.get('code'));
+          const result = await service.linkDiscord(account, user);
+          return back(result.state === 'not_in_server' ? 'join' : 'linked');
+        } catch (error) {
+          if (error instanceof PlaytestError && error.code === 'discord_taken') return back('taken');
+          console.error('Discord link failed:', error.message);
+          return back('failed');
+        }
+      }
+      case 'POST discord/unlink': {
+        const { account } = await signedIn(req, { needOrigin: true });
+        return send(res, 200, { ok: true, ...(await service.unlinkDiscord(account)) });
+      }
+      case 'POST admin/discord-setup': {
+        const { account } = await signedIn(req, { needOrigin: true });
+        return send(res, 200, await service.adminDiscordSetup(account));
+      }
+      case 'POST admin/discord-block': {
+        const { account } = await signedIn(req, { needOrigin: true });
+        const body = await readJson(req);
+        return send(res, 200, await service.adminDiscordBlock(account, body.id, body.blocked));
       }
       case 'GET admin/overview': {
         const { account } = await signedIn(req, { needOrigin: false });

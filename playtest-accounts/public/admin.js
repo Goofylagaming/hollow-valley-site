@@ -33,6 +33,7 @@
       case 'bosses': return s.bossesBeaten ?? -1;
       case 'crashes': return p ? p.crashes : -1;
       case 'build': return p ? p.build : -1;
+      case 'discordName': return (account.discord ? account.discord.name : '').toLowerCase();
       default: return String(account[key] || '').toLowerCase();
     }
   };
@@ -84,6 +85,16 @@
       : 'Closed: new sign-ups wait until you give them a place.';
     $('entry-toggle').textContent = data.openEntry ? 'Switch to approving each person' : 'Let everyone in';
 
+    $('discord-panel').hidden = !data.discord.on;
+    if (data.discord.on) {
+      const ready = data.discord.milestones.filter((m) => m.ready).length;
+      const linked = accounts.filter((a) => a.discord).length;
+      $('discord-note').textContent = ready === data.discord.milestones.length
+        ? `All ${ready} roles are set up. ${linked} ${linked === 1 ? 'tester has' : 'testers have'} linked Discord.`
+        : `${ready} of ${data.discord.milestones.length} roles exist in Discord. Nobody gets a role until you press the button. It makes the missing roles, with no permissions, and can be pressed again.`;
+      $('discord-roles').textContent = data.discord.milestones.map((m) => `${m.name} (${m.stage} cleared)`).join(' · ');
+    }
+
     const reach = $('reach');
     reach.replaceChildren();
     const most = Math.max(1, played.length);
@@ -128,9 +139,24 @@
       cell(row, s.bossesBeaten !== undefined ? String(s.bossesBeaten) : '', true);
       cell(row, p ? String(p.crashes) : '', true);
       cell(row, p && p.build ? String(p.build) : '', true);
+      const d = account.discord;
+      cell(row, !d ? '' : account.discordRolesBlocked ? `${d.name} (roles off)` : d.state === 'not_in_server' ? `${d.name} (not in server)`
+        : d.role ? `${d.name}: ${d.role}` : d.name);
       const actions = cell(row, '');
       if (account.status !== 'approved') actions.append(action('Give a place', account.id, 'approved'));
       if (account.status === 'approved') actions.append(action('Take place away', account.id, 'removed', true));
+      if (d && data.discord.on) {
+        const blocked = account.discordRolesBlocked;
+        const button = document.createElement('button');
+        button.type = 'button'; button.className = 'small quiet';
+        button.textContent = blocked ? 'Allow stage roles' : 'Stop stage roles';
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          try { await call('POST', 'admin/discord-block', { id: account.id, blocked: !blocked }); await load(); }
+          catch (error) { $('msg').textContent = error.message; button.disabled = false; }
+        });
+        actions.append(button);
+      }
       rows.append(row);
     }
     $('content').hidden = false;
@@ -144,6 +170,17 @@
   $('entry-toggle').addEventListener('click', async () => {
     try { await call('POST', 'admin/open-entry', { open: !data.openEntry }); await load(); }
     catch (error) { $('msg').textContent = error.message; }
+  });
+
+  $('discord-setup').addEventListener('click', async (event) => {
+    event.target.disabled = true;
+    try {
+      const done = await call('POST', 'admin/discord-setup', {});
+      await load();
+      $('msg').textContent = '';
+      $('discord-note').textContent += done.made.length ? ` Made: ${done.made.join(', ')}.` : ' Nothing new had to be made.';
+    } catch (error) { $('msg').textContent = error.message; }
+    event.target.disabled = false;
   });
 
   async function load() {

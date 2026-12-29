@@ -4,6 +4,7 @@ import http from 'node:http';
 import pg from 'pg';
 import { BuildSource } from './builds.mjs';
 import { loadPassKey, loadPassKeyFromSeed } from './core.mjs';
+import { discordFromEnv } from './discord.mjs';
 import { playtestHandler } from './http.mjs';
 import { memoryMailer, offMailer, resendMailer } from './mailer.mjs';
 import { PlaytestService } from './service.mjs';
@@ -30,7 +31,8 @@ const service = new PlaytestService({
   passKey: env.PLAYTEST_PASS_PRIVATE_KEY ? loadPassKey(env.PLAYTEST_PASS_PRIVATE_KEY) : loadPassKeyFromSeed(env.PLAYTEST_PASS_SEED),
   adminEmails: (env.PLAYTEST_ADMIN_EMAILS || '').split(','),
   dailyMailCap: Number(env.PLAYTEST_DAILY_MAIL_CAP || 90),
-  openByDefault: env.PLAYTEST_OPEN_ENTRY === 'true'
+  openByDefault: env.PLAYTEST_OPEN_ENTRY === 'true',
+  discord: discordFromEnv(env, env.PLAYTEST_SECRET)
 });
 await service.init();
 setInterval(() => service.cleanup().catch((error) => console.error('Playtest cleanup failed:', error.message)), 3600_000).unref();

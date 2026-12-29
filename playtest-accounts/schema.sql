@@ -60,3 +60,21 @@ CREATE TABLE IF NOT EXISTS pt_mail_days (
   day date PRIMARY KEY,
   sent integer NOT NULL DEFAULT 0
 );
+
+-- Discord stage roles. best_stage is the furthest stage any report has named
+-- (the game sends the stage the hunter stands before), so a new save or a
+-- lower report never takes a role away.
+ALTER TABLE pt_progress ADD COLUMN IF NOT EXISTS best_stage integer NOT NULL DEFAULT 0;
+ALTER TABLE pt_accounts ADD COLUMN IF NOT EXISTS discord_roles_blocked boolean NOT NULL DEFAULT false;
+
+-- One Discord account per playtest account, and the other way round.
+-- synced_role: the role id given last ('' = none of them), NULL = never synced.
+CREATE TABLE IF NOT EXISTS pt_discord_links (
+  account_id uuid PRIMARY KEY REFERENCES pt_accounts(id) ON DELETE CASCADE,
+  discord_id text NOT NULL UNIQUE,
+  discord_name text NOT NULL DEFAULT '',
+  linked_at timestamptz NOT NULL DEFAULT now(),
+  synced_role text,
+  sync_state text NOT NULL DEFAULT 'pending' CHECK (sync_state IN ('pending','done','not_in_server','error')),
+  last_try_at timestamptz
+);

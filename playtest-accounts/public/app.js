@@ -93,7 +93,43 @@
     box.append(dt, dd); list.append(box);
   }
 
-  function render({ account, progress, appDownload }) {
+  // What came back from the trip to Discord, said once and then cleared from the address bar.
+  const DISCORD_RESULTS = {
+    linked: ['Discord linked. Your stage role is up to date.', 'good'],
+    join: ['Discord linked. Join the Primalbound Discord and your role will follow within a few minutes of playing.', 'good'],
+    cancelled: ['Linking was cancelled. Nothing was changed.', ''],
+    expired: ['That link ran out. Please press Link Discord again.', 'bad'],
+    taken: ['That Discord account is already linked to another playtest account.', 'bad'],
+    login: ['Please log in here first, then link Discord.', 'bad'],
+    no_place: ['Discord roles are for accounts with a playtest place.', 'bad'],
+    slow: ['Too many tries. Please wait a few minutes.', 'bad'],
+    off: ['The Discord link is not switched on yet.', 'bad'],
+    failed: ['Discord could not confirm the link. Please try again in a few minutes.', 'bad']
+  };
+  const discordResult = DISCORD_RESULTS[new URLSearchParams(location.search).get('discord')] || null;
+  if (location.search) history.replaceState(null, '', location.pathname);
+
+  function renderDiscord(d, approved) {
+    const on = Boolean(d && d.available && approved);
+    show('acc-discord', on);
+    if (!on) return;
+    show('dc-link', !d.linked);
+    show('dc-unlink', d.linked);
+    show('dc-join', d.linked && d.state === 'not_in_server');
+    const next = d.nextStage ? `Next role: ${d.nextName}, at ${d.nextStage} stages cleared.` : 'You hold the highest stage role there is.';
+    if (!d.linked) {
+      $('dc-text').textContent = 'Link your Discord account to show how far you have got with a role in the Primalbound Discord, such as "Completed Stage 1000".';
+      $('dc-note').textContent = 'We only learn your Discord name and id. We cannot read your messages or see your other servers.';
+    } else {
+      $('dc-text').textContent = `Linked as ${d.name || 'your Discord account'}. Stages cleared: ${d.stagesCleared}.`;
+      $('dc-note').textContent = d.blocked ? 'Stage roles are switched off for this account. Ask the studio in Discord if you think this is a mistake.'
+        : d.state === 'not_in_server' ? 'You are not in the Primalbound Discord yet. Join it and your role will follow within a few minutes of playing.'
+        : d.earned ? `Your role: ${d.earned}. ${next}` : next;
+    }
+    if (discordResult) say('msg-discord', discordResult[0], discordResult[1]);
+  }
+
+  function render({ account, progress, appDownload, discord }) {
     $('acc-name').textContent = account.hunterName;
     $('acc-email').textContent = account.email;
     const status = $('acc-status');
@@ -120,12 +156,17 @@
       $('acc-last').textContent = `Last played ${new Date(progress.lastSeenAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`
         + (progress.build ? ` on build ${progress.build}.` : '.');
     }
+    renderDiscord(discord, account.status === 'approved');
     view('account');
   }
 
   $('acc-news').addEventListener('change', async (event) => {
     try { await call('POST', 'news', { newsOptIn: event.target.checked }); say('msg-account', 'Saved.', 'good'); }
     catch (error) { event.target.checked = !event.target.checked; say('msg-account', error.message, 'bad'); }
+  });
+  $('dc-unlink').addEventListener('click', async () => {
+    try { await call('POST', 'discord/unlink'); await load(); say('msg-discord', 'Discord unlinked and your stage role removed.', 'good'); }
+    catch (error) { say('msg-discord', error.message, 'bad'); }
   });
   $('acc-logout').addEventListener('click', async () => {
     try { await call('POST', 'logout'); } catch { /* already signed out */ }
@@ -144,7 +185,7 @@
 
   async function load() {
     try { render(await call('GET', 'me')); }
-    catch { view('entry'); }
+    catch { view('entry'); if (discordResult) say('msg-login', discordResult[0], discordResult[1]); }
   }
   call('GET', 'health').then((health) => show('preview', health.preview === true)).catch(() => {});
   load();

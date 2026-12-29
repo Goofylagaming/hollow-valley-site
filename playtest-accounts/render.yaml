@@ -39,6 +39,17 @@ services:
         sync: false
       - key: PLAYTEST_GITHUB_TOKEN
         sync: false
+      # Discord stage roles: off until all five are set. The three DISCORD_ secrets are typed in by hand.
+      - key: PLAYTEST_PUBLIC_URL
+        sync: false
+      - key: DISCORD_GUILD_ID
+        sync: false
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_BOT_TOKEN
+        sync: false
 
 databases:
   - name: primalbound-playtest-preview-db

@@ -27,6 +27,11 @@
     <div class="note">Testers who have played and reached each stage.</div>
     <div class="bars" id="reach"></div>
   </div>
+  <div class="panel" id="discord-panel" hidden>
+    <div class="row"><div><h2>Discord stage roles</h2><div class="note" id="discord-note"></div></div>
+    <button type="button" class="quiet" id="discord-setup">Set up the roles in Discord</button></div>
+    <div class="note" id="discord-roles"></div>
+  </div>
   <div class="panel">
     <div class="row"><h2>Accounts</h2><label class="check"><input type="checkbox" id="only-waiting"><span>Only waiting</span></label></div>
     <div class="scroll"><table>
@@ -36,7 +41,7 @@
         <th class="num" data-sort="hours">Played</th><th class="num" data-sort="sessions">Sessions</th>
         <th class="num" data-sort="stage">Stage</th><th class="num" data-sort="level">Level</th>
         <th class="num" data-sort="quests">Quests</th><th class="num" data-sort="bosses">Bosses</th>
-        <th class="num" data-sort="crashes">Crashes</th><th class="num" data-sort="build">Build</th><th></th>
+        <th class="num" data-sort="crashes">Crashes</th><th class="num" data-sort="build">Build</th><th data-sort="discordName">Discord</th><th></th>
       </tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
