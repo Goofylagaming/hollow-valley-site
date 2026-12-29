@@ -113,7 +113,7 @@
       const s = progress.summary || {};
       stat(list, 'Time played', hours(progress.playSeconds));
       stat(list, 'Sessions', String(progress.sessions));
-      if (s.stage !== undefined) stat(list, 'Highest stage', String(s.stage));
+      if (s.stage !== undefined) stat(list, 'Next stage to clear', String(s.stage));
       if (s.hunterLevel !== undefined) stat(list, 'Hunter level', String(s.hunterLevel));
       if (s.questsDone !== undefined) stat(list, 'Quests done', String(s.questsDone));
       if (s.bossesBeaten !== undefined) stat(list, 'Bosses beaten', String(s.bossesBeaten));
