@@ -5,6 +5,8 @@
 //       posts every World version that is in the current archive but not in the old one
 //   node brand-sites/post-world-notes-discord.mjs --version 0.11.5
 //       posts that one version again (manual run); --version all posts every Unreal version, oldest first
+//   node brand-sites/post-world-notes-discord.mjs --version file:brand-sites/discord-posts/2026-12-30.json
+//       posts the entries of that file in file order: one message per build when a version had several builds
 //   add --dry-run to print the messages instead of sending them
 //
 // The webhook URL comes from the DISCORD_WORLD_UPDATES_WEBHOOK environment variable
@@ -30,7 +32,11 @@ const niceDate = x => {const m = String(x || '').match(/^(\d{4})-(\d{2})-(\d{2})
 const plain = x => String(x ?? '').replace(/\*\*/g, '').replace(/`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
 
 let toPost;
-if (arg('--version') === 'all') {
+if (String(arg('--version') || '').startsWith('file:')) {
+  const file = arg('--version').slice(5);
+  if (!/^brand-sites\/discord-posts\/[\w.-]+\.json$/.test(file)) throw Error('Only files in brand-sites/discord-posts can be posted: ' + file);
+  toPost = JSON.parse(await readFile(fileURLToPath(new URL('../' + file, import.meta.url)), 'utf8'));
+} else if (arg('--version') === 'all') {
   // Every Unreal version, oldest first, so the newest ends up as the latest message.
   toPost = current.filter(e => rank(e.version) >= 0);
 } else if (arg('--version')) {
@@ -62,7 +68,7 @@ function message(entry) {
       url: NOTES_URL + '#release-' + slug(entry.version),
       description,
       color: 0xd08a2c,
-      footer: {text: 'Version ' + entry.version + (added ? ' · Added ' + added : '')},
+      footer: {text: (entry.label || 'Version ' + entry.version) + (added ? ' · Added ' + added : '')},
     }]
   };
 }
