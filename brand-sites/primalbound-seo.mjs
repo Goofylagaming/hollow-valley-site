@@ -41,7 +41,7 @@ homeSeo.head = meta(homeSeo.title, homeSeo.description, '/') +
 
 export const worldSeo = {
   title: 'Primalbound World playtest | PC dinosaur game',
-  description: 'Primalbound World is in a small closed playtest. Ask for a place on Discord and follow the dinosaur action adventure for Windows PC.'
+  description: 'The Primalbound World playtest is open. Sign up with your email, download the dinosaur action adventure for Windows PC and join us on Discord.'
 };
 worldSeo.head = meta(worldSeo.title, worldSeo.description, '/world/');
 
