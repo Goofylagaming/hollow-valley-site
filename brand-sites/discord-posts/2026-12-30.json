@@ -1,0 +1,32 @@
+[
+ {
+  "version": "0.11.17",
+  "label": "Version 0.11.17 · build 66",
+  "published": "2026-12-29",
+  "title": "Primalbound World 0.11.17 (build 66) — clearer magic and a homestead you can use",
+  "notes": [
+   "Magic: every school now has its own bolt. Fire sheds embers, frost throws a shard of ice, storm is a jagged streak, root is a turning thorn, rift is a spinning shard and dawn is a bright disc. Hits flash where they land, and area spells show a ring on the ground before they strike.",
+   "Bows, crossbows and thrown weapons: a brighter streak you can follow, and a puff where the shot hits.",
+   "Homestead: the big buildings now do something when you press E. The workshop, furnace, stable, watchtowers and plot buildings open their own pages, and your hero has a house to walk into with a bed and benches. The homestead also has new hand-made props.",
+   "Dinosaurs: the T. rex and the Carnotaurus have new legs and a new walk and run.",
+   "Fixed: a knocked-out hunter now lies on the ground instead of floating.",
+   "Known: some animals stand slightly off the ground on steep hills.",
+   "Which spell school is easiest to read in a fight, and which is hardest?"
+  ]
+ },
+ {
+  "version": "0.11.17",
+  "label": "Version 0.11.17 · build 68",
+  "published": "2026-12-30",
+  "title": "Primalbound World 0.11.17 (build 68) — bone weapons, cloth capes and calmer companions",
+  "notes": [
+   "Weapons: battleaxes, greatswords and spears are now carved bone weapons at every rank, and so are the glaives of ranks 3 to 11.",
+   "Skill capes and hoods are now cloth in their skill's own colours. They trail behind a run and lie back over your mount when you ride.",
+   "Fixed: weapon heads no longer dig into flat ground during a swing, and only rarely on steep hills.",
+   "Dinosaurs: the T. rex and the Carnotaurus step with their feet when they turn, stop and bite, with far less gliding.",
+   "Companions follow more calmly: they let you pass when you turn back and stay put when you look around.",
+   "Known: companions fall behind a galloping mount, glaives of ranks 1, 2 and 12 to 15 keep the old look, and a T. rex's back can poke through the hem of a cape.",
+   "Build 67 never went out, so its changes are in this one. The update is a download of about 2.1 GB."
+  ]
+ }
+]
