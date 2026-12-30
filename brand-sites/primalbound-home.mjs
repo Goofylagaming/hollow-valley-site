@@ -36,31 +36,33 @@ export const primalboundStyles = roadmapStyles + `
 @media(max-width:800px){.logos{grid-template-columns:1fr}.features,.gallery{grid-template-columns:1fr}.facts{grid-template-columns:1fr;gap:2px}.facts dd{margin-bottom:12px}}
 `;
 
-const trailer = `<div class="trailer" id="trailer"><video controls preload="metadata" playsinline poster="/media/trailer-poster.jpg?v=01116" aria-label="Primalbound World trailer"><source src="/media/primalbound-world-trailer.mp4?v=20261230" type="video/mp4">Your browser can’t play this video. <a href="/media/primalbound-world-trailer.mp4?v=20261230">Download the trailer</a>.</video></div>`;
+const trailer = `<div class="trailer" id="trailer"><video controls preload="metadata" playsinline poster="/media/trailer-poster.jpg?v=20261230" aria-label="Primalbound World trailer"><source src="/media/primalbound-world-trailer.mp4?v=20261230" type="video/mp4">Your browser can’t play this video. <a href="/media/primalbound-world-trailer.mp4?v=20261230">Download the trailer</a>.</video></div>`;
 
-// Screenshots from version 0.11.16 (build 50), 1920x1080 in media/screenshots/.
+// Screenshots, 1920x1080 in media/screenshots/. 01, 02, 07, 10, 13-15 and 17-20 are from
+// version 0.11.17 (build 68), the rest from 0.11.16 (build 50). Bump shotsVersion when a file changes.
+const shotsVersion = '20261230';
 const shots = [
-  ['01-mossjaw-alpha-fight', 'The Mossjaw Alpha, a T. rex, lunging at the hunter and a raptor companion in the Verdant Expanse'],
-  ['02-triceratops-ride', 'The hunter riding a Triceratops through the Verdant Expanse'],
+  ['01-mossjaw-alpha-fight', 'The hunter in Stormwarden armour raising a bone greatsword at the Mossjaw Alpha, a T. rex, in the Verdant Expanse'],
+  ['02-triceratops-ride', 'The hunter in Riftguard armour and a cloth cape riding a Triceratops through the Verdant Expanse'],
   ['03-infernal-allosaurus-ashen', 'The Infernal Allosaurus beside the lava in the Ashen Badlands'],
   ['04-skarn', 'Skarn, a Giganotosaurus with a crown of black bone, glowing violet'],
   ['05-deepwater-spinosaurus', 'The Deepwater Spinosaurus at the water’s edge in the Drowned Delta'],
   ['06-brachiosaurus', 'A Brachiosaurus towering over the hunter on the Celestial Plateau'],
-  ['07-cindra', 'Cindra, a horned dinosaur with a burning crown, in front of the lava in the Ashen Badlands'],
-  ['08-firecrest-therizinosaurus', 'The Firecrest Therizinosaurus standing upright with its claws out in the Ashen Badlands'],
+  ['07-cindra', 'The hunter facing Cindra, a horned dinosaur with a burning crown, beside the lava in the Ashen Badlands'],
   ['09-volcanic-ankylosaurus', 'The Volcanic Ankylosaurus swinging its tail in the Ashen Badlands'],
-  ['10-alpha-carnotaurus', 'The Alpha Carnotaurus charging the hunter in the Verdant Expanse'],
-  ['11-ancient-triceratops', 'The Ancient Triceratops in the Verdant Expanse'],
+  ['10-alpha-carnotaurus', 'The hunter in Sunscar armour swinging a bone battleaxe at the Alpha Carnotaurus in the Verdant Expanse'],
   ['12-ancient-deinosuchus', 'The Ancient Deinosuchus in the shallows of the Drowned Delta'],
   ['13-hunter-trail-scout', 'The hunter in Trail Scout leathers in Mosswatch village'],
-  ['14-hunter-shield-block', 'The hunter blocking a raptor with a shield in the Verdant Expanse'],
-  ['15-iguanodon-herd', 'The hunter running past three Iguanodons in the Verdant Expanse'],
+  ['14-hunter-shield-block', 'The hunter in Relicforged armour blocking a raptor with a shield in the Verdant Expanse'],
+  ['15-iguanodon-herd', 'The hunter in Emberforged armour running past an Iguanodon herd in the Verdant Expanse'],
   ['16-quetzalcoatlus', 'A Quetzalcoatlus gliding over the Celestial Plateau'],
-  ['17-catacombs-torchlight', 'The hunter in the Rootbound Catacombs by torchlight'],
-  ['18-fishing-catch', 'The hunter with a freshly caught fish on the line in the Drowned Delta']
+  ['17-catacombs-torchlight', 'The hunter in Boneguard armour holding a bone spear in the torchlit Rootbound Catacombs'],
+  ['18-fishing-catch', 'The hunter in Riversteel armour and a fishing cape with a fresh catch in the Drowned Delta'],
+  ['19-homestead', 'The hunter in Primal armour in front of the walk-in house on the homestead'],
+  ['20-boat', 'The hunter sailing a longboat past an island with a glowing portal']
 ];
-const homeShots = ['01-mossjaw-alpha-fight', '02-triceratops-ride', '03-infernal-allosaurus-ashen', '04-skarn', '05-deepwater-spinosaurus', '06-brachiosaurus'];
-const galleryOf = list => `<div class="gallery">${list.map(([file, alt]) => `<a href="/media/screenshots/${file}.jpg"><img src="/media/screenshots/${file}.jpg" alt="${alt}" loading="lazy" width="1920" height="1080"></a>`).join('')}</div>`;
+const homeShots = ['01-mossjaw-alpha-fight', '02-triceratops-ride', '03-infernal-allosaurus-ashen', '04-skarn', '05-deepwater-spinosaurus', '17-catacombs-torchlight'];
+const galleryOf = list => `<div class="gallery">${list.map(([file, alt]) => `<a href="/media/screenshots/${file}.jpg?v=${shotsVersion}"><img src="/media/screenshots/${file}.jpg?v=${shotsVersion}" alt="${alt}" loading="lazy" width="1920" height="1080"></a>`).join('')}</div>`;
 const gallery = galleryOf(homeShots.map(id => shots.find(([file]) => file === id)));
 const pressGallery = galleryOf(shots);
 
