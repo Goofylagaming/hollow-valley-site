@@ -36,7 +36,7 @@ export const primalboundStyles = roadmapStyles + `
 @media(max-width:800px){.logos{grid-template-columns:1fr}.features,.gallery{grid-template-columns:1fr}.facts{grid-template-columns:1fr;gap:2px}.facts dd{margin-bottom:12px}}
 `;
 
-const trailer = `<div class="trailer" id="trailer"><video controls preload="metadata" playsinline poster="/media/trailer-poster.jpg?v=01116" aria-label="Primalbound World trailer"><source src="/media/primalbound-world-trailer.mp4?v=0913" type="video/mp4">Your browser can’t play this video. <a href="/media/primalbound-world-trailer.mp4">Download the trailer</a>.</video></div>`;
+const trailer = `<div class="trailer" id="trailer"><video controls preload="metadata" playsinline poster="/media/trailer-poster.jpg?v=01116" aria-label="Primalbound World trailer"><source src="/media/primalbound-world-trailer.mp4?v=20261230" type="video/mp4">Your browser can’t play this video. <a href="/media/primalbound-world-trailer.mp4?v=20261230">Download the trailer</a>.</video></div>`;
 
 // Screenshots from version 0.11.16 (build 50), 1920x1080 in media/screenshots/.
 const shots = [
@@ -101,7 +101,7 @@ export const primalboundPress = `<section class="hero"><a class="crumb" href="/"
 <dt>Press contact</dt><dd><a href="mailto:${pressContact}">${pressContact}</a></dd>
 </dl></section>
 <section class="section" id="about"><div class="eyebrow">Description</div><h2>About the game.</h2><p><strong>Short:</strong> Ride, fight and build in a wild dinosaur world.</p><p><strong>Long:</strong> Primalbound World is an adventure about exploring wild lands, raising dinosaur companions and bringing down the beasts that rule them. Fight with sword and shield alongside your companion, gather and craft your way through fifteen tiers of gear, delve into catacombs and cross into the Ashen Badlands to face the bosses waiting there.</p>${features}</section>
-<section class="section" id="trailer-section"><div class="eyebrow">Trailer</div><h2>Watch and download.</h2>${trailer}<p class="note"><a href="/media/primalbound-world-trailer.mp4">Download the trailer (MP4, 720p)</a>. Ask us for the 1080p master.</p></section>
+<section class="section" id="trailer-section"><div class="eyebrow">Trailer</div><h2>Watch and download.</h2>${trailer}<p class="note"><a href="/media/primalbound-world-trailer.mp4?v=20261230">Download the trailer (MP4, 1080p)</a>.</p></section>
 <section class="section" id="screenshots"><div class="eyebrow">Screenshots</div><h2>Click for full size.</h2>${pressGallery}</section>
 <section class="section" id="logo"><div class="eyebrow">Logo</div><h2>Logos and emblem.</h2><p>Use the colour versions on dark backgrounds and the “for light backgrounds” versions on light ones. Transparent PNGs, 3000 px wide (emblem 2048 px).</p>${logoGrid}<p><a href="/media/logo/primalbound-world-logo.pdf">Download the full logo sheet (PDF)</a></p></section>
 <section class="section" id="studio"><div class="eyebrow">Studio</div><h2>Hollow Valley Studios.</h2><p>An independent studio in Queensland, Australia. Everything we make right now goes into Primalbound. <a href="https://hollowvalleystudios.com/">hollowvalleystudios.com</a></p></section>`;
