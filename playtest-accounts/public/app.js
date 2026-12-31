@@ -183,9 +183,21 @@
     } catch (error) { say('msg-account', error.message, 'bad'); }
   });
 
+  // Only a clear "signed out" answer shows the login form. While the server wakes up or the
+  // line drops, keep trying, so a logged-in player is not asked for a new code.
   async function load() {
-    try { render(await call('GET', 'me')); }
-    catch { view('entry'); if (discordResult) say('msg-login', discordResult[0], discordResult[1]); }
+    const waits = [2, 3, 5, 10, 15, 25];
+    for (let attempt = 0; ; attempt += 1) {
+      try { show('loading', false); render(await call('GET', 'me')); return; }
+      catch (error) {
+        if (error.code === 'signed_out' || attempt >= waits.length) break;
+        show('loading', true);
+        await new Promise((done) => setTimeout(done, waits[attempt] * 1000));
+      }
+    }
+    show('loading', false);
+    view('entry');
+    if (discordResult) say('msg-login', discordResult[0], discordResult[1]);
   }
   call('GET', 'health').then((health) => show('preview', health.preview === true)).catch(() => {});
   load();
