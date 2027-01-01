@@ -769,10 +769,19 @@
   "world": [
     {
       "version": "0.11.17",
-      "published": "2026-12-30",
+      "published": "2027-01-01",
       "discord": "posted",
       "title": "Primalbound World 0.11.17 — islands, the boat, bone weapons and cloth capes",
       "notes": [
+        "Build 71, 1 Jan 2027: change your controller buttons.",
+        "Controller: you can now change what every button does except Start, on the menu's Controller page. If you pick a button that is already taken, the two actions swap.",
+        "Controller: you can also swap the sticks, swap A and B on pages, and go back to the default buttons. All button hints follow your choice.",
+        "Known: this was only tested with simulated button presses, and the what's new text in the game wrongly says every button can be changed.",
+        "Do you own a controller or a Steam Deck? Please try it, unplug the controller once (the game should pause), and tell us how the vibration feels.",
+        "Build 70, 31 Dec 2026: an easier start and companions that keep up.",
+        "Fixed: some PCs could not start the game because Microsoft Visual C++ was missing or too old. The game should now offer to install it: press Play, answer Yes when the game asks, then allow the Microsoft installer.",
+        "Companions now keep up with you when you gallop, in curves and turns too.",
+        "Known: a small companion's feet can slide a little while it catches up, and a companion can get stuck on a rock in a curve before it catches up.",
         "Build 68, 30 Dec 2026: bone weapons, cloth capes and calmer companions.",
         "Weapons: battleaxes, greatswords and spears are now carved bone weapons at every rank, and so are the glaives of ranks 3 to 11.",
         "Skill capes and hoods are now cloth in their skill's own colours. They trail behind a run and lie back over your mount when you ride.",
