@@ -1,4 +1,4 @@
-// Marketplace and My Dinos: says which dinosaurs the dino ladder has locked for
+// Marketplace (shop and storage): says which dinosaurs the dino ladder has locked for
 // this player, so nobody buys one without knowing it has to stay in storage.
 (async () => {
   const header = document.querySelector("main .page-header");
