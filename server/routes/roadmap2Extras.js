@@ -88,6 +88,7 @@ function createRouter({ client = require("../services/automationWebsiteClient"),
         seasons: require("../services/seasons").forecast(Date.now(), 5, { env }),
         zones: { enabled: zones.config(env).enabled, list: zones.config(env).enabled ? zones.list() : [] },
         caps: { enabled: caps.config(env).enabled, enforce: caps.config(env).enforce, board: caps.config(env).enabled ? caps.board(steamId) : [] },
+        ladder: require("../services/dinoLadder").state(steamId),
         arena: require("../services/arenaNights").state(steamId, { env }),
         spawn: require("../services/spawnChoice").state(steamId, { env }),
         prime: require("../services/primeGoals").state(steamId, { env, isPrime: me?.isPrime === true }),
@@ -99,6 +100,17 @@ function createRouter({ client = require("../services/automationWebsiteClient"),
       if (req.body?.leave === true) { require("../services/speciesCaps").leave(steamOf(req) || ""); return res.json({ ok: true }); }
       res.json(require("../services/speciesCaps").join(req.body?.species, req.user, { env }));
     } catch (error) { fail(res, error, "Could not join the queue."); }
+  });
+  router.get("/world/ladder", (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    try { res.json(require("../services/dinoLadder").state(steamOf(req))); } catch (error) { fail(res, error, "Could not read the dino ladder."); }
+  });
+  router.post("/world/ladder", requireAuth, (req, res) => {
+    const ladder = require("../services/dinoLadder");
+    try {
+      if (req.body?.leave === true) ladder.leave(steamOf(req) || ""); else ladder.join(req.user);
+      res.json(ladder.state(steamOf(req)));
+    } catch (error) { fail(res, error, "Could not change your ladder choice."); }
   });
   router.post("/world/spawn", requireAuth, (req, res) => {
     try { res.json(require("../services/spawnChoice").choose(steamOf(req), req.body?.pointId || null, { env })); }

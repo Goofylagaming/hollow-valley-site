@@ -46,7 +46,14 @@ test("all production wallet, marketplace, storage, admin and other page scripts 
     // Approved test-preview Live Map migration intentionally extends this page.
     if (page === "livemap.html") continue;
     const file = "public/" + page;
-    const actual = scriptSources(read(file));
+    const loaded = scriptSources(read(file));
+    // The dino ladder note loads first, once, on the pages where dinosaurs are
+    // bought or brought out of storage. Every other script is checked below.
+    const ladderNote = "assets/ladder-note.js";
+    const wantsNote = ["marketplace-official.html", "marketplace-players.html", "dinostorage/index.html"].includes(page);
+    assert.equal(loaded.filter(src => src === ladderNote).length, wantsNote ? 1 : 0, page + ": dino ladder note");
+    if (wantsNote) assert.equal(loaded[0], ladderNote, page + ": dino ladder note loads first");
+    const actual = loaded.filter(src => src !== ladderNote);
     const baseline = scriptSources(previous(file));
     if (page === "profile.html" || page === "supporter.html") {
       // Membership presentation extends both pages before their existing page

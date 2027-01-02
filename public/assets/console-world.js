@@ -16,7 +16,30 @@
     $("switches").replaceChildren(...list.map(([k, label]) => el("span", { style: "margin:0 8px 8px 0;display:inline-block" }, tag(s[k], label))));
   }
 
+  const MODE_NAMES = { off: "off", optin: "opt-in", compulsory: "compulsory" };
+  const OUTCOMES = { warned: "warned", removed: "removed", switched: "switched or died", cleared: "allowed" };
+  function renderLadder(l) {
+    $("ladder-panel").classList.remove("hidden");
+    for (const b of $("ladder-modes").children) {
+      const on = b.dataset.mode === l.mode;
+      b.className = on ? "" : "ghost";
+      b.setAttribute("aria-pressed", String(on));
+    }
+    $("ladder-note").textContent = `The ladder is ${MODE_NAMES[l.mode]}. ${l.members} joined by choice. `
+      + l.unlocked.map((u) => `Tier ${u.tier} unlocked by ${u.players}.`).join(" ")
+      + (l.unpaid ? ` ${l.unpaid} coin rewards haven't gone through yet: they retry every 10 minutes.` : "");
+    const f = $("ladder-form");
+    if (document.activeElement?.form !== f) for (const k of ["need2", "need3", "graceMinutes", "reward2", "reward3"]) f.elements[k].value = l.settings[k];
+    $("ladder-tiers").replaceChildren(...l.tiers.map((t) => el("tr", {}, el("td", {}, String(t.tier)), el("td", {}, t.species.join(", ")))));
+    const pick = $("ladder-species-form").elements.species;
+    if (!pick.options.length) pick.append(...l.tiers.flatMap((t) => t.species).sort().map((s) => el("option", {}, s)));
+    $("ladder-holds").replaceChildren(...(l.holds.length ? l.holds.map((h) => el("tr", {}, el("td", {}, when(h.at)), el("td", {}, `${h.name} (${h.steamId})`),
+      el("td", {}, h.species), el("td", {}, (OUTCOMES[h.outcome] || h.outcome) + (h.removals > 1 ? ` (${h.removals} times)` : ""))))
+      : [el("tr", {}, el("td", { colspan: "4", class: "muted" }, "Nobody has picked a locked dinosaur yet."))]));
+  }
+
   function renderRules(r) {
+    renderLadder(r.ladder);
     $("points-panel").classList.remove("hidden");
     $("point-list").replaceChildren(...r.points.map((p) => el("tr", {},
       el("td", {}, p.kind), el("td", {}, p.name), el("td", {}, `${p.region || ""} · ${p.coords.lat}, ${p.coords.long}`),
@@ -110,6 +133,24 @@
     const f = e.target.elements;
     act("arena-msg", () => post("/api/console/world/arena/settings", { weekday: Number(f.weekday.value), startTime: f.startTime.value, minutes: Number(f.minutes.value),
       prize: Number(f.prize.value), participation: Number(f.participation.value), radiusM: Number(f.radiusM.value) }))();
+  });
+  for (const b of $("ladder-modes").children) {
+    b.addEventListener("click", act("ladder-msg", () => post("/api/console/world/ladder/mode", { mode: b.dataset.mode })));
+  }
+  $("ladder-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(["need2", "need3", "graceMinutes", "reward2", "reward3"].map((k) => [k, e.target.elements[k].value]));
+    act("ladder-msg", () => post("/api/console/world/ladder/settings", body))();
+  });
+  $("ladder-species-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    act("ladder-msg", () => post("/api/console/world/ladder/species", { species: f.species.value, tier: Number(f.tier.value) }))();
+  });
+  $("ladder-player-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    act("ladder-msg", () => post("/api/console/world/ladder/player", { steamId: f.steamId.value, tier: Number(f.tier.value) }))();
   });
   $("arena-cancel").addEventListener("click", act("arena-msg", () => post("/api/console/world/arena/cancel", { note: "Cancelled by staff" })));
   $("arena-retry").addEventListener("click", act("arena-msg", () => post("/api/console/world/arena/retry-payouts")));

@@ -46,6 +46,7 @@ const svc = {
   invites: () => require("../services/inviteRewards"),
   spawn: () => require("../services/spawnChoice"),
   prime: () => require("../services/primeGoals"),
+  ladder: () => require("../services/dinoLadder"),
   ini: () => require("../services/gameIniEditor"),
 };
 const characters = () => {
@@ -71,6 +72,7 @@ router.get("/", (req, res) => {
         arena: { ...svc.arena().state(null), settings: svc.arena().settings() },
         seasons: { profiles: svc.seasons().profiles(), forecast: svc.seasons().forecast() },
         prime: svc.prime().config(),
+        ladder: { ...svc.ladder().state(null), settings: svc.ladder().settings(), ...svc.ladder().staffList() },
       } : null,
       review: review ? {
         cheatFlags: svc.afk().listFlags({ status: req.query.flags === "all" ? "all" : "open" }),
@@ -112,6 +114,35 @@ router.post("/caps", sameOriginWrite, need("world.rules"), (req, res) => {
     const cap = svc.caps().setCap(req.body?.species, req.body?.cap ?? null, req.consoleAccess.steamId);
     access.audit(req.consoleAccess, "species_cap", { detail: { species: req.body?.species, cap: cap?.cap ?? null } });
     res.json({ caps: svc.caps().caps() });
+  } catch (e) { fail(res, e); }
+});
+router.post("/ladder/mode", sameOriginWrite, need("world.rules"), (req, res) => {
+  try {
+    const ladder = svc.ladder();
+    const result = ladder.setMode(req.body?.mode);
+    if (result.changed) {
+      access.audit(req.consoleAccess, "ladder_mode", { detail: result.mode });
+      svc.world().createActions().announce(ladder.MODE_MESSAGES[result.mode]);
+    }
+    res.json(result);
+  } catch (e) { fail(res, e); }
+});
+router.post("/ladder/settings", sameOriginWrite, need("world.rules"), (req, res) => {
+  try { const s = svc.ladder().saveSettings(req.body || {}); access.audit(req.consoleAccess, "ladder_settings", { detail: s }); res.json({ settings: s }); }
+  catch (e) { fail(res, e); }
+});
+router.post("/ladder/species", sameOriginWrite, need("world.rules"), (req, res) => {
+  try {
+    const tiers = svc.ladder().setTier(req.body?.species, req.body?.tier);
+    access.audit(req.consoleAccess, "ladder_species", { detail: { species: req.body?.species, tier: req.body?.tier } });
+    res.json({ tiers });
+  } catch (e) { fail(res, e); }
+});
+router.post("/ladder/player", sameOriginWrite, need("world.rules"), (req, res) => {
+  try {
+    const player = svc.ladder().setPlayerTier(req.body?.steamId, req.body?.tier);
+    access.audit(req.consoleAccess, "ladder_player", { detail: player });
+    res.json({ player });
   } catch (e) { fail(res, e); }
 });
 router.post("/arena/settings", sameOriginWrite, need("world.rules"), (req, res) => {
