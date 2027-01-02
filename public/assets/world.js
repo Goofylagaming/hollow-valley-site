@@ -1,4 +1,4 @@
-// /world: seasons (#44), Arena Nights (#46), spawn choice (#35), Prime goals (#45), species caps (#42), zones (#43).
+// /world: dino ladder, seasons (#44), Arena Nights (#46), spawn choice (#35), Prime goals (#45), species caps (#42), zones (#43).
 (function () {
   const { api } = window.HDS;
   const $ = (id) => document.getElementById(id);
@@ -20,6 +20,35 @@
     for (const u of s.upcoming) ul.append(h("li", `${when(u.startsAt)}: ${u.name} (growth ${u.growth}x, ${u.weather.toLowerCase()})`));
     box.append(h("p", "Coming up"), ul, h("p", s.note, { className: "muted" }));
     if (!s.enabled) box.append(h("p", "Seasons start soon: the forecast above is the planned order.", { className: "muted" }));
+  }
+
+  function ladder(l, d) {
+    $("ladder-panel").hidden = l.mode === "off";
+    if (l.mode === "off") return;
+    const box = $("ladder"); box.textContent = "";
+    const me = l.me;
+    box.append(h("p", "Start small and work your way up. Grow a dinosaur to adult to open the next tier."
+      + (l.mode === "compulsory" ? " This is on for everyone right now." : " Joining is your choice, and you can leave any time.")));
+    if (l.tiers.some((t) => t.reward)) box.append(h("p", "Tiers you open while on the ladder pay "
+      + l.tiers.filter((t) => t.reward).map((t) => `${t.reward.toLocaleString()} Valley Coin for tier ${t.tier}`).join(" and ") + "."));
+    const ul = h("ul");
+    for (const t of l.tiers) {
+      const li = h("li");
+      const open = me && t.tier <= me.unlocked;
+      li.append(h("strong", `Tier ${t.tier}${me ? (open ? " (open)" : me.applies ? " (locked)" : " (not unlocked)") : ""}: `), t.species.join(", "));
+      if (t.need) li.append(h("div", `Opens after growing ${t.need} tier ${t.tier - 1} dinosaur${t.need === 1 ? "" : "s"} to adult.`, { className: "muted" }));
+      ul.append(li);
+    }
+    box.append(ul);
+    if (!d.steamLinked) return box.append(signIn());
+    if (me.next) {
+      box.append(h("div", `Progress to tier ${me.next.tier}: ${me.next.done} / ${me.next.need} grown`));
+      const bar = h("div", null, { className: "goal-bar" }); bar.append(h("span", null));
+      bar.firstChild.style.width = Math.round((me.next.done / me.next.need) * 100) + "%";
+      box.append(bar);
+    } else box.append(h("p", "You've opened every tier. Play anything you like."));
+    box.append(h("p", `You need to grow at least half of the dinosaur yourself, so a bought one doesn't count.${me.applies ? ` A new dinosaur from a locked tier is removed after ${l.graceMinutes} minutes, and locked dinosaurs stay safe in storage until you unlock them.` : ""}`, { className: "muted" }));
+    if (l.mode === "optin") box.append(h("button", me.joined ? "Leave the ladder" : "Join the ladder", { className: "primary-button", onclick: act(() => post("/api/world/ladder", { leave: me.joined })) }));
   }
 
   function arena(a, d) {
@@ -107,7 +136,7 @@
     const d = await api("/api/world");
     $("world-intro").textContent = "This week's season, fights, spawns and the rules that keep the island fair.";
     $("world-body").hidden = false;
-    season(d.seasons); arena(d.arena, d); spawn(d.spawn, d); prime(d.prime, d); caps(d.caps, d); zones(d.zones);
+    ladder(d.ladder, d); season(d.seasons); arena(d.arena, d); spawn(d.spawn, d); prime(d.prime, d); caps(d.caps, d); zones(d.zones);
   }
   load().catch(() => { $("world-intro").textContent = "The world page couldn't load right now."; });
 })();

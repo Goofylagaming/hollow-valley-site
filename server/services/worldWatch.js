@@ -1,6 +1,7 @@
 "use strict";
 
-// Shared engine for the Roadmap 2 world rules (#35, #38, #39, #42, #43, #45, #46).
+// Shared engine for the Roadmap 2 world rules (#35, #38, #39, #42, #43, #45, #46)
+// and the dino ladder.
 //
 // Every WORLD_WATCH_INTERVAL_MS (default 10 s) it reads the live server
 // snapshot the Live Map already uses (Steam ID, species, growth, health,
@@ -211,7 +212,7 @@ function createActions(management = require("./serverManagement")) {
 }
 
 // Features run in this order every tick. Each module exports observe(ctx).
-const FEATURES = ["./afkCheats", "./damageLog", "./zones", "./speciesCaps", "./spawnChoice", "./primeGoals", "./arenaNights", "./inviteRewards"];
+const FEATURES = ["./afkCheats", "./damageLog", "./zones", "./speciesCaps", "./spawnChoice", "./primeGoals", "./arenaNights", "./inviteRewards", "./dinoLadder"];
 
 let last = null;
 async function tick({ state, now = Date.now(), env = process.env, actions, features = FEATURES.map((p) => require(p)) } = {}) {

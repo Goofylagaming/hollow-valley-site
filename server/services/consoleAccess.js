@@ -35,7 +35,7 @@ const PERMISSIONS = Object.freeze({
   "codes.manage": "Create and stop creator codes that give Valley Coin",
   "applications.review": "Read and decide staff applications",
   "guides.edit": "Write and publish dino guides",
-  "world.rules": "Manage zones, species caps, spawn and arena points, Arena Nights and seasons",
+  "world.rules": "Manage the dino ladder, zones, species caps, spawn and arena points, Arena Nights and seasons",
   "world.review": "Review AFK and cheat flags, zone flags and the damage log",
   "settings.all": "Edit every Game.ini setting in the full settings editor",
 });

@@ -665,11 +665,10 @@ function startServer() {
       client: require("./services/automationWebsiteClient"), credit: rewardCredit,
     });
     server.once("close", () => { if (nestingTimer) clearInterval(nestingTimer); });
-    // Roadmap 2 world rules (#35, #38, #39, #42, #43, #45, #46, #48): one shared
-    // watcher, started only when at least one of their switches is on.
-    const worldSwitches = ["AFK_CHECKS_ENABLED", "CHEAT_FLAGS_ENABLED", "DAMAGE_LOG_ENABLED", "ZONES_ENABLED", "SPECIES_CAPS_ENABLED",
-      "SPAWN_CHOICE_ENABLED", "PRIME_GOALS_ENABLED", "ARENA_NIGHTS_ENABLED", "INVITE_REWARDS_ENABLED"];
-    const worldTimer = worldSwitches.some((k) => process.env[k] === "1") ? require("./services/worldWatch").start() : null;
+    // Roadmap 2 world rules (#35, #38, #39, #42, #43, #45, #46, #48) and the
+    // dino ladder: one shared watcher. It always runs, because the ladder is
+    // switched from the console, not by an environment variable.
+    const worldTimer = require("./services/worldWatch").start();
     server.once("close", () => { if (worldTimer) clearInterval(worldTimer); });
     const seasonTimer = require("./services/seasons").start({
       queue: (job) => require("./services/serverManagement").queueConsoleAction(job), announce: systemAnnounce,

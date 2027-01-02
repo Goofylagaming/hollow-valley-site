@@ -9,9 +9,41 @@
 </head>
 <body>
   <h1>World rules and fair play</h1>
-  <p class="intro">Spawn and arena spots, zones, species caps, Arena Nights, seasons, and the AFK, cheat, zone and damage logs. You only see the parts your role allows. Each feature has its own website switch, shown below.</p>
+  <p class="intro">The dino ladder, spawn and arena spots, zones, species caps, Arena Nights, seasons, and the AFK, cheat, zone and damage logs. You only see the parts your role allows. Each feature has its own website switch, shown below.</p>
 
   <section class="panel" id="switch-panel"><h2>Switches</h2><div id="switches"></div></section>
+
+  <section class="panel hidden" id="ladder-panel">
+    <h2>Dino ladder (work up to apexes)</h2>
+    <p class="muted">Players start on tier 1 and unlock bigger dinosaurs by growing them to adult. Opt-in limits only players who join on the World page. Compulsory limits everyone. Turn it off for events. Dinosaurs already alive when you switch it on are left alone, and players in game get a message when you switch.</p>
+    <div class="row" id="ladder-modes" role="group" aria-label="Ladder mode">
+      <button type="button" data-mode="off">Off</button>
+      <button type="button" data-mode="optin">Opt-in</button>
+      <button type="button" data-mode="compulsory">Compulsory</button>
+    </div>
+    <p class="muted" id="ladder-note" style="margin-top:10px"></p>
+    <form id="ladder-form" class="row">
+      <label>Tier 1 grows to open tier 2 <input name="need2" type="number" min="1" max="10" style="width:6em"></label>
+      <label>Tier 2 grows to open tier 3 <input name="need3" type="number" min="1" max="10" style="width:6em"></label>
+      <label>Warning time (min) <input name="graceMinutes" type="number" min="2" max="15" style="width:6em"></label>
+      <label>Tier 2 coins <input name="reward2" type="number" min="0" max="100000" style="width:7em"></label>
+      <label>Tier 3 coins <input name="reward3" type="number" min="0" max="100000" style="width:7em"></label>
+      <button type="submit">Save</button>
+    </form>
+    <table style="margin-top:12px"><thead><tr><th>Tier</th><th>Species</th></tr></thead><tbody id="ladder-tiers"></tbody></table>
+    <form id="ladder-species-form" class="row" style="margin-top:12px">
+      <label>Move species <select name="species"></select></label>
+      <label>To tier <select name="tier"><option>1</option><option>2</option><option>3</option></select></label>
+      <button type="submit" class="ghost">Move</button>
+    </form>
+    <form id="ladder-player-form" class="row" style="margin-top:12px">
+      <label>Player Steam ID <input name="steamId" pattern="\d{17}" required style="width:13em"></label>
+      <label>Set to tier <select name="tier"><option>1</option><option>2</option><option>3</option></select></label>
+      <button type="submit" class="ghost">Set player's tier</button>
+    </form>
+    <table style="margin-top:12px"><thead><tr><th>When</th><th>Player</th><th>Locked dinosaur</th><th>Outcome</th></tr></thead><tbody id="ladder-holds"></tbody></table>
+    <div class="msg" id="ladder-msg" role="status"></div>
+  </section>
 
   <section class="panel hidden" id="points-panel">
     <h2>Spawn regions and arena spot</h2>
@@ -114,6 +146,6 @@
   </section>
 
   <script src="/assets/console-page.js?v=1"></script>
-  <script src="/assets/console-world.js?v=1"></script>
+  <script src="/assets/console-world.js?v=2"></script>
 </body>
 </html>

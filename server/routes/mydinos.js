@@ -3,6 +3,7 @@ const { randomUUID } = require("node:crypto");
 const { requireAuth } = require("../middleware/requireAuth");
 const { validateSlot } = require("../services/dinoStorageFiles");
 const automation = require("../services/automationWebsiteClient");
+const dinoLadder = require("../services/dinoLadder");
 
 const router = express.Router();
 const STORE_LOCK_MS = Math.max(5000, Number(process.env.DINOSTORAGE_STORE_LOCK_MS || 30000));
@@ -519,6 +520,20 @@ router.post("/stored/:slot/redeem", requireAuth, async (req, res) => {
     slot = validateSlot(req.params.slot);
   } catch (err) {
     return res.status(400).json({ error: err.message });
+  }
+  // Dino ladder: a locked species stays in storage until it's unlocked.
+  const steamId = requireSteam(req, res);
+  if (!steamId) return;
+  if (dinoLadder.limits(steamId)) {
+    try {
+      const stored = (await automation.listStoredDinos(steamId)).dinos || [];
+      const dino = stored.find((d) => String(d.slot) === slot);
+      if (!dino) return res.status(404).json({ error: "That stored dinosaur wasn't found." });
+      dinoLadder.assertCanRedeem(steamId, dino.species || dino.speciesName);
+    } catch (error) {
+      const mapped = mapAutomationError(error, "Could not check the dino ladder.");
+      return res.status(mapped.status).json(mapped.body);
+    }
   }
   return runDinoAction(req, res, "redeem", slot);
 });
